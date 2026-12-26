@@ -1,0 +1,188 @@
+class_name Resident
+extends CharacterBody3D
+
+const VIEW := preload("res://actors/viewmodel.tscn")
+enum Life { ALIVE, DOWN, DEAD }
+enum InputFlag { RUN=1, DUCK=2, TRIGGER=4 }
+var uid := 1
+var local := false
+var slot := 0
+var hp := 100
+var eve := 100.0
+var life := Life.ALIVE
+var timer := 0.0
+var invulnerable := 0.0
+var bag := Arsenal.new()
+var weapon := 1
+var ability := 0
+var reload_time := 0.
+var delay := 0.
+var power_delay := 0.
+var holding := -1
+var pitch := 0.0
+
+var lean := 0.0
+var last_input := 0.
+var move := Vector2.ZERO
+var buttons := 0
+var jump := false
+var capsule := CapsuleShape3D.new()
+var volume := CollisionShape3D.new()
+var rig: Rig
+var camera: Camera3D
+var view: Viewmodel
+var stride := 0.0
+var flash := 0.0
+var hit_mark := 0.0
+var speed := 0.0
+var target: Vector3
+var yaw_goal := 0.0
+var recoil := 0.0
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1|4|8
+	capsule.radius = .34
+	capsule.height = 1.83
+	volume.shape = capsule
+	add_child(volume)
+	volume.position.y = .915
+	floor_snap_length = .24
+	if local:
+		camera = Camera3D.new()
+		camera.fov = Prefs.fov
+		camera.near = .014
+		camera.far = 85.
+		add_child(camera)
+		camera.current = true
+		camera.position.y = 1.63
+		view = VIEW.instantiate()
+		camera.add_child(view)
+	else:
+		rig = Rig.new()
+		add_child(rig)
+		rig.build(slot,false)
+		Deco.sign_text(rig,Vector3.UP*2.08,"0%d" % (slot+1),.18,"neon").billboard = BaseMaterial3D.BILLBOARD_ENABLED
+
+func eye() -> Vector3:
+	return position+Vector3.UP*(1.63-lean*.55)
+
+func direction() -> Vector3:
+	return Basis.from_euler(Vector3(pitch,rotation.y,0))*Vector3.FORWARD
+
+func aim(yaw: float, vertical: float) -> void:
+	rotation.y = wrapf(yaw,-PI,PI)
+	pitch = clampf(vertical,-1.47,1.47)
+
+func switch_to(id: int) -> void:
+	if id==weapon or id<0 or id>4: return
+	weapon = id
+	reload_time = 0
+	delay = maxf(delay,.2)
+
+func start_reload() -> void:
+	if weapon>0 and reload_time<=0 and bag.supplies[weapon+1]>0 and bag.ammo[weapon]<Arsenal.CLIP[weapon]:
+		reload_time = Arsenal.RELOAD[weapon]
+
+func simulate(dt: float) -> void:
+	invulnerable = maxf(0,invulnerable-dt)
+	delay = maxf(0,delay-dt)
+	power_delay = maxf(0,power_delay-dt)
+	last_input += dt
+	if last_input>.5 or life!=Life.ALIVE:
+		move = Vector2.ZERO
+		buttons = 0
+	if life!=Life.ALIVE:
+		timer = maxf(0,timer-dt)
+		reload_time = 0
+	elif power_delay<=0 and holding<0:
+		eve = minf(100,eve+dt*2.7)
+	if reload_time>0:
+		reload_time = maxf(0,reload_time-dt)
+		if reload_time<=0 and weapon>0:
+			var amount := mini(Arsenal.CLIP[weapon]-bag.ammo[weapon],bag.supplies[weapon+1])
+			bag.ammo[weapon] += amount
+			bag.supplies[weapon+1] -= amount
+	var duck := (buttons & InputFlag.DUCK)!=0 or life!=Life.ALIVE
+	lean = move_toward(lean,1.0 if duck else 0.,dt*6.6)
+	capsule.height = 1.83-lean*.55
+	volume.position.y = capsule.height*.5
+	var walk := 2.26 if duck else (7.2 if buttons&InputFlag.RUN else 4.2)
+	var desired := transform.basis*Vector3(move.x,0,move.y)*walk
+	velocity.x = move_toward(velocity.x,desired.x,dt*30)
+	velocity.z = move_toward(velocity.z,desired.z,dt*30)
+	if is_on_floor():
+		velocity.y = 6.3 if jump and not duck else 0.
+	else: velocity.y -= dt*18.0
+	jump = false
+	move_and_slide()
+	speed = Vector2(velocity.x,velocity.z).length() if is_on_floor() else 0.
+
+func damage(amount: int,solo: bool) -> void:
+	if life!=Life.ALIVE or invulnerable>0: return
+	hp = maxi(0,hp-amount)
+	flash = .58
+	if hp==0:
+		life = Life.DEAD if solo else Life.DOWN
+		timer = 4. if solo else 16.
+
+func revive(respawn: bool,at:=Vector3.ZERO) -> void:
+	if respawn:
+		position = at
+		velocity = Vector3.ZERO
+		hp = 100
+		eve = 80
+		bag.supplies[2] = maxi(bag.supplies[2],18)
+		bag.ammo[1] = 6
+		aim(0,0)
+	else: hp = 52
+	invulnerable = 3.0
+	life = Life.ALIVE
+	timer = 0
+
+func visual(dt: float,client: bool) -> void:
+	if client:
+		position = position.lerp(target,minf(1,dt*18)) if position.distance_to(target)<3 else target
+		if not local: rotation.y = lerp_angle(rotation.y,yaw_goal,minf(dt*18,1))
+	flash = maxf(0,flash-dt)
+	hit_mark = maxf(0,hit_mark-dt)
+	stride += speed*dt
+	if stride>2.21:
+		stride = 0
+		Events.sound.emit("step",position)
+	if rig:
+		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch-.69*minf(1,reload_time))
+	if camera:
+		recoil = maxf(0,recoil-dt*.42)
+		var y := 1.63-lean*.55+sin(stride*2.84)*minf(.033,speed*.005)
+		camera.position.y = lerpf(camera.position.y,.47 if life!=Life.ALIVE else y,minf(1,16*dt))
+		camera.rotation.x = pitch+recoil
+		camera.rotation.z = lerpf(camera.rotation.z,.26 if life!=Life.ALIVE else 0.,minf(1,dt*6))
+		view.visible = life==Life.ALIVE
+		view.motion(dt,weapon,ability,speed,reload_time,holding>=0)
+
+func report() -> Array:
+	return [slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay]
+
+func receive(row: Array,first: bool) -> void:
+	target = row[1]
+	yaw_goal = row[2]
+	if first or not local or (life!=Life.ALIVE and row[8]==Life.ALIVE):
+		pitch = row[3]
+		if first or local: rotation.y = yaw_goal
+	if first: position = target
+	speed = row[4]
+	lean = row[5]
+	if hp>row[6]: flash = .58
+	hp = row[6]
+	eve = row[7]
+	life = row[8]
+	timer = row[9]
+	weapon = row[10]
+	ability = row[11]
+	reload_time = row[12]
+	bag.ammo = row[13]
+	bag.supplies = row[14]
+	bag.money = row[15]
+	holding = row[16]
+	delay = row[17]
