@@ -11,7 +11,16 @@ func capture(label: String) -> void:
 	print("CAPTURE ",out," ",img.save_png(out))
 
 func _ready() -> void:
-	if args.has("menu"):
+	if "en" in args:
+		Prefs.language = "en"
+		TranslationServer.set_locale("en")
+	if args.has("saves"):
+		await saves()
+	elif args.has("operation"):
+		await operation()
+	elif args.has("districts"):
+		await gallery()
+	elif args.has("menu"):
 		await capture("menu")
 		Audio.shutdown()
 	elif args.has("host") or args.has("client"):
@@ -20,8 +29,84 @@ func _ready() -> void:
 		await mechanics()
 	elif args.has("solo"):
 		await journey()
+	elif args.has("vista"):
+		app.start("solo","")
+		var game: Session = app.screen
+		game.automated = true
+		game.story.talk = 0.
+		var p := game.me
+		for shot: Array in [[-.65,17.4,1.21,.13,"room"],[-3.4,15.2,1.58,.18,"bay"],[-3.45,17.9,1.58,.05,"bay2"],[-.9,-10.2,-.33,.16,"north"],[13.3,7.,-1.6,.09,"east"]]:
+			p.position = Vector3(shot[0],.045,shot[1])
+			p.aim(shot[2],shot[3])
+			await capture(shot[4])
+		Audio.shutdown()
 	elif args.has("capture"):
 		await scenes()
+
+func gallery() -> void:
+	await capture("menu")
+	app.screen.goto("video")
+	await capture("video")
+	app.screen.page = "main"
+	app.start("solo","")
+	var g: Session = app.screen
+	g.story.opening = 20.
+	await capture("opening")
+	g.automated = true
+	var p := g.me
+	await capture("entry")
+	await capture("entry2")
+	p.position = Vector3(-2.87,.06,17.42)
+	p.aim(1.37,.13)
+	await capture("apartment")
+	p.position = Vector3(0,.1,3.8)
+	p.aim(.12,.15)
+	g.story.advance(Chapter.Stage.RADIO)
+	await capture("ballroom")
+	g.journal = true
+	await capture("dossier")
+	g.journal = false
+	g.story.stage = Chapter.Stage.WON
+	g.continue_campaign()
+	p.position = Vector3(.16,.06,15.86)
+	p.aim(.05,-.13)
+	await capture("courier")
+	p.position = Vector3(.82,.06,9.78)
+	p.aim(.12,.22)
+	await capture("tunnel")
+	p.position = Vector3(-2.47,.08,16.9)
+	p.aim(1.38,.13)
+	await capture("ocean")
+	g.story.advance(Chapter.Stage.BRAKE)
+	g.level.update_location(g.story)
+	g.story.alive_time += 8.6
+	p.position = Vector3(.26,.06,-4.42)
+	p.aim(0,.15)
+	await capture("station")
+	g.story.stage = Chapter.Stage.WON
+	g.continue_campaign()
+	p.aim(0,.113)
+	await capture("gardens")
+	p.position = Vector3(-2.88,.08,12.79)
+	p.aim(-.08,-.166)
+	g.play_record(1)
+	await capture("tape")
+	g.story.stage = Chapter.Stage.WON
+	g.continue_campaign()
+	p.aim(0,.07)
+	await capture("harbor")
+	p.position = Vector3(1,.06,-.73)
+	g.story.control(g,Chapter.Stage.CONTACT)
+	g.foes.values()[0].rotation.y = PI
+	await capture("keel")
+	g.open_shop()
+	g.menu_index = 6
+	await capture("store")
+	g.close_panel()
+	g.story.complete(27)
+	g.story.ending = 1
+	await capture("outcome")
+	Audio.shutdown()
 
 func scenes() -> void:
 	await capture("menu")
@@ -131,6 +216,7 @@ func member(g: Session,index: int) -> Resident:
 
 func network() -> void:
 	var host := args.has("host")
+	TranslationServer.set_locale("ru" if host else "en")
 	await get_tree().process_frame
 	app.start("host" if host else "client","127.0.0.1")
 	var g: Session
@@ -218,6 +304,59 @@ func network() -> void:
 		if g.story.wave==1 and g.foes.size()>=3 and purchased: break
 	check(g.story.wave==1 and g.story.remaining>=8,"Replicated shelter wave with four-player scaling")
 	check(purchased,"Host validates remote purchase and replicates inventory")
+	if host:
+		await ticks(55)
+		g.story.stage = Chapter.Stage.WON
+		g.continue_campaign()
+		g.notify(0,"Собрано   •   %s","Аптечка")
+	for t in 290:
+		await get_tree().physics_frame
+		if g.story.zone==1 and g.info_key=="Собрано   •   %s": break
+	check(g.story.zone==1 and g.level.crates.size()==3 and g.foes.is_empty(),"Replicated transition into Azure Line")
+	check(g.info==("Собрано   •   Аптечка" if host else "Picked up   •   First aid kit"),"Per-peer notification language")
+	if host:
+		await ticks(22)
+		member(g,1).position = Vector3(-1.25,.04,14.4)
+	for t in 300:
+		await get_tree().physics_frame
+		if p.slot==1 and p.position.z<15 and not g.story.assisting:
+			point(p,Vector3(-1.33,1.,12.31))
+			g.command("use")
+		if g.story.escort>.3: break
+	check(g.story.assisting and g.story.escort>.21,"Remote escort interaction and movement")
+	if host:
+		await ticks(32)
+		g.story.complete(24)
+		g.continue_campaign()
+		g.story.control(g,Chapter.Stage.VALVE)
+	for t in 300:
+		await get_tree().physics_frame
+		if g.story.zone==2 and g.foes.size()==6: break
+	check(g.story.stage==Chapter.Stage.INTAKE and g.foes.size()==6,"Greenhouse transition and scaled ambush")
+	if host:
+		await ticks(35)
+		g.story.complete(25)
+		g.continue_campaign()
+		g.story.control(g,Chapter.Stage.CONTACT)
+		for f: Splicer in g.foes.values():
+			if f.kind==Splicer.Kind.KEEL: f.hurt(9999,1)
+	var shield := false
+	for t in 300:
+		await get_tree().physics_frame
+		for f: Splicer in g.foes.values():
+			if f.kind==Splicer.Kind.KEEL and f.limit==1690 and f.shield: shield = true
+		if g.story.stage==Chapter.Stage.RELAY and shield: break
+	check(shield and g.story.zone==3,"Keel boss shield and four-player health")
+	if host:
+		await ticks(35)
+		g.story.control(g,Chapter.Stage.RELAY)
+		for f: Splicer in g.foes.values(): f.hurt(9999,1)
+		await ticks(15)
+		g.story.control(g,Chapter.Stage.CHOICE+1)
+	for t in 270:
+		await get_tree().physics_frame
+		if g.story.stage==Chapter.Stage.WON and g.story.zone==3: break
+	check(g.story.result()==4 and g.story.stage==Chapter.Stage.WON,"Shared tug ending")
 	if host:
 		check(fired and g.sent_frames>60,"Host produced snapshots")
 		for tick in 400:
@@ -343,6 +482,168 @@ func mechanics() -> void:
 	for i in range(parts.size()-1,-1,-1):
 		result = stream.accept(2,i,parts.size(),parts[i])
 	check(parts.size()>1 and result==[bulk] and stream.accept(1,0,1,parts[0]).is_empty(),"Reordered and stale packet handling")
+	app.home("")
+	await ticks(3)
+	get_tree().quit(errors)
+
+func operation() -> void:
+	await ticks(1)
+	var S = Chapter.Stage
+	app.start("solo","")
+	var g: Session = app.screen
+	await ticks(7)
+	check(g.story.opening>0 and not g.me.view.visible,"Opening scene runs in first person")
+	var skip := InputEventKey.new()
+	skip.keycode = KEY_SPACE
+	skip.pressed = true
+	g._input(skip)
+	await ticks(3)
+	check(g.story.opening==0 and g.me.view.visible and g.story.stage==S.FLAT,"Skip hands control back")
+	g.automated = true
+	var p := g.me
+	var case_idx := g.level.things.find_custom(func(t: Dictionary)->bool: return t.op=="case")
+	p.position = Vector3(-3.77,.04,17.33)
+	await ticks(4)
+	point(p,g.level.things[case_idx].p)
+	var before := p.bag.money
+	g.command("use")
+	g.command("use")
+	await ticks(32)
+	check(p.bag.money==before+28 and not g.available(case_idx) and g.level.things[case_idx].hinge.rotation.x < -1.5,"One-time search and animated lid")
+	TranslationServer.set_locale("en")
+	g.notify(g.uid,"Собрано   •   %s","Аптечка")
+	check(g.info=="Picked up   •   First aid kit","Localized template and argument")
+	TranslationServer.set_locale("ru")
+	check(g.info=="Собрано   •   Аптечка","Language can change while a message is visible")
+	for tag: Label3D in g.level.find_children("*","Label3D",true,false):
+		if "ГАЛЕРЕЯ" in tag.text: check(false,"English engraving")
+	var room := g.level
+	p.bag.money = 200
+	p.bag.buy(6)
+	p.bag.buy(7)
+	p.damage(40,true)
+	check(p.bag.supplies[6]==1 and p.bag.money==50 and p.hp==70,"Vendor vest and capacitor")
+	p.eve = 30.
+	await ticks(60)
+	check(p.eve>=35.,"Capacitor regeneration")
+	g.story.stage = S.WON
+	g.continue_campaign()
+	check(room!=g.level and g.story.zone==1 and p.bag.supplies[6]==1,"Carry upgrades and replace district")
+	await ticks(4)
+	# Each row is an XZ waypoint followed by the expected interactive control.
+	var paths := [
+		[[0,14.18,-2],[0,6,S.WAYBILL],[0,-7],[-12.25,-7,S.BRAKE],[12.25,-7,S.SIGNAL],[0,-7],[0,-8.43,S.DEPART]],
+		[[0,7.8],[-8.3,7.8],[-8.23,6,S.VALVE],[-8.23,7.8],[0,7.8],[0,-.8],[8.46,-.8],[8.46,-3,S.INTAKE],[8.46,-.8],[0,-.8],[0,-8.2,S.RECORD],[0,-8.2,S.DOCK]],
+		[[0,9.,S.CONTACT],[-2,8.5],[-2,5],[-2,-1],[-12.35,-1,S.RELAY],[-10.4,-5.2],[-7.,-5.2],[-6.5,-7.41,S.CHOICE]]]
+	for route: Array in paths:
+		var zone := g.story.zone
+		var point_id := 0
+		var checkpoint := 0
+		var previous_stage := -1
+		var best_distance := INF
+		var guard_seen := false
+		for t in 10800:
+			await get_tree().physics_frame
+			p.last_input = 0.
+			p.move = Vector2.ZERO
+			if g.story.stage!=previous_stage:
+				previous_stage = g.story.stage
+				print("District ",zone," stage ",previous_stage," time ",snappedf(g.story.alive_time,.1)," at ",p.position)
+			if g.story.stage==S.WON: break
+			if p.life!=Resident.Life.ALIVE: continue
+			if p.hp<51: g.command("med")
+			if p.weapon!=4: g.command("weapon",4)
+			var victim: Splicer
+			best_distance = INF
+			for f: Splicer in g.foes.values():
+				if f.hp<=0: continue
+				if f.shield:
+					guard_seen = true
+					continue
+				var distance := p.position.distance_to(f.position)
+				if distance<best_distance and g.ray(p.eye(),f.position+Vector3.UP*1.52,9).is_empty():
+					best_distance = distance
+					victim = f
+			if victim:
+				point(p,victim.position+Vector3.UP*(2.1 if victim.kind==Splicer.Kind.KEEL else 1.49))
+				if p.delay<=0 and p.reload_time<=0: g.command("fire")
+				if p.bag.ammo[4]==0: g.command("reload")
+				continue
+			if p.bag.ammo[4]<5: g.command("reload")
+			if point_id>=route.size(): continue
+			var step: Array = route[point_id]
+			if step.size()==3 and step[2]!=-2 and step[2]!=g.story.stage: continue
+			var dest := Vector3(step[0],0,step[1])
+			var delta := dest-p.position
+			delta.y = 0.
+			if delta.length()>.24:
+				point(p,dest+Vector3.UP*1.62)
+				p.move = Vector2.UP*minf(delta.length(),1.)
+			elif step.size()==2: point_id += 1
+			elif step[2]==-2:
+				point(p,Vector3(-1.33,1.,12.31))
+				g.command("use")
+				if g.story.assisting: point_id += 1
+			else:
+				point(p,Chapter.TARGETS[step[2]])
+				var current := g.story.stage
+				if step[2]==S.DEPART and not g.story.rescued: continue
+				g.command("use")
+				if current!=g.story.stage: point_id += 1
+			if checkpoint!=point_id:
+				checkpoint = point_id
+				print("Reached waypoint ",point_id)
+			if t%900==899: print("Trace ",p.position," target ",step," facing ",g.focus(p).get("op","")," hp ",p.hp," escort ",g.story.escort)
+		check(g.story.stage==S.WON,"Continuous district %d with real traversal, interactions and combat" % (zone+1))
+		check(g.story.rescued,"Side mission completed and carried across maps")
+		if g.story.stage!=S.WON:
+			print("Stuck ",point_id," ",p.position," ",g.story.stage," ",p.hp," ",g.story.escort," ",p.bag.ammo," ",p.bag.supplies)
+			break
+		if zone==3:
+			check(guard_seen and g.story.ending==0 and g.story.result_line==26,"Shield phase and order ending")
+			g.story.advance(S.CHOICE)
+			p.position = Vector3(6.5,.04,-7.48)
+			await ticks(4)
+			point(p,Chapter.TARGETS[S.CHOICE+1])
+			g.command("use")
+			check(g.story.stage==S.WON and g.story.ending==1 and g.story.result_line==27,"Alternate lever and rescue ending")
+		else:
+			g.continue_campaign()
+			await ticks(5)
+	app.home("")
+	await ticks(4)
+	get_tree().quit(errors)
+
+func saves() -> void:
+	await ticks(2)
+	Prefs.start_zone = 3
+	app.start("solo","")
+	var g: Session = app.screen
+	g.automated = true
+	await ticks(4)
+	g.story.control(g,Chapter.Stage.CONTACT)
+	for f: Splicer in g.foes.values():
+		if f.kind==Splicer.Kind.KEEL: f.hurt(1000,1)
+	await ticks(3)
+	g.story.rescued = true
+	g.me.bag.money = 178
+	g.me.bag.buy(6)
+	g.level.taken = 23
+	var path := "user://patrol-test-02.sav"
+	check(g.RECORD.write(g,path) and g.RECORD.write(g,path),"Solo save and overwrite")
+	var data := g.RECORD.read(path)
+	check(not data.is_empty(),"Read and validate snapshot")
+	app.home("")
+	await ticks(3)
+	app.enter("solo",data)
+	g = app.screen
+	g.automated = true
+	await ticks(4)
+	var guarded := false
+	for f: Splicer in g.foes.values():
+		if f.shield: guarded = true
+	check(g.story.stage==Chapter.Stage.RELAY and guarded and g.story.rescued,"Restore shield, mission and escort flag")
+	check(g.me.bag.supplies[6]==1 and g.me.bag.money==93 and g.level.taken==23,"Restore upgrades, currency and claimed loot")
 	app.home("")
 	await ticks(3)
 	get_tree().quit(errors)

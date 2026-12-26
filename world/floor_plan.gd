@@ -8,6 +8,7 @@ const DOORS := [Vector3(0,0,10),Vector3(-11,0,-4),Vector3(11,0,-4)]
 const START := Vector3(0,.08,16.9)
 const DEFENCE := [Vector3(6,.1,-4),Vector3(8,.1,-9),Vector3(8,.1,1),
 	Vector3(2,.1,-2),Vector3(1,.1,-6),Vector3(-1,.1,-4)]
+var rooms := ROOMS.duplicate()
 var solid: Array[Rect2] = []
 
 func obstruct(p: Vector3,d: Vector3) -> void:
@@ -17,7 +18,7 @@ func obstruct(p: Vector3,d: Vector3) -> void:
 func floor_at(p: Vector2) -> bool:
 	for r: Rect2 in solid:
 		if r.has_point(p): return false
-	for room: Rect2 in ROOMS:
+	for room: Rect2 in rooms:
 		if room.has_point(p): return true
 	return false
 

@@ -21,6 +21,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func lettering(s: String, x: float,y: float, px: int=24,col: Color=IVORY, align: float=.5, deco:=false) -> void:
+	s = tr(s)
 	var f: Font = tall if deco else FONT
 	var pos := Vector2(roundf(x-f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*align),roundf(y))
 	draw_string_outline(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(0,0,0,.68*col.a))
@@ -49,6 +50,7 @@ func plaque(rect: Rect2, bg:=Color("0e1719ee")) -> void:
 			diamond(Vector2(x,y),6)
 
 func choice(s: String, y: float, active: bool, px:=33, x:=800.0) -> void:
+	s = tr(s)
 	var half := tall.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5+22
 	if active:
 		for side: int in [-1,1]:

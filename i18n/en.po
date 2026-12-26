@@ -1,0 +1,919 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Не удалось сохранить настройки"
+msgstr "Could not save your settings"
+
+msgid "Разводной ключ"
+msgstr "Pipe Wrench"
+
+msgid "Револьвер"
+msgstr "Revolver"
+
+msgid "Пистолет-пулемёт"
+msgstr "Submachine Gun"
+
+msgid "Дробовик"
+msgstr "Shotgun"
+
+msgid "Винтовка"
+msgstr "Rifle"
+
+msgid "Ближний бой"
+msgstr "Melee"
+
+msgid "Револьверные патроны"
+msgstr "Revolver rounds"
+
+msgid "Пистолетные патроны"
+msgstr "Pistol rounds"
+
+msgid "Картечь"
+msgstr "Buckshot"
+
+msgid "Винтовочные патроны"
+msgstr "Rifle rounds"
+
+msgid "Электрошок"
+msgstr "Electro Bolt"
+
+msgid "Испепеление"
+msgstr "Incinerate"
+
+msgid "Телекинез"
+msgstr "Telekinesis"
+
+msgid "Аптечка"
+msgstr "First aid kit"
+
+msgid "Инъекция ЕВЫ"
+msgstr "EVE hypo"
+
+msgid "Патроны к револьверу ×12"
+msgstr "Revolver rounds ×12"
+
+msgid "Патроны к ПП ×30"
+msgstr "SMG rounds ×30"
+
+msgid "Картечь ×8"
+msgstr "Buckshot ×8"
+
+msgid "Патроны к винтовке ×8"
+msgstr "Rifle rounds ×8"
+
+msgid "Бронежилет охраны"
+msgstr "Security vest"
+
+msgid "Конденсатор ЕВЫ"
+msgstr "EVE capacitor"
+
+msgid "Восстанавливает 60 единиц здоровья. Используйте клавишу F."
+msgstr "Restores 60 health. Press F to use."
+
+msgid "Восполняет 70 единиц ЕВЫ. Для инъекции нажмите V."
+msgstr "Restores 70 EVE. Press V to inject."
+
+msgid "Две обоймы для револьвера. Точный выстрел в голову наносит двойной урон."
+msgstr "Two cylinders of revolver ammunition. A clean headshot deals double damage."
+
+msgid "Полный магазин для пистолета-пулемёта. Стреляйте очередями на средней дистанции."
+msgstr "One full magazine for the submachine gun. Fire in short bursts at medium range."
+
+msgid "Восемь зарядов для дробовика. Подпустите врага ближе, чтобы попало больше дробин."
+msgstr "Eight shells. Let your target get close so more pellets land."
+
+msgid "Восемь винтовочных патронов. Хороший выбор для стрельбы через весь зал."
+msgstr "Eight rifle rounds. A good choice for picking off targets across the ballroom."
+
+msgid "Снижает входящий урон на четверть до конца кампании. Действует сразу."
+msgstr "Reduces incoming damage by a quarter for the rest of the campaign. Equipped on purchase."
+
+msgid "Удваивает скорость восстановления ЕВЫ до конца кампании. Действует сразу."
+msgstr "Doubles your EVE regeneration rate for the rest of the campaign. Equipped on purchase."
+
+msgid "Недостаточно денег"
+msgstr "Not enough cash"
+
+msgid "Нет места"
+msgstr "Inventory full"
+
+msgid "Покупка  •  %s"
+msgstr "Purchased  •  %s"
+
+msgid "I    Нулевая минута"
+msgstr "I    Zero Hour"
+
+msgid "II    Пустой состав"
+msgstr "II    The Empty Train"
+
+msgid "III    Зимний сад"
+msgstr "III    The Winter Garden"
+
+msgid "IV    Последний буксир"
+msgstr "IV    The Last Tug"
+
+msgid "ШЛЮЗ ОТКРЫТ"
+msgstr "AIRLOCK OPEN"
+
+msgid "СОСТАВ ОСТАНОВЛЕН"
+msgstr "TRAIN STOPPED"
+
+msgid "ДОК НА СВЯЗИ"
+msgstr "DOCK BACK ONLINE"
+
+msgid "ПРИКАЗ ВЫПОЛНЕН"
+msgstr "ORDERS FOLLOWED"
+
+msgid "СЕМЕРО НА БОРТУ"
+msgstr "SEVEN ABOARD"
+
+msgid "Выйдите из квартиры в галерею"
+msgstr "Leave the apartment and enter the gallery"
+
+msgid "Пройдите в зал «Меридиан»"
+msgstr "Enter the Meridian ballroom"
+
+msgid "Ответьте на звонок под вывеской «1959»"
+msgstr "Answer the call below the “1959” sign"
+
+msgid "Включите резерв в левой щитовой"
+msgstr "Switch on backup power in the left wing"
+
+msgid "Запустите шлюз в убежище справа"
+msgstr "Start the airlock in the shelter on the right"
+
+msgid "Защитите убежище от налётчиков"
+msgstr "Defend the shelter against the raiders"
+
+msgid "Откройте шлюз для жителей"
+msgstr "Open the airlock for the residents"
+
+msgid "Глава завершена"
+msgstr "Chapter complete"
+
+msgid "Найдите накладную в стеклянном переходе"
+msgstr "Find the manifest on the glass walkway"
+
+msgid "Остановите поезд на западном посту"
+msgstr "Stop the train at the west post"
+
+msgid "Измените маршрут на восточном посту"
+msgstr "Divert the train at the east post"
+
+msgid "Пройдите к выходу в Зимний сад"
+msgstr "Head for the Winter Garden exit"
+
+msgid "Закройте вентиль в западной оранжерее"
+msgstr "Close the valve in the west greenhouse"
+
+msgid "Откройте восточный водозабор"
+msgstr "Open the eastern water intake"
+
+msgid "Изучите журнал в лаборатории"
+msgstr "Check the laboratory ledger"
+
+msgid "Удержите лабораторию до откачки воды"
+msgstr "Hold the lab while the pumps drain the dock"
+
+msgid "Откройте проход к причалу"
+msgstr "Open the passage to the dock"
+
+msgid "Вызовите буксир с пульта причала"
+msgstr "Call the tug from the dock console"
+
+msgid "Обезвредьте Оскара Киля"
+msgstr "Take down Oscar Keel"
+
+msgid "Отключите питание брони Киля"
+msgstr "Cut power to Keel’s armor"
+
+msgid "Победите Киля и его охрану"
+msgstr "Defeat Keel and his guards"
+
+msgid "Выберите судьбу шлюза у двух пультов"
+msgstr "Decide the fate of the lock at the two panels"
+
+msgid "Слышу вас. Кто ещё остался внизу?"
+msgstr "I read you. Who else is down there?"
+
+msgid "Щитовая слева. Держитесь подальше от воды."
+msgstr "Switch room on the left. Stay clear of the water."
+
+msgid "Открываю. Отведите детей за колонну."
+msgstr "Opening up. Get the kids behind a pillar."
+
+msgid "Я у двери. Дайте знать, когда можно будет открыть."
+msgstr "I’m at the door. Tell me when it’s safe to open."
+
+msgid "Все к выходу. Идём вместе."
+msgstr "Everyone to the exit. Stay together."
+
+msgid "У пустого поезда по накладной восемь тонн груза. Проверим."
+msgstr "Eight tons of cargo on an empty train. Let’s check."
+
+msgid "Капитан, мы обещали вывести этих людей."
+msgstr "Captain, we promised to get these people out."
+
+msgid "Подпись Киля. И печать «Фонтейн Футуристикс»…"
+msgstr "Keel’s signature. And a Fontaine Futuristics seal…"
+
+msgid "Киль, отойдите от пульта. Это ваш последний шанс."
+msgstr "Step away from the controls, Keel. Last chance."
+
+msgid "Резерву охраны Эндрю Райана. Это капитан Уорд. Отбой отменяется. Сдать оружие успеете в новом году."
+msgstr "Andrew Ryan’s security reserves, this is Captain Ward. Leave is canceled. You can turn in your guns next year."
+
+msgid "В «Кашмире» взрыв! У нападавших красные повязки. Охрана, держите «Меридиан»!"
+msgstr "Explosion at the Kashmir! The attackers wear red armbands. Security, hold the Meridian!"
+
+msgid "Я Нина Вейл, диспетчер. Снимите трубку под вывеской «1959». Здесь дети."
+msgstr "Nina Vale, dispatch. Pick up the phone under the “1959” sign. I’ve got children here."
+
+msgid "Я за третьим шлюзом с детьми. Замок обесточен. В щитовой слева есть резервный рубильник."
+msgstr "I’m behind lock three with the kids. The lock’s dead. There’s a backup switch in the room on your left."
+
+msgid "Есть ток! Через зал, к убежищу. Запустите насосы с пульта шлюза."
+msgstr "We have power! Cross the ballroom to the shelter. Start the pumps at the airlock panel."
+
+msgid "Вода уходит, но насосы слышны на весь квартал. Удержите дверь, пока давление не сравняется!"
+msgstr "The water’s going down, but the whole block can hear us. Hold the door until the pressure equalizes!"
+
+msgid "Тише… Все на месте? Наберите припасов. Там ещё кто-то идёт."
+msgstr "Quiet… Everyone here? Stock up. I hear more of them."
+
+msgid "Давление в норме! Откройте шлюз, я выведу детей на платформу."
+msgstr "Pressure’s steady! Open the lock. I’ll get the children to the platform."
+
+msgid "Нас семеро. Последний поезд ушёл пустым. Почему тогда дрожат стёкла?"
+msgstr "There are seven of us. The last train left empty. So why are the windows shaking?"
+
+msgid "Не давайте им зайти с фланга. Я вижу огонь за стеклом!"
+msgstr "Watch your flank. I see gunfire through the glass!"
+
+msgid "Уорд на связи. На линии объявился Киль, бывший бригадир Фрэнка Фонтейна. Проверьте весовую ведомость."
+msgstr "Ward here. Keel’s on the line. He used to be Frank Fontaine’s foreman. Check the freight manifest."
+
+msgid "Я сама выписала тот состав. Пустой. Кто вписал восемь тонн? Тормозите его с западного поста!"
+msgstr "I signed off on that train myself. Empty. Who put down eight tons? Hit the brakes at the west post!"
+
+msgid "Вагоны набиты оружием. Переведите стрелку на тупик. Людей Киля держите подальше от пульта."
+msgstr "The cars are full of guns. Route them to the dead end. Keep Keel’s men off that switch."
+
+msgid "Вы слышали стук в последнем вагоне? Я вывела оттуда лаборанта. Он просит открыть Зимний сад."
+msgstr "Hear the knocking in the last car? I pulled out a lab tech. He wants us to open the Winter Garden."
+
+msgid "Охрана Райана, слушать приказ. В саду затоплен док. Осушить его и задраить морской шлюз. Никого не выпускать."
+msgstr "Ryan Security, here are your orders. The garden dock is flooded. Drain it and seal the sea lock. Nobody gets out."
+
+msgid "Киль пустил воду по трубам для полива. Откройте водозабор, пока не лопнули стёкла!"
+msgstr "Keel’s running seawater through the sprinklers! Open the intake before the glass gives way!"
+
+msgid "В журнале есть платёжки за декабрь. Но ведь Фонтейна похоронили ещё в сентябре…"
+msgstr "There are payments in the ledger from December. But they buried Fontaine in September…"
+
+msgid "Живой он или мёртвый, его люди здесь. Насосы запущены. Слышите? Это они ломятся в лабораторию."
+msgstr "Dead or alive, his men are here. Pumps are running. Hear that? They’re breaking into the lab."
+
+msgid "Вода сошла. Я вывела детей к буксиру. За штурвалом Киль, и он требует мой код запуска."
+msgstr "The water’s gone. The children are at the tug. Keel’s at the helm. He wants my launch code."
+
+msgid "Нина, не отдавайте код. Группа, вызовите буксир с причала. Приказ прежний. Закрыть шлюз."
+msgstr "Nina, hold that code. Squad, call the tug from the pier. Orders stand. Seal the lock."
+
+msgid "Семь человек, семь пропусков. Забирайте детей. Мне нужен всего один ящик из восьмого вагона."
+msgstr "Seven people, seven passes. Take the kids. All I want is one crate from car eight."
+
+msgid "Киль подключил броню к крану! Выбейте реле на западе. Можно дать разряд прямо по контактам."
+msgstr "Keel wired his armor to the crane! Cut the west relay. You can zap the contacts directly."
+
+msgid "Генератор встал! За Килем идут ещё двое. Я отцеплю буксир, прикройте меня!"
+msgstr "The generator’s down! Two more coming for Keel. Cover me while I cast off!"
+
+msgid "Слева затопление по приказу Уорда, справа выпуск буксира. Если откроете шлюз, за нами уйдёт катер Киля."
+msgstr "Left floods the lock on Ward’s orders. Right lets the tug go. If you open up, Keel’s launch will slip out behind us."
+
+msgid "Стрелка застыла. Оружие осталось в тупике. У лаборанта в кармане ключ от Зимнего сада."
+msgstr "The switch locks into place. The guns are stuck on a dead track. The lab tech has a key to the Winter Garden."
+
+msgid "На катере у причала — люди Фонтейна. Под брезентом один ящик. На нём ваш служебный номер."
+msgstr "Fontaine’s men are on the launch. A single crate sits under a tarp. Your badge number is on it."
+
+msgid "Катер лёг на дно. В рапорте Уорд написал «потерь нет». Нина ещё семь раз вызывала вас из запертого дока."
+msgstr "The launch sank. Ward’s report read “No casualties.” Nina called you seven more times from the sealed dock."
+
+msgid "Семеро добрались до сухого тоннеля. Катер тоже ускользнул. Наутро ваша фамилия появилась в списке предателей."
+msgstr "Seven people reached a dry tunnel. The launch slipped away too. By morning your name was on the list of traitors."
+
+msgid "Капитан Уорд"
+msgstr "Captain Ward"
+
+msgid "Нина Вейл"
+msgstr "Nina Vale"
+
+msgid "Оскар Киль"
+msgstr "Oscar Keel"
+
+msgid "Дежурный весовщик Ли. По табелю поезд пустой. Слушайте, как поют рельсы. Так звучит только гружёный состав."
+msgstr "Lee, weighmaster on duty. The book says empty. Listen to those rails sing. Only a loaded train sounds like that."
+
+msgid "Лаборант Клара Ортис. В каждой ампуле морская вода. Киль заменил лекарство. Кто-то должен сообщить охране."
+msgstr "Clara Ortiz, lab assistant. Seawater in every vial. Keel switched the medicine. Someone has to tell Security."
+
+msgid "Механик Тед Бёрн. Броню запитали от лебёдки. Выдернете западное реле — оба встанут. Спрячу это в будке."
+msgstr "Ted Byrne, mechanic. The suit runs off the winch. Pull the west relay and both go dead. I’ll hide this in the booth."
+
+msgid "В сентябре объявили о смерти Фрэнка Фонтейна. Его заводы перешли к Эндрю Райану. Люди остались прежними."
+msgstr "They announced Frank Fontaine’s death in September. Andrew Ryan took over his factories. The men who ran them stayed on."
+
+msgid "Вы служите в резерве охраны Райана. За час до полуночи кто-то расписался вашим номером за восемь тонн «праздничного груза»."
+msgstr "You serve in Ryan’s security reserve. An hour before midnight, someone used your badge number to sign for eight tons of “party supplies.”"
+
+msgid "Диспетчер Нина Вейл оставила вам записку. «Не сдавайте жетон капитану. Встретимся в зале под часами»."
+msgstr "Dispatcher Nina Vale left you a note. “Don’t turn your badge in to the captain. Meet me under the ballroom clock.”"
+
+msgid "Теперь ваш жетон лежит на столе. Рядом с ним второй. С тем же номером."
+msgstr "Your badge lies on the table. Beside it is another one. Same number."
+
+msgid "Ведомость подписана вашим номером. Уорд велит перекрыть пути к доку. Нина просит забрать семерых за третьим шлюзом."
+msgstr "The manifest bears your number. Ward wants the route to the dock sealed. Nina wants seven people brought out through lock three."
+
+msgid "На линии остался один состав. У весовщика есть запись его отправления. Ищите чемоданы с латунными замками."
+msgstr "One train is still on the line. The weighmaster recorded it leaving. Search cases with brass latches."
+
+msgid "Вместо лекарств в сад поступает морская вода. Осушите док. Узнайте, кто распорядился подменить ампулы."
+msgstr "Seawater has replaced the medicine in the garden. Drain the dock and find out who ordered the switch."
+
+msgid "В ящике Киля оттиски служебных жетонов. Капитан требует уничтожить док вместе с уликами. Решение за командиром."
+msgstr "Keel’s crate contains molds of security badges. The captain wants to destroy the dock and the evidence. The squad leader decides."
+
+msgid "Выдайте мне ордер на этот поезд. В графе «получатель» мой номер. Я ничего не заказывал."
+msgstr "Show me the paperwork for that train. The consignee number is mine. I never placed an order."
+
+msgid "Капитан Уорд, на новой накладной стоит ваша подпись. Приём? Капитан?"
+msgstr "Captain Ward, your signature is on the new manifest. Do you copy? Captain?"
+
+msgid "Привет, я Мэй. Лоцман знает дорогу. Побудьте рядом, пока я не доберусь до архива!"
+msgstr "Hi, I’m May. Pilot knows the way. Stay close until I reach the archive!"
+
+msgid "Лоцман закрыл меня щитом. Разберитесь с красными повязками, иначе он не пойдёт."
+msgstr "Pilot’s shielding me. Deal with the red armbands or he won’t budge."
+
+msgid "Спасибо! Я нашла копировальную форму. Кто-то штамповал ваши жетоны. Я отнесу её Нине."
+msgstr "Thanks! I found a mold. Somebody was stamping copies of your badges. I’ll get it to Nina."
+
+msgid "Вода уже на полу. Видите оранжевые огни? Это два вентиля, по одному с каждой стороны сада."
+msgstr "There’s water on the floor. See the lights? Two valves, one on either side of the garden."
+
+msgid "Откачка идёт. Киль велел нам смыть все следы. Я сохранила одну ампулу."
+msgstr "The water’s going down. Keel told us to wash away the evidence. I saved one vial."
+
+msgid "Запись из рубки. Уорд продал Килю оттиски жетонов в обмен на места в катере. Мой отец тоже был охранником."
+msgstr "A log from the wheelhouse. Ward sold Keel your badge molds in exchange for seats on the launch. My father was an officer too."
+
+msgid "Командир, док держится на последней переборке. Слева рычаг затопления. Справа буксир с детьми."
+msgstr "The last bulkhead is giving way. Left lever floods the lock. Right releases the tug with the children."
+
+msgid "Мэй передала форму в эфир. Теперь весь квартал знает, кто подписал накладную."
+msgstr "May broadcast the evidence. Now the whole district knows who signed the manifest."
+
+msgid "Вы"
+msgstr "You"
+
+msgid "Мэй"
+msgstr "May"
+
+msgid "Клара Ортис"
+msgstr "Clara Ortiz"
+
+msgid "Нет патронов"
+msgstr "Out of ammo"
+
+msgid "Мало ЕВЫ   •   V для инъекции"
+msgstr "Low EVE   •   Press V to inject"
+
+msgid "Наведитесь на ящик и нажмите ПКМ"
+msgstr "Aim at a crate and press RMB"
+
+msgid "ПКМ   •   Бросить ящик"
+msgstr "RMB   •   Throw crate"
+
+msgid "Игра загружена"
+msgstr "Game loaded"
+
+msgid "Сеанс открыт   •   UDP %d"
+msgstr "Hosting   •   UDP %d"
+
+msgid "Боец 0%d подключился"
+msgstr "Officer 0%d joined"
+
+msgid "Боец 0%d покинул сеанс"
+msgstr "Officer 0%d left"
+
+msgid "Награда   +%d $"
+msgstr "Bounty   +$%d"
+
+msgid "Поднять бойца 0%d"
+msgstr "Revive officer 0%d"
+
+msgid "Найдено   •   %s"
+msgstr "Found   •   %s"
+
+msgid "Боец вернулся в строй"
+msgstr "Officer back on duty"
+
+msgid "Собрано   •   %s"
+msgstr "Picked up   •   %s"
+
+msgid "Решение принимает командир отряда"
+msgstr "The squad leader makes the call"
+
+msgid "Заперто   •   %s"
+msgstr "Locked   •   %s"
+
+msgid "Игра сохранена"
+msgstr "Game saved"
+
+msgid "Сохранение недоступно"
+msgstr "Cannot save now"
+
+msgid "Хост завершил сеанс"
+msgstr "The host ended the session"
+
+msgid "Не удалось прочитать сохранение"
+msgstr "Could not read the save file"
+
+msgid "Не удалось открыть UDP %d. Код %d"
+msgstr "Could not open UDP %d. Error %d"
+
+msgid "Нет ответа от хоста. Проверьте адрес и порт UDP %d"
+msgstr "No response. Check the host address and UDP port %d"
+
+msgid "ПРОДОЛЖИТЬ"
+msgstr "RESUME"
+
+msgid "В ГЛАВНОЕ МЕНЮ"
+msgstr "MAIN MENU"
+
+msgid "Полевой архив"
+msgstr "Field archive"
+
+msgid "Охрана Райана"
+msgstr "Ryan Security"
+
+msgid "Радио «Меридиан»"
+msgstr "Meridian Radio"
+
+msgid "Люди Фонтейна"
+msgstr "Fontaine’s men"
+
+msgid "Полевая запись"
+msgstr "Field recording"
+
+msgid "Служебная частота"
+msgstr "Service frequency"
+
+msgid "%d м"
+msgstr "%d m"
+
+msgid "ПОДКЛЮЧЕНИЕ…"
+msgstr "CONNECTING…"
+
+msgid "ВЫ РАНЕНЫ"
+msgstr "YOU ARE DOWN"
+
+msgid "ВЫ ПОГИБЛИ"
+msgstr "YOU DIED"
+
+msgid "Позовите товарища. Чтобы поднять вас, ему нужно нажать E."
+msgstr "Call a squadmate. They can press E to get you back up."
+
+msgid "Возвращение к контрольной точке"
+msgstr "Returning to checkpoint"
+
+msgid "Перерыв   •   %d с"
+msgstr "Intermission   •   %d s"
+
+msgid "Волна %d / 3    •    Врагов %d"
+msgstr "Wave %d / 3    •    Enemies %d"
+
+msgid "Мэй в безопасности"
+msgstr "May is safe"
+
+msgid "Устраните угрозу рядом с Мэй"
+msgstr "Clear the area around May"
+
+msgid "Сопровождайте Мэй к архиву"
+msgstr "Escort May to the archive"
+
+msgid "До осушения   •   %d с"
+msgstr "Draining in   •   %d s"
+
+msgid "Слева — затопить шлюз. Справа — выпустить буксир."
+msgstr "Left floods the lock. Right releases the tug."
+
+msgid "Хост"
+msgstr "Host"
+
+msgid "%d мс"
+msgstr "%d ms"
+
+msgid "Нужна помощь"
+msgstr "Needs help"
+
+msgid "Погиб"
+msgstr "Dead"
+
+msgid "Перезарядка"
+msgstr "Reloading"
+
+msgid "R    Перезарядить"
+msgstr "R    Reload"
+
+msgid "Оскар Киль   •   Щит"
+msgstr "Oscar Keel   •   Shield"
+
+msgid "Предложить помощь"
+msgstr "Offer help"
+
+msgid "Обыскать"
+msgstr "Search"
+
+msgid "Открыть"
+msgstr "Open"
+
+msgid "Взять"
+msgstr "Take"
+
+msgid "Купить"
+msgstr "Buy"
+
+msgid "Ответить"
+msgstr "Answer"
+
+msgid "Помочь"
+msgstr "Revive"
+
+msgid "Включить"
+msgstr "Switch on"
+
+msgid "Активировать"
+msgstr "Activate"
+
+msgid "Действие"
+msgstr "Use"
+
+msgid "Прослушать"
+msgstr "Play"
+
+msgid "Выполнить приказ"
+msgstr "Follow orders"
+
+msgid "Спасти семерых"
+msgstr "Save the seven"
+
+msgid "Решает командир"
+msgstr "Leader’s choice"
+
+msgid "Вы    •    %s"
+msgstr "You    •    %s"
+
+msgid "Tab    Досье отряда"
+msgstr "Tab    Squad dossier"
+
+msgid "WASD    движение       E    действие       ЛКМ    атака       ПКМ    плазмид"
+msgstr "WASD    Move       E    Interact       LMB    Attack       RMB    Plasmid"
+
+msgid "ПАУЗА"
+msgstr "PAUSED"
+
+msgid "СЕТЕВАЯ ИГРА"
+msgstr "CO-OP SESSION"
+
+msgid "F    аптечка      V    ЕВА      R    перезарядка      E    действие"
+msgstr "F    First aid      V    EVE      R    Reload      E    Interact"
+
+msgid "1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить"
+msgstr "1 – 5    Weapons       Z   X   C    Plasmids       RMB    Cast"
+
+msgid "В сетевой игре время продолжает идти"
+msgstr "Time keeps moving in co-op"
+
+msgid "F5    Сохранить игру"
+msgstr "F5    Save game"
+
+msgid "Побеждено противников    %d      •      Время    %02d мин %02d с"
+msgstr "Enemies defeated    %d      •      Time    %02d min %02d s"
+
+msgid "Ожидание командира отряда"
+msgstr "Waiting for the squad leader"
+
+msgid "Esc    В главное меню"
+msgstr "Esc    Main menu"
+
+msgid "У ВАС ЕСТЬ"
+msgstr "IN STOCK"
+
+msgid "Enter   /   Щелчок мышью     •     Купить"
+msgstr "Enter   /   Click     •     Buy"
+
+msgid "ЗАКРЫТЬ"
+msgstr "CLOSE"
+
+msgid "31 ДЕКАБРЯ 1958   ·   ВОСТОРГ"
+msgstr "DECEMBER 31, 1958   ·   RAPTURE"
+
+msgid "Пробел    Пропустить"
+msgstr "Space    Skip"
+
+msgid "ДОСЬЕ ОТРЯДА"
+msgstr "SQUAD DOSSIER"
+
+msgid "ЗАПИСИ   /   СЛУЖБА БЕЗОПАСНОСТИ"
+msgstr "LOGS   /   SECURITY DEPARTMENT"
+
+msgid "Запись не найдена"
+msgstr "Recording missing"
+
+msgid "Мэй доставила оттиск жетона"
+msgstr "May delivered the badge mold"
+
+msgid "Найдите Мэй на станции"
+msgstr "Find May at the station"
+
+msgid "Время идёт   •   Отпустите Tab, чтобы вернуться"
+msgstr "Time keeps moving   •   Release Tab to return"
+
+msgid "ОДИНОЧНАЯ ИГРА"
+msgstr "SINGLE PLAYER"
+
+msgid "СОЗДАТЬ ИГРУ"
+msgstr "HOST GAME"
+
+msgid "ПОДКЛЮЧИТЬСЯ"
+msgstr "JOIN GAME"
+
+msgid "ВЫБОР ГЛАВЫ"
+msgstr "CHAPTER SELECT"
+
+msgid "УПРАВЛЕНИЕ"
+msgstr "CONTROLS"
+
+msgid "НАСТРОЙКИ"
+msgstr "SETTINGS"
+
+msgid "ВЫХОД"
+msgstr "EXIT"
+
+msgid "Чувствительность"
+msgstr "Mouse sensitivity"
+
+msgid "Угол обзора"
+msgstr "Field of view"
+
+msgid "Громкость"
+msgstr "Volume"
+
+msgid "Полный экран"
+msgstr "Full screen"
+
+msgid "Язык"
+msgstr "Language"
+
+msgid "ГРАФИКА И СУБТИТРЫ"
+msgstr "GRAPHICS AND SUBTITLES"
+
+msgid "НАЗАД"
+msgstr "BACK"
+
+msgid "Яркость"
+msgstr "Brightness"
+
+msgid "Масштаб 3D"
+msgstr "3D resolution scale"
+
+msgid "Сглаживание"
+msgstr "Anti-aliasing"
+
+msgid "Свечение"
+msgstr "Glow"
+
+msgid "Тени"
+msgstr "Shadows"
+
+msgid "Верт. синхронизация"
+msgstr "VSync"
+
+msgid "Субтитры"
+msgstr "Subtitles"
+
+msgid "Ходьба   /   бег"
+msgstr "Walk   /   Sprint"
+
+msgid "Пробел   /   Ctrl"
+msgstr "Space   /   Ctrl"
+
+msgid "Прыжок   /   присесть"
+msgstr "Jump   /   Crouch"
+
+msgid "ЛКМ   /   R"
+msgstr "LMB   /   R"
+
+msgid "Атака   /   перезарядка"
+msgstr "Attack   /   Reload"
+
+msgid "1 – 5   /   колесо"
+msgstr "1 – 5   /   Wheel"
+
+msgid "Смена оружия"
+msgstr "Switch weapon"
+
+msgid "ПКМ   /   Q"
+msgstr "RMB   /   Q"
+
+msgid "Плазмид   /   сменить"
+msgstr "Cast   /   Cycle plasmid"
+
+msgid "Ток   /   огонь   /   телекинез"
+msgstr "Electricity   /   Fire   /   Telekinesis"
+
+msgid "Аптечка   /   инъекция ЕВЫ"
+msgstr "First aid kit   /   EVE hypo"
+
+msgid "Действие   /   поднять товарища"
+msgstr "Interact   /   Revive teammate"
+
+msgid "СКМ"
+msgstr "MMB"
+
+msgid "Прицеливание"
+msgstr "Aim down sights"
+
+msgid "Досье   /   смена языка"
+msgstr "Dossier   /   Language"
+
+msgid "Пауза   /   закрыть окно"
+msgstr "Pause   /   Close panel"
+
+msgid "ЗАГРУЗИТЬ ИГРУ"
+msgstr "LOAD GAME"
+
+msgid "ПОДКЛЮЧЕНИЕ"
+msgstr "JOIN GAME"
+
+msgid "ПОИСК СЕАНСА"
+msgstr "CONNECTING"
+
+msgid "Стартовая глава для одиночной игры и хоста"
+msgstr "Starting chapter for solo play and hosting"
+
+msgid "IP-адрес хоста     /     UDP %d"
+msgstr "Host IP address     /     UDP %d"
+
+msgid "ВОЙТИ"
+msgstr "JOIN"
+
+msgid "ОТМЕНА"
+msgstr "CANCEL"
+
+msgid "Выкл."
+msgstr "Off"
+
+msgid "Вкл."
+msgstr "On"
+
+msgid "Меняйте значения мышью или стрелками"
+msgstr "Use the mouse or arrow keys to adjust"
+
+msgid "Укажите IP-адрес, например 192.168.1.5"
+msgstr "Enter an IP address, e.g. 192.168.1.5"
+
+msgid "СТАНЦИЯ  07"
+msgstr "STATION  07"
+
+msgid "ЛИНИЯ   «ЛАЗУРЬ»"
+msgstr "AZURE LINE"
+
+msgid "НАКЛАДНАЯ"
+msgstr "MANIFEST"
+
+msgid "ТОРМОЗ"
+msgstr "BRAKE"
+
+msgid "СТРЕЛКА"
+msgstr "SWITCH"
+
+msgid "ЗИМНИЙ САД"
+msgstr "WINTER GARDEN"
+
+msgid "Мэй и Лоцман"
+msgstr "May and Pilot"
+
+msgid "ПОДАЧА"
+msgstr "SUPPLY"
+
+msgid "ВОДОЗАБОР"
+msgstr "INTAKE"
+
+msgid "ЛАБОРАТОРИЯ"
+msgstr "LABORATORY"
+
+msgid "Открыть док"
+msgstr "Open dock"
+
+msgid "З И М Н И Й   С А Д"
+msgstr "W I N T E R   G A R D E N"
+
+msgid "ПРИЧАЛ    0 8"
+msgstr "P I E R    0 8"
+
+msgid "ВЫЗОВ"
+msgstr "CALL TUG"
+
+msgid "РЕЛЕ КРАНА"
+msgstr "CRANE RELAY"
+
+msgid "ЗАТОПИТЬ"
+msgstr "FLOOD LOCK"
+
+msgid "ВЫПУСТИТЬ"
+msgstr "RELEASE TUG"
+
+msgid "ГАЛЕРЕЯ"
+msgstr "GALLERY"
+
+msgid "ЩИТОВАЯ"
+msgstr "SWITCH ROOM"
+
+msgid "УБЕЖИЩЕ"
+msgstr "SHELTER"
+
+msgid "М Е Р И Д И А Н"
+msgstr "M E R I D I A N"
+
+msgid "ОХРАНА РАЙАНА"
+msgstr "RYAN SECURITY"
+
+msgid "С НОВЫМ   1 9 5 9   ГОДОМ"
+msgstr "HAPPY NEW YEAR   1 9 5 9"
+
+msgid "Пульт связи"
+msgstr "Radio console"
+
+msgid "РЕЗЕРВ"
+msgstr "BACKUP"
+
+msgid "ШЛЮЗ  03"
+msgstr "AIRLOCK  03"
+
+msgid "Рубильник"
+msgstr "Breaker"
+
+msgid "Пульт шлюза"
+msgstr "Airlock console"
+
+msgid "П У Н К Т    С Б О Р А"
+msgstr "A S S E M B L Y    P O I N T"
+
+msgid "Торговый автомат"
+msgstr "Vending machine"
+
+msgid "Кошелёк  •  25 $"
+msgstr "Wallet  •  $25"
+
+msgid "Дорожный чемодан"
+msgstr "Travel case"
+
+msgid "Медицинская сумка"
+msgstr "Medical bag"
+
+msgid "Барный шкафчик"
+msgstr "Drinks cabinet"
+
+msgid "Кейс электрика"
+msgstr "Electrician’s kit"
+
+msgid "Полевой паёк"
+msgstr "Field ration"
+
+msgid "Ящик охраны"
+msgstr "Security crate"
+
+msgid "Наличные и патроны к револьверу"
+msgstr "Cash and revolver rounds"
+
+msgid "Аптечка и инъекция ЕВЫ"
+msgstr "First aid kit and EVE hypo"
+
+msgid "Тоник и наличные"
+msgstr "Tonic and cash"
+
+msgid "Две инъекции ЕВЫ"
+msgstr "Two EVE hypos"
+
+msgid "Консервы и бинт"
+msgstr "Canned food and bandage"
+
+msgid "Картечь и винтовочные патроны"
+msgstr "Buckshot and rifle rounds"

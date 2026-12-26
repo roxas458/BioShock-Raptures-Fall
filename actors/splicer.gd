@@ -2,15 +2,18 @@ class_name Splicer
 extends CharacterBody3D
 
 enum Mind { LISTEN, PURSUE, STRIKE, STUN, FALL }
-enum Kind { THUGGISH, LEADHEAD, SPIDER, HOUDINI }
-const HEALTH := [81,70,62,104]
-const SPEED := [2.26,1.95,3.8,2.4]
-const DIST := [1.73,14.,1.98,10.5]
-const GAP := [1.55,1.61,1.28,2.16]
-const HARM := [12,7,10,14]
+enum Kind { THUGGISH, LEADHEAD, SPIDER, HOUDINI, KEEL }
+const HEALTH := [81,70,62,104,880]
+const SPEED := [2.26,1.95,3.8,2.4,2.68]
+const DIST := [1.73,14.,1.98,10.5,12.]
+const GAP := [1.55,1.61,1.28,2.16,1.14]
+const HARM := [12,7,10,14,13]
 var kind := 0
 var eid := 0
 var hp := 0
+var limit := 0
+var shield := false
+var ruptured := false
 var mind := Mind.LISTEN
 var rig := Rig.new()
 var agent := NavigationAgent3D.new()
@@ -38,6 +41,9 @@ func _ready() -> void:
 	var shape := CapsuleShape3D.new()
 	shape.height = 1.74 if kind==Kind.SPIDER else 1.92
 	shape.radius = .35
+	if kind==Kind.KEEL:
+		shape.height = 2.46
+		shape.radius = .49
 	col.shape = shape
 	col.position.y = shape.height*.5
 	add_child(col)
@@ -49,7 +55,8 @@ func _ready() -> void:
 	agent.radius = .38
 	agent.path_height_offset = 0.
 	special = 1.6+fmod(eid*.61,2.)
-	hp = HEALTH[kind]
+	limit = HEALTH[kind]
+	hp = limit
 	# Follow the door route during defence even before a window of sight opens.
 	effect = Deco.lamp(self,Vector3.UP*1.1,"ff550a",0,2.7)
 	flame_mesh = Deco.pivot(rig)
@@ -59,8 +66,13 @@ func _ready() -> void:
 	flame_mesh.visible = false
 
 func hurt(amount: int,killer: int) -> void:
-	if hp<=0: return
+	if hp<=0 or shield: return
 	hp -= amount
+	if kind==Kind.KEEL and not ruptured and hp<=limit/2:
+		hp = limit/2
+		shield = true
+		burn = 0.
+		stun = 0.
 	marked = 1.9
 	if hp<=0:
 		mind = Mind.FALL
@@ -75,7 +87,7 @@ func think(dt: float,session: Node) -> void:
 	cooldown -= dt
 	nav_delay -= dt
 	special -= dt
-	stun = maxf(0,stun-dt)
+	stun = maxf(0,stun-dt*(4. if kind==Kind.KEEL else 1.))
 	if burn>0:
 		burn -= dt
 		tick -= dt
@@ -111,7 +123,7 @@ func think(dt: float,session: Node) -> void:
 		if visible_target and dist<=DIST[kind]:
 			mind = Mind.STRIKE
 			if cooldown<=0:
-				cooldown = GAP[kind]
+				cooldown = GAP[kind]*(.77 if ruptured else 1.)
 				session.attack(self,prey,origin)
 		else:
 			mind = Mind.PURSUE
@@ -125,6 +137,10 @@ func think(dt: float,session: Node) -> void:
 			heading.y = 0
 			heading = heading.normalized()
 		if visible_target and special<=0:
+			if kind==Kind.KEEL and dist>4. and dist<14:
+				special = 4.
+				shove = delta.normalized()*9.
+				session.fx("blast",origin)
 			if kind==Kind.SPIDER and dist>2.2 and dist<8 and is_on_floor():
 				velocity.y = 5.3
 				shove = delta.normalized()*5.4
@@ -154,15 +170,16 @@ func visual(dt: float,client: bool) -> void:
 		effect.light_energy = 0
 		flame_mesh.visible = false
 		return
-	rig.pose(dt,speed,false,false,[0,1,-1,-1][kind])
-	effect.light_energy = 1.7 if burn>0 or stun>0 else 0.
-	effect.light_color = Color("69caff") if stun>0 else Color("ff6514")
+	rig.pose(dt,speed,false,false,[0,1,-1,-1,2][kind])
+	effect.light_energy = 2.7 if shield or burn>0 or stun>0 else 0.
+	effect.light_color = Color("69caff") if shield or stun>0 else Color("ff6514")
 	flame_mesh.visible = burn>0
+	if kind==Kind.KEEL: rig.coils.visible = shield
 	flame_mesh.rotation.y += dt*4
 	rig.rotation.z = sin(stun*51)*.084 if stun>0 else 0.
 
 func report() -> Array:
-	return [kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked]
+	return [kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured]
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
@@ -175,4 +192,7 @@ func receive(row: Array,first: bool) -> void:
 	stun = row[7]
 	burn = row[8]
 	marked = row[9]
+	limit = row[10]
+	shield = row[11]
+	ruptured = row[12]
 	if hp<=0: collision_layer = 0

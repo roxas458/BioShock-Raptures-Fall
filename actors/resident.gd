@@ -52,7 +52,7 @@ func _ready() -> void:
 		camera = Camera3D.new()
 		camera.fov = Prefs.fov
 		camera.near = .014
-		camera.far = 85.
+		camera.far = 245.
 		add_child(camera)
 		camera.current = true
 		camera.position.y = 1.63
@@ -96,7 +96,7 @@ func simulate(dt: float) -> void:
 		timer = maxf(0,timer-dt)
 		reload_time = 0
 	elif power_delay<=0 and holding<0:
-		eve = minf(100,eve+dt*2.7)
+		eve = minf(100,eve+dt*2.7*(1+int(bag.supplies[7])))
 	if reload_time>0:
 		reload_time = maxf(0,reload_time-dt)
 		if reload_time<=0 and weapon>0:
@@ -120,7 +120,7 @@ func simulate(dt: float) -> void:
 
 func damage(amount: int,solo: bool) -> void:
 	if life!=Life.ALIVE or invulnerable>0: return
-	hp = maxi(0,hp-amount)
+	hp = maxi(0,hp-roundi(amount*.75 if bag.supplies[6] else amount))
 	flash = .58
 	if hp==0:
 		life = Life.DEAD if solo else Life.DOWN
@@ -153,6 +153,9 @@ func visual(dt: float,client: bool) -> void:
 	if rig:
 		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch-.69*minf(1,reload_time))
 	if camera:
+		var target_zoom := weapon>0 and reload_time<=0 and life==Life.ALIVE and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+		view.precision = move_toward(view.precision,1. if target_zoom else 0.,dt*5.8)
+		camera.fov = Prefs.fov*lerpf(1.,.51 if weapon==4 else .75,view.precision)
 		recoil = maxf(0,recoil-dt*.42)
 		var y := 1.63-lean*.55+sin(stride*2.84)*minf(.033,speed*.005)
 		camera.position.y = lerpf(camera.position.y,.47 if life!=Life.ALIVE else y,minf(1,16*dt))

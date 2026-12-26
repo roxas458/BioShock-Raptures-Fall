@@ -3,10 +3,10 @@ extends RefCounted
 
 # A small mesh and material library shared by the set, actors and weapon rigs.
 const COLORS := {
-	"gold":"e8ac55","trim":"b68a50","brass":"efaf58","steel":"8f9a9d","iron":"39454a",
+	"ochre":"d18924","gold":"e8ac55","trim":"b68a50","brass":"efaf58","steel":"8f9a9d","iron":"39454a",
 	"ink":"11171b","coal":"1f2227","sea":"16464b","jade":"247a6d","rose":"892c30","wine":"501d27",
 	"ivory":"dbbf91","white":"f2e4bc","red":"de3c32","blue":"3488ba","green":"5bad87",
-	"bulb":"ffce78","neon":"84ffe7","alarm":"ff3631","arc":"55bcff","flame":"ff6823","psy":"d086ff",
+	"bulb":"ffbd58","neon":"84ffe7","alarm":"ff3631","arc":"55bcff","flame":"ff6823","psy":"d086ff",
 	"skin":"ad6947","glove":"512e21","palm":"d18d60","leather":"40281d","hair":"2b1d1b",
 	"tile":"ffffff","damask":"faf5ed","wood":"f3ddd1","rug":"ffffff","gilt":"e2ad5c"
 }
@@ -33,7 +33,7 @@ static func material(key: String) -> StandardMaterial3D:
 	if key in LUM:
 		m.emission_enabled = true
 		m.emission = m.albedo_color
-		m.emission_energy_multiplier = 1.85
+		m.emission_energy_multiplier = 1.38
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	library[key] = m
 	return m
@@ -98,7 +98,11 @@ static func sign_text(root: Node3D,p: Vector3,s: String,height: float,col:="bulb
 	var tag := Label3D.new()
 	tag.font = Brass.FONT
 	tag.font_size = 84
-	tag.text = s
+	# Rapture signage stays in English. Prompts are translated on each client.
+	tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var english := TranslationServer.get_translation_object("en")
+	var inscription := String(english.get_message(s)) if english else ""
+	tag.text = inscription if not inscription.is_empty() else s
 	tag.pixel_size = height/70.0
 	tag.outline_size = 5
 	tag.modulate = Color(COLORS[col])
@@ -113,10 +117,10 @@ static func lamp(root: Node3D,p: Vector3,c: String,energy: float,r: float,shadow
 	root.add_child(light)
 	light.position = p
 	light.light_color = Color(c)
-	light.light_energy = energy
+	light.light_energy = energy*.87
 	light.omni_range = r
 	light.omni_attenuation = 1.5
-	light.shadow_enabled = shadows
+	light.shadow_enabled = shadows and Prefs.shadows
 	light.shadow_bias = .06
 	light.light_cull_mask = 1
 	return light

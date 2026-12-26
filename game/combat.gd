@@ -61,7 +61,7 @@ func shoot(p: Resident) -> void:
 		var victim: Node3D = result.collider
 		if victim is Splicer:
 			impact = true
-			var mult := 2 if finish.y-victim.position.y>1.5 else 1
+			var mult := 2 if finish.y-victim.position.y>(1.95 if victim.kind==Splicer.Kind.KEEL else 1.5) else 1
 			victim.hurt(STATS.DAMAGE[w]*mult,p.uid)
 			victim.shove += dir*1.3
 		elif victim is RigidBody3D:
@@ -93,7 +93,9 @@ func cast(p: Resident) -> void:
 		b.gravity_scale = 0
 		b.sleeping = false
 		session.notify(p.uid,"ПКМ   •   Бросить ящик")
-	elif p.ability==0 and end.distance_to(Vector3(-20.6,1.55,-4))<1.38:
+	elif p.ability==0 and session.story.stage in [Chapter.Stage.BRAKE,Chapter.Stage.RELAY] and end.distance_to(session.story.objective())<1.42:
+		session.story.interact(session,"control",session.story.stage)
+	elif p.ability==0 and session.story.zone==0 and end.distance_to(Vector3(-20.6,1.55,-4))<1.38:
 		session.story.interact(session,"fuse",-1)
 	else:
 		var radius := 2.96 if p.ability==1 else 1.65

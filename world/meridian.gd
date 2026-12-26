@@ -1,11 +1,12 @@
 class_name Meridian
 extends Node3D
 
-const CITY := preload("res://assets/art/city.png")
-const POSTER := preload("res://assets/art/meridian.png")
+const EXTERIOR := preload("res://world/abyss.gd")
+const POSTER := preload("res://assets/art/bills.png")
 const WARM := "ffbc6d"
 const COOL := "65efed"
 const D = preload("res://world/deco.gd")
+var zone := 0
 var plan := FloorPlan.new()
 var scenery := Node3D.new()
 var shell := StaticBody3D.new()
@@ -30,6 +31,7 @@ func _ready() -> void:
 	flat()
 	wings()
 	inventory()
+	preload("res://world/props.gd").new().arrange(self)
 	plan.navigation(self)
 	D.batch(scenery)
 
@@ -39,20 +41,23 @@ func environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("08262f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("98abb8")
-	env.ambient_light_energy = .32
+	env.ambient_light_color = Color("769397")
+	env.ambient_light_energy = .227
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.07
+	env.tonemap_exposure = Prefs.brightness*.0107
 	env.fog_enabled = true
-	env.fog_light_color = Color("15363c")
-	env.fog_density = .008
+	env.fog_light_color = Color("0d2226")
+	env.fog_density = .013
 	env.fog_sky_affect = .4
-	env.glow_enabled = true
+	env.glow_enabled = Prefs.glow
 	env.glow_intensity = .7
-	env.glow_bloom = .085
+	env.glow_bloom = .037
 	env.glow_hdr_threshold = 1.4
 	w.environment = env
 	add_child(w)
+	var abyss := EXTERIOR.new()
+	abyss.meridian = zone==0
+	add_child(abyss)
 
 func block(p: Vector3,d: Vector3,col: String) -> void:
 	if col!="": D.box(scenery,p,d,col)
@@ -95,15 +100,6 @@ func window(p: Vector3,yaw: float,w: float,h: float) -> void:
 	var n := D.pivot(scenery,p,yaw)
 	var size := Vector3(.26,h,w) if absf(sin(yaw))>.5 else Vector3(w,h,.26)
 	block(p+Vector3.UP*h*.5,size,"")
-	var city := Sprite3D.new()
-	city.texture = CITY
-	city.shaded = false
-	city.transparent = false
-	city.double_sided = false
-	city.pixel_size = maxf(w/CITY.get_width(),h/CITY.get_height())*1.14
-	city.modulate = Color(.73,.88,.94)
-	n.add_child(city)
-	city.position = Vector3(0,h*.53,-.42)
 	for height in [.25,.55,h-.25,h-.52]:
 		D.box(n,Vector3(0,height,0),Vector3(w,.45,.52),"iron")
 		D.box(n,Vector3(0,height+.2,.27),Vector3(w,.038,.06),"brass")
@@ -116,7 +112,7 @@ func window(p: Vector3,yaw: float,w: float,h: float) -> void:
 			D.rod(n,Vector3(x,h-1.4,0),Vector3(x+s*.73,h-.5,0),.083,"iron")
 	D.rod(n,Vector3(-w*.5,1.16,.33),Vector3(w*.5,1.16,.33),.047,"brass")
 	for i in range(-1,2):
-		D.lamp(n,Vector3(w*i*.32,2.4,.74),COOL,1.42,6)
+		D.lamp(n,Vector3(w*i*.32,2.4,.74),COOL,.79,5.5)
 	particles(n,Vector3(0,.5,-.15),w)
 
 func particles(n: Node3D,p: Vector3,w: float) -> void:
@@ -169,8 +165,8 @@ func portal(p: Vector3,yaw: float,title: String,id: int,width:=3.6,h:=5.) -> voi
 	feature(p+Vector3.UP*1.44,"door",title,id)
 
 func walls() -> void:
-	block(Vector3(0,-.17,4),Vector3(44,.34,32),"tile")
 	for room: Rect2 in FloorPlan.ROOMS:
+		block(Vector3(room.get_center().x,-.17,room.get_center().y),Vector3(room.size.x,.34,room.size.y),"tile")
 		var h := 7.5 if room.position.y==-12 else 5.0
 		block(Vector3(room.get_center().x,h+.15,room.get_center().y),Vector3(room.size.x,.3,room.size.y),"wood")
 		for k in [-1,1]:
@@ -197,15 +193,24 @@ func walls() -> void:
 	portal(Vector3(11,0,-4),-PI/2,"УБЕЖИЩЕ",2,3.6,7.5)
 	portal(Vector3(0,0,4),0,"М Е Р И Д И А Н",-1,5.)
 
-func poster(p: Vector3,yaw: float,w:=1.52) -> void:
+func poster(p: Vector3,yaw: float,w:=1.52,design:=2) -> void:
 	var n := D.pivot(scenery,p,yaw)
 	D.box(n,Vector3.ZERO,Vector3(w+.16,w*1.5+.16,.095),"brass")
+	D.box(n,Vector3(0,0,.053),Vector3(w+.072,w*1.5+.072,.013),"ink")
 	var paper := Sprite3D.new()
 	n.add_child(paper)
-	paper.position.z = .054
+	paper.position.z = .065
 	paper.texture = POSTER
-	paper.modulate = Color(.92,.84,.72)
-	paper.pixel_size = w/POSTER.get_width()
+	paper.transparent = false
+	paper.double_sided = false
+	paper.region_enabled = true
+	paper.region_rect = Rect2((design%2)*512,(design/2)*768,512,768)
+	paper.modulate = Color(.8,.71,.58)
+	paper.pixel_size = w/512
+	var top := w*.75+.18
+	D.box(n,Vector3(0,top,.16),Vector3(w*.58,.091,.31),"iron")
+	D.box(n,Vector3(0,top-.041,.27),Vector3(w*.52,.056,.084),"bulb")
+	D.lamp(n,Vector3(0,top-.15,.67),WARM,.66,2.4)
 
 func chandelier(p: Vector3,scale_factor: float) -> void:
 	var n := D.pivot(scenery,p)
@@ -225,7 +230,7 @@ func chandelier(p: Vector3,scale_factor: float) -> void:
 			if i==0 and j%2==0:
 				D.rod(n,Vector3(x,y,z),Vector3(0,-.25,0),.026,"gilt")
 				D.ball(n,Vector3(x,y-.31,z),Vector3(.105,.32,.105),"bulb")
-	D.lamp(n,Vector3(0,-2.1,0),WARM,3.55,9.3,scale_factor>1)
+	D.lamp(n,Vector3(0,-2.1,0),"ffac53",2.98,8.35,scale_factor>1 or (zone==0 and p.x==0))
 
 func table(p: Vector3) -> void:
 	D.contact(scenery,p,Vector2(2.84,2.84))
@@ -267,7 +272,7 @@ func flat() -> void:
 	D.box(scenery,Vector3(0,.009,14.6),Vector3(3.5,.017,9),"rug")
 	for s in [-1,1]:
 		D.box(scenery,Vector3(1.69*s,.019,14.6),Vector3(.05,.01,9),"gold")
-		poster(Vector3(5.9*s,2.53,4.21),0)
+		poster(Vector3(5.9*s,2.53,4.21),0,1.52,0 if s<0 else 3)
 		chandelier(Vector3(s*7,5,7),.64)
 	D.lamp(scenery,Vector3(0,3.5,6.65),WARM,2.6,6)
 	block(Vector3(2.7,.3,18.42),Vector3(2.9,.56,2.49),"wood")
@@ -275,6 +280,9 @@ func flat() -> void:
 	D.box(scenery,Vector3(2.7,.76,18),Vector3(2.9,.085,1.68),"jade")
 	for i in [2,3.3]: D.ball(scenery,Vector3(i,.85,19.1),Vector3(1.27,.26,.62),"white")
 	D.sign_text(scenery,Vector3(-3.4,2.1,10.19),"№  1 0 1",.33)
+	D.box(scenery,Vector3(-3.36,2.94,10.19),Vector3(2.35,.49,.038),"ink")
+	for y in [2.72,3.16]: D.box(scenery,Vector3(-3.36,y,10.22),Vector3(2.34,.023,.02),"gold")
+	D.sign_text(scenery,Vector3(-3.36,2.94,10.23),"ОХРАНА РАЙАНА",.164)
 
 func ballroom() -> void:
 	chandelier(Vector3(0,7.5,-4),1.48)
@@ -282,7 +290,7 @@ func ballroom() -> void:
 		for z in [-7.8,-.25]:
 			table(Vector3(5.92*s,0,z))
 		settee(Vector3(s*9.98,0,-8),-s*PI/2)
-		poster(Vector3(8.83*s,2.77,3.8),PI,1.81)
+		poster(Vector3(8.83*s,2.77,3.8),PI,1.81,2 if s>0 else 0)
 		D.lamp(scenery,Vector3(8*s,3,-4),WARM,2.3,6.6)
 		for i in 5:
 			var base := Vector3(4.4*s,0,-9.6)
@@ -364,7 +372,8 @@ func wings() -> void:
 		feature(Vector3(x-dir*.79,1.48,-4),"fuse" if dir<0 else "siren","Рубильник" if dir<0 else "Пульт шлюза")
 	power_lamp = D.lamp(scenery,Vector3(-20.1,2,-4),"ff321a",1.24,3)
 	settee(Vector3(18.8,0,.96),PI)
-	poster(Vector3(17,2.5,1.79),PI)
+	poster(Vector3(17,2.5,1.79),PI,1.52,1)
+	poster(Vector3(-17,2.5,1.79),PI,1.52,1)
 	for s in [-1,1]:
 		vendor(Vector3(13.5*s,0,.99))
 	for x in [15.8,18.1]:
@@ -395,7 +404,11 @@ func feature(p: Vector3,op: String,title: String,id: int=-1,obj: Node3D=null) ->
 	things.append({"p":p,"op":op,"title":title,"id":id,"obj":obj})
 
 func inventory() -> void:
-	for row: Array in [[Vector3(-2.87,.17,15.2),0],[Vector3(2.4,.17,11.27),1],[Vector3(3,.17,7.7),2],[Vector3(-1.22,.17,5.13),6],[Vector3(3.21,.17,-7.87),3],[Vector3(-3.16,.17,-6.54),0],[Vector3(9,.17,-2.36),4],[Vector3(-18,.17,-6.37),5],[Vector3(-17,.17,-2.42),1],[Vector3(15.8,.96,-7.11),0],[Vector3(18.1,.96,-7.11),1],[Vector3(15.52,.17,-2.02),4],[Vector3(19.2,.17,-5.7),6]]:
+	supplies([[Vector3(-2.87,.17,15.2),0],[Vector3(2.4,.17,11.27),1],[Vector3(3,.17,7.7),2],[Vector3(-1.22,.17,5.13),6],[Vector3(3.21,.17,-7.87),3],[Vector3(-3.16,.17,-6.54),0],[Vector3(9,.17,-2.36),4],[Vector3(-18,.17,-6.37),5],[Vector3(-17,.17,-2.42),1],[Vector3(15.8,.96,-7.11),0],[Vector3(18.1,.96,-7.11),1],[Vector3(15.52,.17,-2.02),4],[Vector3(19.2,.17,-5.7),6]])
+	boxes([Vector3(2,1,13),Vector3(3.4,1,5),Vector3(-3.6,1,-1),Vector3(4,1,-5),Vector3(-13,1,-2),Vector3(13,1,-6)])
+
+func supplies(rows: Array) -> void:
+	for row: Array in rows:
 		var id: int = row[1]
 		var obj := D.pivot(self,row[0])
 		D.contact(scenery,Vector3(row[0].x,row[0].y-.169,row[0].z),Vector2(.94,.77))
@@ -420,7 +433,9 @@ func inventory() -> void:
 			D.box(obj,Vector3.ZERO,Vector3(.39,.21,.32),"leather" if id==6 else "jade")
 			for i in [-1,1]: D.box(obj,Vector3(i*.13,0,0),Vector3(.032,.24,.34),"gold")
 			D.sign_text(obj,Vector3(0,0,.171),"$" if id==6 else str(Arsenal.AMOUNT[id]),.115)
-	for p in [Vector3(2,1,13),Vector3(3.4,1,5),Vector3(-3.6,1,-1),Vector3(4,1,-5),Vector3(-13,1,-2),Vector3(13,1,-6)]:
+
+func boxes(points: Array) -> void:
+	for p: Vector3 in points:
 		var b := RigidBody3D.new()
 		b.mass = 3
 		b.collision_layer = 8
@@ -445,11 +460,17 @@ func _physics_process(dt: float) -> void:
 	for i in doors.size():
 		if opened[i] and doors[i].position.y<3.36:
 			doors[i].position.y = minf(3.36,doors[i].position.y+dt*4.4)
-	if exploded:
+	if exploded and zone==0:
 		for light in emergency: light.light_energy = 1.37+1.3*sin(clock*4.3)
 		if opened[2]: power_lamp.light_color = Color(COOL)
 	for i in things.size():
+		if things[i].has("hinge") and (taken & (1<<i)):
+			var lid: Node3D = things[i].hinge
+			lid.rotation.x = move_toward(lid.rotation.x,-1.83,dt*4.6)
 		var obj: Node3D = things[i].obj
 		if obj:
 			obj.visible = not (taken & (1<<i))
 			obj.rotation.y = sin(clock*1.6+i)*.22
+
+func update_location(_story: Chapter) -> void:
+	pass

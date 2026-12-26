@@ -1,14 +1,18 @@
 extends Brass
 
 const SKY := preload("res://assets/art/title.png")
-const ITEMS := ["ОДИНОЧНАЯ ИГРА","СОЗДАТЬ ИГРУ","ПОДКЛЮЧИТЬСЯ","УПРАВЛЕНИЕ","НАСТРОЙКИ","ВЫХОД"]
-const OPTIONS := ["Чувствительность","Угол обзора","Громкость","Полный экран","НАЗАД"]
+const ITEMS := ["ОДИНОЧНАЯ ИГРА","СОЗДАТЬ ИГРУ","ПОДКЛЮЧИТЬСЯ","ВЫБОР ГЛАВЫ","УПРАВЛЕНИЕ","НАСТРОЙКИ","ВЫХОД"]
+const OPTIONS := ["Чувствительность","Угол обзора","Громкость","Полный экран","Язык","ГРАФИКА И СУБТИТРЫ","НАЗАД"]
+const VIDEO := ["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Верт. синхронизация","Субтитры","НАЗАД"]
 const GUIDE := [
 	["W A S D   /   Shift","Ходьба   /   бег"],["Пробел   /   Ctrl","Прыжок   /   присесть"],
 	["ЛКМ   /   R","Атака   /   перезарядка"],["1 – 5   /   колесо","Смена оружия"],
 	["ПКМ   /   Q","Плазмид   /   сменить"],["Z   X   C","Ток   /   огонь   /   телекинез"],
 	["F   /   V","Аптечка   /   инъекция ЕВЫ"],["E","Действие   /   поднять товарища"],
-	["Esc","Пауза   /   закрыть окно"]]
+	["СКМ","Прицеливание"],["Tab   /   F2","Досье   /   смена языка"],["Esc","Пауза   /   закрыть окно"]]
+const CONTINUE := Rect2(48,731,298,58)
+var has_save := FileAccess.file_exists(preload("res://game/record.gd").SLOT)
+const TOGGLE := Rect2(48,813,254,58)
 var page := "main"
 var selected := 0
 var ip := LineEdit.new()
@@ -50,23 +54,37 @@ func _draw() -> void:
 		draw_circle(pos,3,glow*.23)
 	if page == "main":
 		for i in ITEMS.size():
-			choice(ITEMS[i],517+i*52,i==selected,36)
+			var caption: String = ITEMS[i]
+			if i==3: caption = tr("ВЫБОР ГЛАВЫ")+"   ·   "+["I","II","III","IV"][Prefs.start_zone]
+			choice(caption,495+i*46,i==selected,33)
+		if has_save:
+			plaque(CONTINUE,Color("071217da"))
+			lettering("F9",86,768,20,GOLD)
+			lettering("ЗАГРУЗИТЬ ИГРУ",217,768,22,IVORY,.5,true)
+		plaque(TOGGLE,Color("071217c9"))
+		lettering("F2",86,850,20,GOLD)
+		lettering("ENGLISH" if Prefs.language=="ru" else "РУССКИЙ",190,850,23,IVORY,.5,true)
 		flourish(800,816,97)
-		lettering("0.1.0   /   ALPHA",1534,850,18,IVORY,1)
+		lettering(str(ProjectSettings.get_setting("application/config/version"))+"   /   ALPHA",1534,850,18,IVORY,1)
 		if note: lettering(note,800,863,24)
 		return
 	draw_rect(Rect2(0,0,1600,900),Color(0,.01,.03,.56))
 	plaque(Rect2(434,135,732,640))
-	lettering({"join":"ПОДКЛЮЧЕНИЕ","settings":"НАСТРОЙКИ","guide":"УПРАВЛЕНИЕ","wait":"ПОИСК СЕАНСА"}[page],800,226,43,LIT,.5,true)
+	lettering({"join":"ПОДКЛЮЧЕНИЕ","settings":"НАСТРОЙКИ","guide":"УПРАВЛЕНИЕ","wait":"ПОИСК СЕАНСА","chapters":"ВЫБОР ГЛАВЫ","video":"ГРАФИКА И СУБТИТРЫ"}[page],800,226,43,LIT,.5,true)
 	flourish(800,260,226)
 	match page:
+		"chapters":
+			for i in 4:
+				choice(tr(Chapter.NAMES[i]).to_upper(),338+i*70,i==selected,31)
+			choice("НАЗАД",618,selected==4)
+			lettering("Стартовая глава для одиночной игры и хоста",800,705,21,GOLD)
 		"guide":
 			for i in GUIDE.size():
-				lettering(GUIDE[i][0],765,318+40*i,24,GOLD,1)
-				lettering(GUIDE[i][1],815,318+40*i,24,IVORY,0)
+				lettering(GUIDE[i][0],765,310+34*i,24,GOLD,1)
+				lettering(GUIDE[i][1],815,310+34*i,24,IVORY,0)
 			choice("НАЗАД",722,true)
 		"join","wait":
-			lettering("IP-адрес хоста     /     UDP %d" % Events.PORT,800,378,26)
+			lettering(tr("IP-адрес хоста     /     UDP %d") % Events.PORT,800,378,26)
 			lettering(note,800,537,22,GOLD)
 			if page=="join":
 				choice("ВОЙТИ",628,selected==0)
@@ -74,17 +92,27 @@ func _draw() -> void:
 			else:
 				lettering(Prefs.address,800,460,30)
 				choice("ОТМЕНА",628,true)
-		"settings":
-			var values := [str(roundi(Prefs.sensitivity*10000)),str(roundi(Prefs.fov))+"°", str(roundi(Prefs.volume*100))+" %","Вкл." if Prefs.fullscreen else "Выкл."]
-			for i in 4:
+		"video":
+			var values := [str(Prefs.brightness)+" %",str(Prefs.resolution)+" %",[tr("Выкл."),"MSAA ×2","MSAA ×4"][Prefs.smoothing]]
+			for key: String in Prefs.GRAPHICS.slice(3):
+				values.append(tr("Вкл." if Prefs.get(key) else "Выкл."))
+			for i in values.size():
 				var col := LIT if selected==i else IVORY
-				lettering(OPTIONS[i],521,350+i*74,28,col,0)
-				lettering("‹     "+values[i]+"     ›",978,350+i*74,30,col)
-			choice("НАЗАД",646,selected==4)
+				lettering(VIDEO[i],521,313+i*56,26,col,0)
+				lettering("‹     "+values[i]+"     ›",978,313+i*56,27,col)
+			choice("НАЗАД",705,selected==7)
+		"settings":
+			var values := [str(roundi(Prefs.sensitivity*10000)),str(roundi(Prefs.fov))+"°", str(roundi(Prefs.volume*100))+" %",tr("Вкл." if Prefs.fullscreen else "Выкл."),"РУССКИЙ" if Prefs.language=="ru" else "ENGLISH"]
+			for i in 5:
+				var col := LIT if selected==i else IVORY
+				lettering(OPTIONS[i],521,315+i*57,28,col,0)
+				lettering("‹     "+values[i]+"     ›",978,315+i*57,30,col)
+			choice(OPTIONS[5],600,selected==5,28)
+			choice("НАЗАД",657,selected==6)
 			lettering("Меняйте значения мышью или стрелками",800,725,21,GOLD)
 
 func goto(key: String) -> void:
-	if page=="settings": Prefs.save()
+	if page in ["settings","video"]: Prefs.save()
 	page = key
 	note = ""
 	selected = 0
@@ -101,9 +129,15 @@ func activate(index: int, step:=1) -> void:
 				0: Events.play.emit("solo","")
 				1: Events.play.emit("host","")
 				2: goto("join")
-				3: goto("guide")
-				4: goto("settings")
-				5: Audio.shutdown()
+				3:
+					goto("chapters")
+					selected = Prefs.start_zone
+				4: goto("guide")
+				5: goto("settings")
+				6: Audio.shutdown()
+		"chapters":
+			if index<4: Prefs.start_zone = index
+			goto("main")
 		"join":
 			if index==1:
 				goto("main")
@@ -121,13 +155,33 @@ func activate(index: int, step:=1) -> void:
 				1: Prefs.fov = clampf(Prefs.fov+step*2,60,100)
 				2: Prefs.volume = clampf(Prefs.volume+step*.05,0,1)
 				3: Prefs.fullscreen = not Prefs.fullscreen
-				4: goto("main")
+				4: Prefs.switch_language()
+				5: goto("video")
+				6: goto("main")
+			Prefs.apply()
+		"video":
+			match index:
+				0: Prefs.brightness = clampi(Prefs.brightness+step*5,55,135)
+				1: Prefs.resolution = clampi(Prefs.resolution+step*5,50,100)
+				2: Prefs.smoothing = posmod(Prefs.smoothing+step,3)
+				7: goto("settings")
+				_:
+					var key: String = Prefs.GRAPHICS[index]
+					Prefs.set(key,not Prefs.get(key))
 			Prefs.apply()
 		_: goto("main")
 
 func _input(e: InputEvent) -> void:
-	var layout: Array = {"main":[517,52,6],"guide":[722,48,1],"settings":[350,74,5],"join":[628,68,2],"wait":[628,48,1]}[page]
+	var layout: Array = {"main":[495,46,7],"chapters":[338,70,5],"guide":[722,48,1],"settings":[315,57,7],"video":[313,56,8],"join":[628,68,2],"wait":[628,48,1]}[page]
 	var old := selected
+	if has_save and page=="main":
+		if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and CONTINUE.has_point(e.position)):
+			Events.play.emit("resume","")
+			return
+	if page=="main" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and TOGGLE.has_point(e.position):
+		Prefs.switch_language()
+		Audio.play("action")
+		return
 	if e is InputEventMouse:
 		var i := roundi((e.position.y+12-layout[0])/layout[1])
 		if absf(e.position.x-800)>300 or i<0 or i>=layout[2] or absf(e.position.y+12-layout[0]-i*layout[1])>25:
@@ -137,8 +191,10 @@ func _input(e: InputEvent) -> void:
 			activate(i,1 if e.position.x>978 else -1)
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
+			KEY_F2: Prefs.switch_language()
 			KEY_ESCAPE:
 				if page=="wait": Events.leave.emit("")
+				elif page=="video": goto("settings")
 				else: goto("main")
 			KEY_DOWN,KEY_UP:
 				ip.release_focus()
@@ -146,5 +202,5 @@ func _input(e: InputEvent) -> void:
 			KEY_ENTER,KEY_KP_ENTER:
 				if not ip.has_focus(): activate(selected)
 			KEY_LEFT,KEY_RIGHT:
-				if page=="settings": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
+				if page in ["settings","video"]: activate(selected,1 if e.keycode==KEY_RIGHT else -1)
 	if old!=selected: Audio.play("tick")
