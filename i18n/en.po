@@ -1964,3 +1964,24 @@ msgstr "and read the case files."
 
 msgid "…канал Атласа. Не переключайте. Только что в обращении он назвал себя Фрэнком Фонтейном. Повторяю, Фонтейн жив."
 msgstr "…Atlas’s channel. Stay on it. He just identified himself as Frank Fontaine in a transmission. I repeat, Fontaine is alive."
+
+msgid "Наведитесь на напарника в трёх шагах"
+msgstr "Aim at a nearby teammate"
+
+msgid "Напарник вне досягаемости"
+msgstr "Teammate out of reach"
+
+msgid "Возьмите оружие и закончите перезарядку"
+msgstr "Equip a firearm and finish reloading"
+
+msgid "В запасе ничего нет"
+msgstr "No spare supplies"
+
+msgid "У напарника нет места"
+msgstr "Teammate cannot carry any more"
+
+msgid "Передано   •   %s"
+msgstr "Given   •   %s"
+
+msgid "От напарника   •   %s"
+msgstr "From teammate   •   %s"

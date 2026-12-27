@@ -11,6 +11,7 @@ func _init(owner: Node) -> void:
 func act(p: Resident,action: String,value: int) -> void:
 	if p.life!=Resident.Life.ALIVE or session.story.stage==Chapter.Stage.WON: return
 	match action:
+		"handoff": preload("res://line9/hand.gd").exchange(session,p,value)
 		"signal": session.signal_target(p)
 		"vote": session.story.vote(session,p,value)
 		"weapon": p.switch_to(value)

@@ -656,6 +656,7 @@ func _input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP: command("weapon",posmod(me.weapon-1,5))
 			MOUSE_BUTTON_WHEEL_DOWN: command("weapon",(me.weapon+1)%5)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if story.ballot<0 and mode!="solo" and preload("res://line9/hand.gd").key(self,e): return
 		for key: String in ["use","reload","med","inject","jump"]:
 			if e.is_action_pressed(key): command(key)
 		if e.physical_keycode==KEY_T or e.keycode==KEY_T: command("treat")
