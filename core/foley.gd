@@ -2,13 +2,49 @@ extends Node
 
 var bed := AudioStreamPlayer.new()
 var bank := {}
+var layers: Array[AudioStreamPlayer] = []
+var intensity := 0.
+var blend := 0.
+var duck := 1.
+
+func start_layers() -> void:
+	if DisplayServer.get_name()=="headless" or not layers.is_empty(): return
+	for id in ["tide","rush","harbour"]:
+		var track := AudioStreamPlayer.new()
+		track.stream = load("res://assets/score/"+id+".ogg")
+		(track.stream as AudioStreamOggVorbis).loop = true
+		track.volume_db = -80.
+		add_child(track)
+		track.play()
+		layers.append(track)
+
+func score(dt: float,danger: bool,talking: bool,z: float) -> void:
+	if layers.is_empty(): return
+	intensity = move_toward(intensity,1. if danger else 0.,dt*(.85 if danger else .24))
+	duck = move_toward(duck,.44 if talking else 1.,dt*1.7)
+	blend = move_toward(blend,1. if z< -50. else .34,dt*.46)
+	var mix := Prefs.music*duck*.56
+	layers[0].volume_db = linear_to_db(maxf(.0001,mix*(1.-intensity)))
+	layers[1].volume_db = linear_to_db(maxf(.0001,mix*1.18*intensity))
+	layers[2].volume_db = linear_to_db(maxf(.0001,Prefs.ambience*blend*.71))
+	bed.volume_db = -12.+linear_to_db(maxf(.0001,Prefs.ambience))
+
+func menu_mix() -> void:
+	if DisplayServer.get_name()=="headless": return
+	start_layers()
+	layers[0].volume_db = linear_to_db(maxf(.0001,Prefs.music*.52))
+	layers[1].volume_db = -80.
+	layers[2].volume_db = -80.
+	bed.volume_db = -12.+linear_to_db(maxf(.0001,Prefs.ambience))
+	intensity = 0.
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(bed)
 	Events.sound.connect(play)
 
-const FIELD := ["log0","pressure","siren","breach","latch","locker","wheels","tug"]
+const FIELD := ["drag","safeties","hooks","steam","log0","pressure","siren","breach","latch","locker","wheels","tug"]
 
 func clip(cue: String) -> AudioStream:
 	if not bank.has(cue):
@@ -24,6 +60,8 @@ func ambience(cue: String) -> void:
 	bed.stream = sound
 	bed.volume_db = -18.0
 	bed.play()
+	start_layers()
+	if cue=="waves": menu_mix()
 
 func play(cue: String, at: Vector3 = Vector3.INF) -> void:
 	if get_child_count()>28 or DisplayServer.get_name()=="headless":
@@ -35,6 +73,7 @@ func play(cue: String, at: Vector3 = Vector3.INF) -> void:
 		"wheels","breach","latch","locker": db = -12.
 		"tick","action": db = -13.0
 		"cry","coin","pain": db = -9.0
+	db += linear_to_db(maxf(.0001,Prefs.effects))
 	if at == Vector3.INF:
 		var s := AudioStreamPlayer.new()
 		s.stream = clip(cue)

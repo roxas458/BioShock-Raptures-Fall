@@ -8,10 +8,28 @@ Rapture’s Fall — неофициальный фанатский проект.
 - [Jost](https://github.com/google/fonts/tree/main/ofl/jost) — The Jost Project Authors, [SIL Open Font License 1.1](assets/fonts/jost-OFL.txt).
 - [Poiret One](https://github.com/google/fonts/tree/main/ofl/poiretone) — The Poiret One Project Authors, [SIL Open Font License 1.1](assets/fonts/poiretone-OFL.txt).
 
-## Материалы этой версии
+## Модели и материалы
 
-Фон меню, эмблема, портрет диспетчера и четыре печатные афиши созданы для проекта с помощью OpenAI Image Generation. Старая иллюстрация города из 0.1.0 остаётся в исходниках. В 0.2.0 вид из окон строится из трёхмерной геометрии и собственного шейдера. Модели и элементы HUD собираются в Godot. Текстуры поверхностей получены из математических узоров и шума.
+Форма головы, шеи, кистей и предплечий получена из частей [базовой сетки MakeHuman](https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj). В заголовке файла указаны CC0, сентябрь 2020 года, Data Collection AB, Joel Palmius и Jonas Hauquier. Для проекта адаптированы масштаб, швы, цвет вершин и веса костей. Скрипт `tooling/palms.py` использует координаты суставов для хвата и двух поз левой кисти. Тела, одежда, снаряжение и анимации создаются кодом проекта. Исходная сетка целиком в комплект не входит.
 
-Звуки в `assets/audio/` синтезированы специально для проекта. Для `assets/sound/` с помощью OpenAI Sound созданы шумы трёх полевых записей, скрип корпуса, сирена, течь, звуки замков и механизма, ход спасательного автомата и гул буксира. Исходные эффекты разделены, сведены в моно, снабжены короткими затуханиями и перекодированы в Ogg Vorbis. Музыкальных фрагментов и записей голосов нет.
+Текстуры цвета, нормалей и шероховатости в `assets/surfaces` получены с [Poly Haven](https://polyhaven.com/license) по лицензии [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Страницы исходных наборов
 
-Пользовательские скриншоты использованы как визуальные ориентиры. В репозитории отсутствуют извлечённые модели, текстуры, интерфейсы и звуковые файлы оригинальных игр.
+- [Blue Plaster Weathered](https://polyhaven.com/a/blue_plaster_weathered)
+- [Damaged Plaster](https://polyhaven.com/a/damaged_plaster)
+- [Dark Brick Wall](https://polyhaven.com/a/dark_brick_wall)
+- [Decrepit Wallpaper](https://polyhaven.com/a/decrepit_wallpaper)
+- [Denim Fabric 04](https://polyhaven.com/a/denim_fabric_04)
+- [Dirty Tiles](https://polyhaven.com/a/dirty_tiles)
+- [Fabric Leather 01](https://polyhaven.com/a/fabric_leather_01)
+- [Green Metal Rust](https://polyhaven.com/a/green_metal_rust)
+- [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet)
+- [Marble Tiles](https://polyhaven.com/a/marble_tiles)
+- [Metal Plate 02](https://polyhaven.com/a/metal_plate_02)
+
+Фоны, английские афиши, вымышленные портреты, оформление автомата и экрана загрузки в `assets/art` созданы для проекта с помощью OpenAI Image Generation. Композиция интерфейса и оформление панелей адаптированы по скриншотам, предоставленным автором проекта. Изображения в `assets/places` сняты в игровых сценах Rapture’s Fall. Ранние иллюстрации и часть старых материалов остаются в исходниках. Для вида из окон используются геометрия, анимированные объекты и шейдер воды. Часть поверхностей получена из математических узоров и шума.
+
+## Звук
+
+Эффекты в `assets/audio` синтезированы специально для проекта. Для `assets/sound` с помощью OpenAI Sound созданы шумы записей, скрип корпуса, сирена, течи, звуки замков и механизмов, ход спасательного автомата, гул буксира и сигналы появления противников. Для `assets/score` в OpenAI Sound созданы две оригинальные инструментальные композиции и шумовая сцена порта. Материалы подготовлены в Ogg Vorbis. Голоса в шуме порта служат фоном. Сюжетные реплики представлены текстом.
+
+Скриншоты пользователя использованы как визуальные ориентиры. Модели, текстуры, интерфейсы и звуковые файлы из оригинальных игр не извлекались.

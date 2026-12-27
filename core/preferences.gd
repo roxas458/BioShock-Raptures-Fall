@@ -1,15 +1,24 @@
 extends Node
 
 var language := "ru"
-var start_zone := 0
-var brightness := 85
+var subs := "ru"
+var music := .68
+var effects := .86
+var ambience := .8
+var capacity := 4
+var tags := true
+var invert := false
+var guide := true
+var reflect := true
+var default_bindings := true
+var brightness := 94
 var resolution := 100
-var smoothing := 1
+var smoothing := 0
 var glow := true
 var shadows := true
 var vsync := true
 var captions := true
-const GRAPHICS := ["brightness","resolution","smoothing","glow","shadows","vsync","captions"]
+const GRAPHICS := ["brightness","resolution","smoothing","glow","shadows","vsync","captions","reflect","guide","tags"]
 const FILE := "user://settings.cfg"
 const KEYS := {
 	"north":KEY_W, "south":KEY_S, "west":KEY_A, "east":KEY_D,
@@ -38,9 +47,13 @@ func _ready() -> void:
 		fullscreen = data.get_value("play","fullscreen",false)
 		address = data.get_value("net","ip",address)
 		if data.get_value("play","language","ru")=="en": language = "en"
-		brightness = clampi(data.get_value("video","brightness",85),55,135)
+		subs = data.get_value("play","subs",language)
+		capacity = clampi(data.get_value("net","capacity",4),2,4)
+		invert = data.get_value("play","invert",false)
+		for opt: String in ["music","ambience","effects"]: set(opt,clampf(data.get_value("play",opt,get(opt)),0.,1.))
+		brightness = clampi(data.get_value("video","brightness",94),55,135)
 		resolution = clampi(data.get_value("video","resolution",100),50,100)
-		smoothing = clampi(data.get_value("video","smoothing",1),0,2)
+		smoothing = clampi(data.get_value("video","smoothing",0),0,2)
 		for key: String in GRAPHICS.slice(3): set(key,bool(data.get_value("video",key,true)))
 	TranslationServer.set_locale(language)
 	apply()
@@ -56,15 +69,17 @@ func apply() -> void:
 
 func save() -> void:
 	var data := ConfigFile.new()
-	for key: String in ["sensitivity","volume","fov","fullscreen","language"]:
+	for key: String in ["sensitivity","volume","fov","fullscreen","language","subs","music","effects","ambience","invert"]:
 		data.set_value("play",key,get(key))
 	for key: String in GRAPHICS: data.set_value("video",key,get(key))
 	data.set_value("net","ip",address)
+	data.set_value("net","capacity",capacity)
 	if data.save(FILE) != OK:
 		push_warning(tr("Не удалось сохранить настройки"))
 	apply()
 
-func switch_language() -> void:
-	language = "en" if language=="ru" else "ru"
-	TranslationServer.set_locale(language)
-	save()
+func subtitle(key: String) -> String:
+	if subs=="ru": return key
+	var english := TranslationServer.get_translation_object("en")
+	var line := String(english.get_message(key)) if english else ""
+	return line if line!="" else key

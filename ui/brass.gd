@@ -20,8 +20,8 @@ func _init() -> void:
 	size = Vector2(1600,900)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func lettering(s: String, x: float,y: float, px: int=24,col: Color=IVORY, align: float=.5, deco:=false) -> void:
-	s = tr(s)
+func lettering(s: String, x: float,y: float, px: int=24,col: Color=IVORY, align: float=.5, deco:=false, raw:=false) -> void:
+	if not raw: s = tr(s)
 	var f: Font = tall if deco else FONT
 	var pos := Vector2(roundf(x-f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*align),roundf(y))
 	draw_string_outline(f,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(0,0,0,.68*col.a))
@@ -59,3 +59,19 @@ func choice(s: String, y: float, active: bool, px:=33, x:=800.0) -> void:
 			draw_line(p+Vector2(side*8,0),p+Vector2(side*47,0),GOLD,1.7,true)
 			draw_line(p+Vector2(side*14,4),p+Vector2(side*35,4),BRONZE,1.2,true)
 	lettering(s,x,y,px,LIT if active else IVORY,.5,true)
+
+# Slim capitals are separate from the wide lettering used on posters.
+var capitals: FontVariation
+
+func marquee(s: String, x: float,y: float, px: int, color: Color=IVORY) -> void:
+	if not capitals:
+		capitals = FontVariation.new()
+		capitals.base_font = FACE
+		capitals.variation_transform = Transform2D(0., Vector2(.59,1),0,Vector2.ZERO)
+		capitals.variation_embolden = 1.36
+		capitals.spacing_glyph = -2
+	s = tr(s).to_upper()
+	var pos := Vector2(roundf(x-.5*capitals.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x),y)
+	draw_string_outline(capitals,pos+Vector2(1,2),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color("040505bd"))
+	draw_string_outline(capitals,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,2,Color("110b06e5"))
+	draw_string(capitals,pos,s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)

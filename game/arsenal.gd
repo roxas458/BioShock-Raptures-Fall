@@ -27,8 +27,8 @@ const PRICE := [20,25,15,25,26,30,85,65]
 const AMOUNT := [1,1,12,30,8,8,1,1]
 const CAP := [9,9,96,240,64,80,1,1]
 
-var ammo: Array = [0,6,30,5,8]
-var supplies: Array = [3,3,36,90,20,24,0,0]
+var ammo: Array = [0,6,18,0,0]
+var supplies: Array = [2,2,18,0,0,0,0,0]
 var money := 42
 
 func add(i: int) -> bool:

@@ -11,31 +11,17 @@ func gear(c: Vector2,r: float,fill: Color=INK) -> void:
 	var points := PackedVector2Array()
 	for i in 48:
 		points.append(c+Vector2.RIGHT.rotated(i*TAU/48)*(r+(5 if i%2==0 else -2)))
-	draw_colored_polygon(points,BRONZE)
+	draw_colored_polygon(points,Color("9d815e"))
+	for k in range(0,48,2):
+		draw_colored_polygon(PackedVector2Array([points[k],points[k-1],c]),Color("f9d79c") if k>=24 else Color("c0a789"))
+		draw_line(points[k],points[(k+1)%48],Color("291b12"),1.3,true)
 	points.append(points[0])
-	draw_polyline(points,GOLD,1.3,true)
+	draw_polyline(points,Color("eed7b2"),1.05,true)
 	draw_circle(c,r-2,Color("422a18"))
 	draw_circle(c,r-4,fill)
 	draw_arc(c,r-3,0,TAU,56,GOLD,2.,true)
 	draw_arc(c,r-7,0,TAU,56,BRONZE,1.,true)
 	draw_arc(c,r-4,PI*.98,PI*1.72,24,SHINE,1.7,true)
-
-func gauge(c: Vector2, frac: float,count: int,color: Color,icon: String) -> void:
-	var bar := Rect2(c+Vector2(7,-14),Vector2(182,29))
-	draw_rect(bar.grow(3),Color("bd100e0c"))
-	draw_rect(bar,Color("ae0e0e0e"))
-	draw_rect(bar,BRONZE,false,2)
-	draw_rect(bar.grow(-2),IVORY,false,1)
-	var fill := bar.grow(-4)
-	fill.position.x += 18
-	fill.size.x = 156*clampf(frac,0,1)
-	draw_rect(fill,color.darkened(.24))
-	draw_rect(Rect2(fill.position+Vector2.DOWN*3,Vector2(fill.size.x,11)),color)
-	draw_rect(Rect2(fill.position+Vector2.DOWN*3,Vector2(fill.size.x,3)),Color(1,.95,.85,.23))
-	draw_rect(Rect2(bar.end-Vector2(4,27),Vector2(7,25)),GOLD)
-	gear(c,32,Color("362319"))
-	lettering(str(count),c.x-4,c.y+11,31)
-	lettering(icon,c.x+13,c.y+6,18,SHINE)
 
 func money(p: Resident,x: float,y: float) -> void:
 	plaque(Rect2(x-8,y-7,123,46),Color("271e13"))
@@ -57,37 +43,156 @@ func wrap_words(s: String,width: float,px: int) -> Array[String]:
 	rows.append(row)
 	return rows
 
-func radio(line: String) -> void:
-	var rows := wrap_words(tr(line),748,23)
-	draw_rect(Rect2(398,819-rows.size()*29,804,rows.size()*29+17),Color("0507068a"))
-	for i in rows.size(): lettering(rows[i],800,822+(1-rows.size()+i)*29,23,MILK)
-	plaque(Rect2(1382,702,151,108),Color("432f1f"))
-	for n in 9:
-		draw_line(Vector2(1394,722+n*8),Vector2(1424,722+n*8),GOLD,3,true)
-	var recording: bool = game.tape_time>0
-	var who: String = "Полевой архив" if recording else game.story.speaker()
-	if not recording and game.story.extra_time>0: who = Chapter.EXTRA_WHO[game.story.extra]
+const B = preload("res://game/script_book.gd")
+const MAP = preload("res://world/districts.gd")
+var dossier_page := 0
 
-	if who==Chapter.DISPATCH:
-		draw_texture_rect_region(POSTER,Rect2(1436,712,87,87),Rect2(105,83,717,717))
+const PORTRAITS := preload("res://assets/art/faces.png")
+const VENDOR := preload("res://assets/art/vend.png")
+const METAL := preload("res://assets/art/metal.png")
+const ETCH := Color("ceb491")
+var last_stage := -1
+var goal_until := 0.
+var cash := -1
+var cash_until := 0.
+
+func meter(pos: Vector2,fraction: float,count: int,tone: Color,med: bool) -> void:
+	var start := pos+Vector2(17,-15)
+	draw_circle(start+Vector2(134,15),15.8,INK)
+	draw_rect(Rect2(start-Vector2(2,1),Vector2(136,35)),Color("100a09cf"))
+	for j in 30:
+		var t := j/29.
+		var profile := .18+.65*sin(PI*t)+.21*exp(-pow((t-.35)*12.,2))
+		var brass := ETCH*(.41+.38*sin(t*PI)+.57*cos(t*PI*3.1))
+		var ink := Color("161518e5") if j>1 and j<28 else brass
+		draw_rect(Rect2(start+Vector2(0,j),Vector2(136,1.1)),ink)
+		if j>2 and j<28:
+			draw_rect(Rect2(start+Vector2(19,j),Vector2(114*clampf(fraction,0.,1.),1.1)),tone*profile)
+		for x in [15.,132.]:
+			draw_rect(Rect2(start+Vector2(x,j),Vector2(5.,1.1)),brass)
+		draw_rect(Rect2(start+Vector2(137,j),Vector2(6.*sin(t*PI),1.1)),Color("b1bac8")*profile)
+	draw_texture_rect(METAL,Rect2(start,Vector2(137,30)),false,Color(1,.93,.84,.13))
+	draw_line(start+Vector2(16,3),start+Vector2(135,3),Color("fff5d79c"),1.,true)
+	draw_line(start+Vector2(20,25),start+Vector2(131,25),Color("0000038a"),2.,true)
+	draw_line(start+Vector2(23,9),start+Vector2(128,9),Color("fffce429"),3.,true)
+	gear(pos,31,Color("3a281c"))
+	draw_texture_rect(METAL,Rect2(pos-Vector2(19,19),Vector2(38,38)),false,Color(1.,.92,.8,.14))
+	draw_rect(Rect2(pos+Vector2(14,-12),Vector2(17,24)),Color("3a281c"))
+	lettering(str(count),pos.x-2,pos.y+12,35,Color("ffebbf"))
+	var mark := pos+Vector2(21,1)
+	if med:
+		draw_rect(Rect2(mark-Vector2(8,3),Vector2(16,6)),MILK)
+		draw_rect(Rect2(mark-Vector2(3,8),Vector2(6,16)),MILK)
 	else:
-		var middle := Vector2(1480,755)
-		gear(middle,34,Color("19373b") if who!=Chapter.FOREMAN else Color("621b18"))
-		lettering("0%d" % (game.tape_id+1) if recording else ("K" if who==Chapter.FOREMAN else ("R" if who==Chapter.CAPTAIN else "M")),1480,767,37,LIT,.5,true)
-	draw_rect(Rect2(1436,712,87,87),GOLD,false,2)
-	lettering(who,1534,847,26,GOLD,1)
-	var channel := "Охрана Райана" if who==Chapter.CAPTAIN else "Радио «Меридиан»"
-	if who==Chapter.FOREMAN: channel = "Люди Фонтейна"
-	if recording: channel = "Полевая запись"
-	elif game.story.extra_time>0: channel = "Служебная частота"
-	lettering(channel,1534,872,18,IVORY,1)
+		draw_set_transform(mark,-.69)
+		draw_rect(Rect2(-3,-7,6,12),MILK)
+		draw_rect(Rect2(-5,3,10,2),IVORY)
+		draw_line(Vector2(0,-7),Vector2(0,-13),MILK,1.6,true)
+		draw_line(Vector2(0,6),Vector2(0,10),MILK,2.1,true)
+		draw_set_transform(Vector2.ZERO,0.)
+
+func radio(speaker: String,message: String) -> void:
+	var nameplate := Prefs.subtitle(speaker)
+	var id := B.NAMES.find(speaker)
+	if id<0: id = 9
+	var x := 1511
+	var y := 750
+	var wide := id==9
+	if wide:
+		plaque(Rect2(x-91,y-33,164,72),Color("423a26"))
+		for i in 12:
+			draw_rect(Rect2(x-84,y-25+i*5,42,3),Color("110d07"))
+			draw_rect(Rect2(x-84,y-22+i*5,42,1),ETCH)
+		x -= 3
+	else:
+		draw_line(Vector2(x+34,y-35),Vector2(x+36,y-94),BRONZE,2,true)
+		draw_circle(Vector2(x+36,y-94),2.5,GOLD)
+		draw_arc(Vector2(x,y-38),29,PI,TAU,32,ETCH,4,true)
+	plaque(Rect2(x-32,y-47,64,96),Color("302719"))
+	draw_texture_rect(METAL,Rect2(x-34,y-50,68,101),false,Color(.86,.64,.31,.36))
+	var cell := PORTRAITS.get_width()/4.
+	var face := Rect2((id%4+.11)*cell,(id/4+.035)*cell,cell*.78,cell*.93)
+	draw_texture_rect_region(PORTRAITS,Rect2(x-27,y-38,54,78),face,Color("ecdfc8"))
+	draw_rect(Rect2(x-28,y-39,56,80),Color("17150f"),false,2.)
+	lettering(nameplate.to_upper(),1554,829,18,Color("d4be91"),1,false,true)
+	if not Prefs.captions: return
+	var rows := wrap_words(nameplate+": "+Prefs.subtitle(message),807,24)
+	for i in rows.size(): lettering(rows[i],800,728+(i-(rows.size()-1)*.5)*27,24,Color("fff4d1"),.5,false,true)
+
+func equipment(p: Resident) -> void:
+	var w := p.weapon
+	var power := p.view.focus_power or p.holding>=0
+	var c := Vector2(133,804) if power else Vector2(92,769)
+	var ink := Color("ddd6c9")
+	var half := 15. if power else 34.
+	draw_rect(Rect2(c.x+12,c.y-half,186,half*2),Color("0000006c"))
+	for edge in [-half,half]:
+		draw_line(c+Vector2(18,edge),c+Vector2(62,edge),ETCH,1.5,true)
+	gear(c,31 if power else 36,Color("573825"))
+	if power:
+		token(c,8,24)
+		lettering(Arsenal.POWER[p.ability],c.x+44,c.y+8,24,ink,0)
+		return
+	token(c,w+1 if w else -1,27.)
+	var rounds := "%d - %d" % [p.bag.ammo[w],p.bag.supplies[w+1]] if w>0 else "∞"
+	lettering(rounds if p.reload_time<=0 else "Перезарядка",149,767,32,ink,0)
+	lettering(Arsenal.AMMO[w],149,797,23,ink,0)
+	if w>0 and p.bag.ammo[w]==0 and p.reload_time<=0:
+		lettering("R    Перезарядить" if p.bag.supplies[w+1]>0 else "Нет патронов",800,514,21,LIT)
+
+func reticle(p: Resident) -> void:
+	var r: float = (39. if p.view.focus_power else 13.+Arsenal.SPREAD[p.weapon]*150)+p.recoil*106
+	var ink := Color("ff7058df") if p.hit_mark>0 else Color("fff3dc66")
+	draw_arc(center,r+1.5,0,TAU,72,Color("06050566"),1.7,true)
+	draw_arc(center,r,0,TAU,72,ink,1.,true)
+	draw_circle(center,1.1,ink)
+	for i in 4:
+		var dir := Vector2.RIGHT.rotated(i*PI*.5+(.785 if p.hit_mark>0 else 0.))
+		draw_line(center+dir*(r-3),center+dir*(r+3),ink,1.2,true)
+
+func ballot(ch: Chapter) -> void:
+	plaque(Rect2(407,583,786,255),Color("0a1416eb"))
+	lettering("ГОЛОС СМЕНЫ",800,627,28,GOLD,.5,true)
+	for j in 2:
+		var y := 673+j*41
+		var active: bool = ch.votes[game.me.slot]==j
+		lettering("G" if j==0 else "H",476,y,23,GOLD)
+		lettering(B.OPTIONS[ch.ballot*2+j],522,y,24,LIT if active else MILK,0)
+		lettering(str(ch.votes.count(j)),1111,y,24,GOLD)
+		if active: diamond(Vector2(446,y-7),6)
+	lettering("При равенстве голосов действует первый вариант",800,766,20,IVORY)
+	if ch.countdown>0: lettering(tr("До решения  %d с")%ceili(ch.countdown),800,805,21,GOLD)
+	else: lettering("Каждый голосует. Отсчёт начнётся с первого голоса.",800,805,19,GOLD)
+
+const SIGNAL_INK := [Color("92e1d6"),Color("b1d6ff"),Color("f1c893"),Color("e1aceb")]
+func signal_marker(p: Resident, point: Vector3, slot: int, remaining: float, down: bool) -> void:
+	var local := p.camera.to_local(point)
+	var dist := local.length()
+	if remaining<=0. or dist<1.6: return
+	var behind := local.z>=-.05
+	var pos := Vector2(1510 if local.x>=0 else 90,430) if behind else p.camera.unproject_position(point)
+	var anchor := pos.clamp(Vector2(102,282),Vector2(1498,665))
+	if anchor.distance_to(center)<55: anchor.y = center.y+72.
+	var color: Color = Color("fb8f6c") if down else SIGNAL_INK[slot]
+	color.a = clampf(remaining*2.,0.,1.)
+	draw_circle(anchor,14,Color(.04,.03,.02,.71*color.a))
+	draw_arc(anchor,14,0,TAU,32,color,1.35,true)
+	if down:
+		draw_rect(Rect2(anchor-Vector2(8,2.4),Vector2(16,4.8)),color)
+		draw_rect(Rect2(anchor-Vector2(2.4,8),Vector2(4.8,16)),color)
+		lettering(tr("%d с")%ceili(remaining),anchor.x,anchor.y-21,18,color)
+	else: lettering("0%d"%(slot+1),anchor.x,anchor.y+6,15,color)
+	if behind or pos.x<102 or pos.x>1498:
+		lettering("›" if local.x>=0 else "‹",anchor.x+signf(local.x)*23,anchor.y+9,29,color)
+	lettering(tr("%d м")%ceili(dist),anchor.x,anchor.y+34,16,color)
 
 func target_marker(p: Resident) -> void:
-	var target: Vector3 = game.story.objective()
-	if target==Vector3.INF or target.distance_to(p.position)<2.86: return
+	var target: Vector3 = game.story.objective(p.position)
+	if target==Vector3.INF or target.distance_to(p.eye())<3.12: return
 	var v := p.camera.to_local(target)
 	var dest := p.camera.unproject_position(target) if v.z<-.01 else Vector2(1470 if v.x>=0 else 130,440)
 	var xy := dest.clamp(Vector2(98,204),Vector2(1502,594))+Vector2.UP*62
+	if xy.distance_to(center)<108.: xy.y = center.y-107.
 	var side := 1 if dest.x>1502 else (-1 if dest.x<98 else 0)
 	if v.z>=0: side = 1 if v.x>=0 else -1
 	diamond(xy,13,Color("140c099d"))
@@ -127,77 +232,67 @@ func _draw() -> void:
 		lettering("Позовите товарища. Чтобы поднять вас, ему нужно нажать E." if hurt else "Возвращение к контрольной точке",800,482,30)
 		lettering(str(ceili(p.timer)),800,563,52,GOLD)
 		return
-	gauge(Vector2(99,80),p.hp/100.,p.bag.supplies[0],Color("c6402c"),"+")
-	gauge(Vector2(76,132),p.eve/100.,p.bag.supplies[1],Color("2879bb"),"V")
-	lettering(tr(Arsenal.POWER[p.ability])+"    ·    Q",57,196,21,IVORY,0)
-	lettering(chapter.goal(),1542,74,25,IVORY,1)
-	draw_line(Vector2(1270,93),Vector2(1534,93),BRONZE,1.5,true)
-	diamond(Vector2(1540,93),5)
-	if chapter.stage==Chapter.Stage.DEFEND:
-		var wave := tr("Перерыв   •   %d с") % ceili(chapter.rest) if chapter.rest>0 else tr("Волна %d / 3    •    Врагов %d") % [chapter.wave,chapter.remaining]
-		lettering(wave,1540,129,24,GOLD,1)
-	if chapter.zone==1 and chapter.assisting:
-		var step := "Мэй в безопасности" if chapter.rescued else ("Устраните угрозу рядом с Мэй" if chapter.blocked else "Сопровождайте Мэй к архиву")
-		lettering(step,1540,129,21,GOLD,1)
-	if chapter.stage==Chapter.Stage.DRAIN:
-		lettering(tr("До осушения   •   %d с") % ceili(chapter.drain),1540,129,24,GOLD,1)
-	if chapter.stage==Chapter.Stage.CHOICE:
-		lettering("Решение принимает командир отряда" if game.mode=="client" else "Слева — затопить шлюз. Справа — выпустить буксир.",1540,129,21,GOLD,1)
-	if game.info_time>0: lettering(game.info,1541,176,23,SHINE,1)
-	if game.mode=="solo": lettering(tr(Chapter.NAMES[chapter.zone]).to_upper(),1542,36,17,GOLD,1)
+	meter(Vector2(92,134),p.eve/100.,p.bag.supplies[1],Color("264d90"),false)
+	meter(Vector2(112,93),p.hp/100.,p.bag.supplies[0],Color("a03b24"),true)
+	if chapter.stage!=last_stage:
+		goal_until = chapter.alive_time+6.
+		last_stage = chapter.stage
+	if chapter.alive_time<goal_until and chapter.talk<=0:
+		var goal := tr(chapter.goal())
+		if chapter.stage in Chapter.PAIR: goal += "   %d / 2"%int(chapter.evidence>0)
+		lettering(goal,1519,94,21,IVORY,1)
+	if cash!=p.bag.money:
+		if cash!=-1: cash_until = chapter.alive_time+3.
+		cash = p.bag.money
+	if chapter.alive_time<cash_until: money(p,1382,211)
+	if game.info_time>0: lettering(game.info,1486,175,20,IVORY,1)
 	if game.mode!="solo":
 		var ping := tr("Хост") if game.mode=="host" else tr("%d мс") % game.ping
-		lettering("%s   •   %d / 4" % [ping,game.players.size()],1541,36,17,GOLD,1)
+		lettering("%s   •   %d / 4" % [ping,game.players.size()],1550,117,16,GOLD,1)
 		var row := 0
 		for other: Resident in game.players.values():
 			if other==p: continue
+			if other.life==Resident.Life.DOWN:
+				signal_marker(p,other.position+Vector3.UP*.88,other.slot,other.timer,true)
 			var state := str(other.hp)+" HP" if other.life==Resident.Life.ALIVE else tr("Нужна помощь" if other.life==Resident.Life.DOWN else "Погиб")
-			lettering("0%d    %s" % [other.slot+1,state],56,243+row*27,19,IVORY if other.hp>0 else Color.CORAL,0)
+			lettering(tr(B.NAMES[10+other.slot])+"    "+state,66,206+row*27,18,IVORY if other.hp>0 else Color.CORAL,0)
 			row += 1
-	var w := p.weapon
-	gear(Vector2(88,809),39,Color("87562b"))
-	token(Vector2(88,809),-1 if w==0 else w+1,28.)
-	var rounds := "%d – %d" % [p.bag.ammo[w],p.bag.supplies[w+1]] if w>0 else "∞"
-	lettering(rounds if p.reload_time<=0 else "Перезарядка",142,807,33,IVORY,0)
-	lettering(Arsenal.AMMO[w],142,838,21,IVORY,0)
-	if w>0 and p.bag.ammo[w]==0 and p.reload_time<=0: lettering("R    Перезарядить",800,570,21,LIT)
-	money(p,67,704)
-	target_marker(p)
-	var gap: float = 7+p.recoil*97+Arsenal.SPREAD[w]*39
-	draw_circle(center,1.8,IVORY)
-	for i in 4:
-		var dir := Vector2.RIGHT.rotated(i*PI*.5+(.785 if p.hit_mark>0 else 0.))
-		draw_line(center+dir*gap,center+dir*(gap+8),Color.BLACK,3,true)
-		draw_line(center+dir*gap,center+dir*(gap+8),Color.CORAL if p.hit_mark>0 else IVORY,1.65,true)
+	for slot: int in game.signals:
+		var marker: Array = game.signals[slot]
+		signal_marker(p,marker[0],slot,marker[1]-chapter.alive_time,false)
+	equipment(p)
+	if Prefs.guide and chapter.talk<=0: target_marker(p)
+	reticle(p)
 	for f: Splicer in game.foes.values():
-		if f.kind==Splicer.Kind.KEEL and f.hp>0:
-			lettering("Оскар Киль   •   Щит" if f.shield else Chapter.FOREMAN,800,65,26,LIT)
-			draw_rect(Rect2(630,81,340,9),INK)
-			draw_rect(Rect2(630,81,340.*f.hp/f.limit,9),Color("5af4ed" if f.shield else "c13423"))
-			draw_rect(Rect2(630,81,340,9),GOLD,false,1)
-			continue
-		if f.hp<=0 or f.marked<=0 or p.camera.is_position_behind(f.position): continue
-		var point := p.camera.unproject_position(f.position+Vector3.UP*2.15)
-		draw_rect(Rect2(point.x-36,point.y,72,5),INK)
-		draw_rect(Rect2(point.x-36,point.y,72.*f.hp/Splicer.HEALTH[f.kind],5),Color("da4d32"))
+		if f.kind==4 and f.hp>0 and f.position.distance_to(p.position)<35:
+			lettering("Броня под давлением" if f.shield else "Старший взыскатель",800,56,22,LIT)
+			draw_rect(Rect2(630,71,340,6),INK)
+			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
-	if not item.is_empty():
-		lettering(item.title,838,384,29,GOLD,0)
-		var action: String = {"escort":"Предложить помощь","case":"Обыскать","door":"Открыть","take":"Взять","shop":"Купить","radio":"Ответить","revive":"Помочь","fuse":"Включить","siren":"Активировать","control":"Действие","tape":"Прослушать"}[item.op]
-		if item.op=="control" and chapter.stage==Chapter.Stage.CHOICE:
-			action = "Выполнить приказ" if item.id==chapter.stage else "Спасти семерых"
-			if game.mode=="client": action = "Решает командир"
-		lettering("[ E ]   "+tr(action),840,416,21,IVORY,0)
-	if game.tape_time>0: radio(Chapter.TAPES[game.tape_id])
-	elif Prefs.captions and chapter.extra_time>0: radio(Chapter.EXTRA[chapter.extra])
-	elif Prefs.captions and chapter.talk>0:
-		if chapter.dialogue in Chapter.ANSWERS and chapter.talk<2.8:
-			lettering(tr("Вы    •    %s") % tr(Chapter.ANSWERS[chapter.dialogue]),800,822,22,MILK)
-		else: radio(Chapter.LINES[chapter.dialogue])
-	if chapter.alive_time<3. and chapter.stage==Chapter.Stage.FLAT:
-		lettering("Tab    Досье отряда",800,64,23,LIT)
-	if chapter.stage==Chapter.Stage.FLAT and chapter.alive_time<15:
-		lettering("WASD    движение       E    действие       ЛКМ    атака       ПКМ    плазмид",800,876,19,IVORY)
+	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
+		var action: String = {"station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
+		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
+		if item.op=="duty" and item.id%3==0: action = "Взять трубку"
+		var special: bool = item.op=="duty" and item.id in Chapter.HINT
+		var hint: String = tr(Chapter.HINT[item.id]) if special else tr(action)
+		lettering(item.title,912,329,25,Color("ecc17b"))
+		if special: lettering(hint,912,363,20,IVORY)
+		else:
+			var x := 912.-FONT.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x*.5
+			draw_rect(Rect2(x-24,343,23,23),Color("614627"))
+			draw_rect(Rect2(x-24,343,23,23),ETCH,false,1.8)
+			lettering("E",x-12,361,18,IVORY)
+			lettering(hint,x+10,361,20,IVORY,0)
+	elif game.mode!="solo" and p.bag.supplies[0]>0 and game.patient(p):
+		lettering("T    Перевязать товарища",800,564,22,GOLD)
+	if chapter.ballot>=0: ballot(chapter)
+	elif game.tape_time>0: radio("Полевой архив",Chapter.TAPES[game.tape_id])
+	elif chapter.talk>0:
+		var part := chapter.current()
+		radio(B.NAMES[part[0]],part[1])
+	elif chapter.dispatch_timer>0:
+		var id := chapter.dispatch
+		radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
 
 func pause_screen() -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.68))
@@ -206,65 +301,61 @@ func pause_screen() -> void:
 	flourish(800,346,146)
 	lettering("F    аптечка      V    ЕВА      R    перезарядка      E    действие",800,407,21)
 	lettering("1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить",800,444,21)
-	lettering("F2    ENGLISH" if Prefs.language=="ru" else "F2    РУССКИЙ",800,482,19,GOLD)
+	lettering("Tab    Карта смены     •     G / H    Голосование",800,482,19,GOLD)
 	for i in 2: choice(PAUSE[i],537+67*i,game.menu_index==i)
-	if game.mode!="solo": lettering("В сетевой игре время продолжает идти",800,665,20,GOLD)
+	if game.mode=="host": lettering("F5    Сохранить смену   •   Время идёт",800,665,20,GOLD)
+	elif game.mode=="client": lettering("В сетевой игре время продолжает идти",800,665,20,GOLD)
 	else: lettering("F5    Сохранить игру",800,665,20,GOLD)
 
 func finale(ch: Chapter) -> void:
-	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.76))
-	lettering(tr(Chapter.NAMES[ch.zone]).to_upper(),800,230,34,GOLD,.5,true)
-	flourish(800,268,247)
-	lettering(Chapter.RESULTS[ch.result()],800,368,59,IVORY,.5,true)
-	var lines := wrap_words(tr(Chapter.LINES[ch.result_line]),953,26)
-	for i in lines.size(): lettering(lines[i],800,445+33*i,26)
-	lettering(tr("Побеждено противников    %d      •      Время    %02d мин %02d с") % [ch.kills,int(ch.alive_time/60),int(ch.alive_time)%60],800,566,23,GOLD)
-	if ch.zone==3:
-		if ch.rescued: lettering(Chapter.EXTRA[9],800,612,22,MILK)
-		choice("В ГЛАВНОЕ МЕНЮ",686,true)
-	elif game.mode=="client": lettering("Ожидание командира отряда",800,686,29,LIT)
-	else: choice(tr(Chapter.NAMES[ch.zone+1]).to_upper(),686,true)
-	if ch.zone<3: lettering("Esc    В главное меню",800,746,21)
+	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.84))
+	lettering("1 ЯНВАРЯ 1959   ·   ВОСТОРГ",800,121,25,GOLD,.5,true)
+	lettering(B.PROOF[0] if ch.outcome==2 else B.ENDING[ch.outcome],800,226,60,IVORY,.5,true)
+	flourish(800,268,274)
+	var y := 334
+	for id in [ch.outcome+2,8 if ch.rescued else 4+ch.choices[0],9 if ch.hidden and ch.choices[1]==1 else 6+ch.choices[1]]:
+		var lines := wrap_words(tr(B.PROOF[1] if ch.outcome==2 and y==334 else B.ENDING[id]),1019,24)
+		for j in lines.size(): lettering(lines[j],800,y+j*31,24)
+		y += 31*lines.size()+28
+	choice("В ГЛАВНОЕ МЕНЮ",686,true)
 
 func storefront(p: Resident) -> void:
-	draw_rect(Rect2(0,0,1600,900),Color(0,0,0,.38))
-	plaque(Rect2(36,99,515,697),Color("16181b"))
-	for side in [0,1]:
-		for i in 3:
-			draw_line(Vector2(58+i*6+side*453,118),Vector2(58+i*6+side*453,777),GOLD,3,true)
+	draw_rect(Rect2(0,0,1600,900),Color(0,0,0,.42))
+	# Keep the world visible outside the cast-metal housing and lamp surround.
+	var dst := Rect2(-52,35,1245,820)
+	draw_texture_rect_region(VENDOR,Rect2(-52,77,616,748),Rect2(0,52,760,934))
+	draw_texture_rect_region(VENDOR,Rect2(551,266,607,569),Rect2(744,288,749,711))
+	var rim := PackedVector2Array()
+	var uv := PackedVector2Array()
+	for i in 65:
+		var a := PI+PI*i/64
+		var point := Vector2(1076,299)+Vector2(cos(a)*338,sin(a)*298)
+		uv.append(point/Vector2(1536,1024))
+		rim.append(dst.position+dst.size*uv[-1])
+	draw_polygon(rim,PackedColorArray([Color.WHITE]),uv,VENDOR)
 	var index: int = mini(game.menu_index,7)
-	for i in 8:
-		var y := 155+i*83
-		var on: bool = i==game.menu_index
-		var box := Rect2(93,y-33,405,66)
+	for i in 9:
+		var y := 160+i*69
+		var on: bool = i==game.menu_index and i<8
+		var box := Rect2(99,y-30,411,60)
 		slot_frame(box,on)
-		gear(Vector2(126,y),25,Color("76472c"))
+		gear(Vector2(145,y),25,Color("674332"))
 		if i<Arsenal.GOODS.size():
-			var c := IVORY if p.bag.money>=Arsenal.PRICE[i] else Color("aa9987")
-			token(Vector2(126,y),i,19.)
-			lettering(Arsenal.GOODS[i],163,y+7,20,c,0)
-			lettering(str(Arsenal.PRICE[i]),479,y+8,25,c,1)
-	gear(Vector2(855,264),154,Color("533119"))
-	for j in 21:
-		var pos := Vector2(855,264)+Vector2.RIGHT.rotated(-PI*j/20)*175
-		draw_circle(pos,15,Color("5afeb124"))
-		draw_circle(pos,11,Color("ffcd52"))
-		draw_circle(pos,8,Color("fff0bd"))
-	lettering("$",855,243,92,LIT)
-	plaque(Rect2(554,257,610,478),Color("201816"))
-	plaque(Rect2(580,291,558,134),Color("393224"))
-	gear(Vector2(664,359),48,Color("78492a"))
-	token(Vector2(664,359),index,39.)
-	lettering("У ВАС ЕСТЬ",929,347,22)
-	lettering("%d / %d" % [p.bag.supplies[index],Arsenal.CAP[index]],929,390,34,LIT)
-	draw_rect(Rect2(580,443,558,264),Color("0b0e0d"))
-	var rows := wrap_words(tr(Arsenal.DETAILS[index]),494,25)
-	for i in rows.size(): lettering(rows[i],606,488+i*33,25,IVORY,0)
-	if game.info_time>0: lettering(game.info,860,643,22,LIT)
-	lettering("Enter   /   Щелчок мышью     •     Купить",860,687,19,GOLD)
-	plaque(Rect2(671,740,379,62),Color("25170e"))
-	choice("ЗАКРЫТЬ",783,game.menu_index==8,28,860)
-	money(p,1333,376)
+			var c := MILK if p.bag.money>=Arsenal.PRICE[i] and p.bag.supplies[i]<Arsenal.CAP[i] else Color("aa9987")
+			token(Vector2(145,y),i,22.)
+			lettering(Arsenal.GOODS[i],181,y+7,18,c,0)
+			lettering(str(Arsenal.PRICE[i]),481,y+8,24,c,1)
+	draw_texture_rect(METAL,Rect2(584,330,522,99),false,Color("706443"))
+	draw_rect(Rect2(584,330,522,99),BRONZE,false,1.5)
+	token(Vector2(657,380),index,46.)
+	lettering("У ВАС ЕСТЬ",937,371,22)
+	lettering("%d / %d" % [p.bag.supplies[index],Arsenal.CAP[index]],937,407,34,MILK)
+	var rows := wrap_words(tr(Arsenal.DETAILS[index]),494,24)
+	for i in rows.size(): lettering(rows[i],596,464+i*30,24,MILK,0)
+	if game.info_time>0: lettering(game.info,845,623,21,LIT)
+	lettering("Enter   /   Щелчок мышью     •     Купить",845,677,18,GOLD)
+	marquee("ЗАКРЫТЬ",838,791,30,LIT if game.menu_index==8 else MILK)
+	money(p,1371,362)
 
 func panel_input(e: InputEvent) -> void:
 	var accept := false
@@ -277,8 +368,8 @@ func panel_input(e: InputEvent) -> void:
 		if won:
 			if Rect2(579,634,442,74).has_point(pos): idx = 0
 		elif game.shop:
-			if Rect2(93,116,405,664).has_point(pos): idx = int((pos.y-116)/83)
-			elif Rect2(671,740,379,62).has_point(pos): idx = 8
+			if Rect2(99,126,411,552).has_point(pos): idx = int((pos.y-126)/69)
+			elif Rect2(627,755,424,53).has_point(pos): idx = 8
 		elif Rect2(545,492,510,134).has_point(pos): idx = int((pos.y-492)/67)
 		if idx<0: return
 		game.menu_index = idx
@@ -289,9 +380,7 @@ func panel_input(e: InputEvent) -> void:
 		accept = e.keycode in [KEY_ENTER,KEY_KP_ENTER]
 	if prev!=game.menu_index: Audio.play("tick")
 	if accept:
-		if won and game.story.zone<3:
-			game.continue_campaign()
-		elif won or (game.paused and game.menu_index==1): Events.leave.emit("")
+		if won or (game.paused and game.menu_index==1): Events.leave.emit("")
 		elif game.shop and game.menu_index<8: game.command("buy",game.menu_index)
 		else: game.close_panel()
 	queue_redraw()
@@ -308,6 +397,12 @@ func token(point: Vector2,id: int,r: float) -> void:
 		draw_arc(Vector2(7,-7),7,-.64,5.28,24,INK,4,true)
 		draw_circle(Vector2(-10,11),4,INK)
 		draw_circle(Vector2(-10,11),1.6,GOLD)
+	elif id==8:
+		draw_circle(Vector2(0,3),9,INK)
+		draw_line(Vector2(-4,7),Vector2(2,16),INK,6,true)
+		for i in 4:
+			draw_line(Vector2(-6+i*4,2),Vector2(-10+i*6,-15+absf(i-1.6)*3),INK,3,true)
+		draw_line(Vector2(-6,5),Vector2(-14,-3),INK,4,true)
 	elif id==6 or id==7:
 		if id==6:
 			draw_colored_polygon(PackedVector2Array([Vector2(-13,-12),Vector2(13,-12),Vector2(10,6),Vector2(0,15),Vector2(-10,6)]),INK)
@@ -366,28 +461,101 @@ func prologue(remaining: float) -> void:
 	draw_rect(Rect2(0,688,1600,212),Color("060d0e"))
 	lettering("31 ДЕКАБРЯ 1958   ·   ВОСТОРГ",800,68,31,IVORY,.5,true)
 	flourish(800,688,364)
-	var lines := wrap_words(tr(Chapter.PROLOGUE[index]),1076,28)
-	for i in lines.size(): lettering(lines[i],800,751+36*i,28,Color(MILK,alpha))
+	var lines := wrap_words(Prefs.subtitle(Chapter.PROLOGUE[index]),1076,28)
+	for i in lines.size(): lettering(lines[i],800,751+36*i,28,Color(MILK,alpha),.5,false,true)
 	for i in 4: diamond(Vector2(752+32*i,857),5,LIT if i==index else BRONZE)
 	if game.mode!="client": lettering("Пробел    Пропустить",1534,860,20,GOLD,1)
 
 func dossier(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color("030608bb"))
-	plaque(Rect2(232,85,1136,724),Color("0c191af9"))
-	lettering("ДОСЬЕ ОТРЯДА",800,166,43,LIT,.5,true)
-	flourish(800,191,368)
-	lettering(tr(Chapter.NAMES[ch.zone]).to_upper(),302,248,27,IVORY,0,true)
-	lettering(ch.goal(),1298,248,21,GOLD,1)
-	var desc := wrap_words(tr(Chapter.BRIEFS[ch.zone]),982,24)
-	for j in desc.size(): lettering(desc[j],302,300+j*30,24,MILK,0)
-	lettering("ЗАПИСИ   /   СЛУЖБА БЕЗОПАСНОСТИ",302,410,24,GOLD,0,true)
-	for j in 3:
-		var y := 466+j*86
-		lettering("0%d"%(j+1),317,y,24,GOLD,0)
-		if ch.archives & (1<<j):
-			var lines := wrap_words(tr(Chapter.TAPES[j]),886,21)
-			for k in lines.size(): lettering(lines[k],389,y+27*k,21,MILK,0)
-		else: lettering("Запись не найдена",389,y,21,Color("9e9886"),0)
-	if ch.zone>=1:
-		lettering("Мэй доставила оттиск жетона" if ch.rescued else "Найдите Мэй на станции",800,712,23,LIT)
-	lettering("Время идёт   •   Отпустите Tab, чтобы вернуться",800,768,19,GOLD)
+	plaque(Rect2(144,54,1312,778),Color("0b191bfa"))
+	lettering("НОЧНАЯ СМЕНА",240,132,39,LIT,0,true)
+	lettering("Tab     /     ←   →",1366,129,20,GOLD,1)
+	draw_line(Vector2(237,159),Vector2(1363,159),BRONZE,1.)
+	if dossier_page==0:
+		var p: Resident = game.me
+		lettering(B.NAMES[10+p.slot],241,223,31,GOLD,0)
+		money(p,693,193)
+		var desc := wrap_words(tr(B.BIO[p.slot]),630,22)
+		for j in desc.size(): lettering(desc[j],241,266+j*30,22,MILK,0)
+		lettering("ТЕКУЩАЯ ЗАДАЧА",241,409,23,GOLD,0,true)
+		var goals := wrap_words(tr(ch.goal()),621,23)
+		for j in goals.size(): lettering(goals[j],241,450+j*29,23,MILK,0)
+		for j in 3:
+			if ch.choices[j]>=0: lettering("✓   "+tr(B.OPTIONS[2*j+ch.choices[j]]),242,535+j*36,22,GOLD,0)
+		lettering(tr("Тайники   %d / %d")%[ch.collected,Meridian.CACHE.size()],242,673,21,IVORY,0)
+		lettering("Дела смены и записи    →",242,766,22,GOLD,0)
+		var origin := Vector2(1153,638)
+		for i in FloorPlan.FOOTPRINT.size():
+			var r: Rect2 = FloorPlan.FOOTPRINT[i]
+			var rect := Rect2(origin+r.position*2.52,r.size*2.52)
+			draw_rect(rect,Color("215054" if i==FloorPlan.area(p.position) else "112e32"))
+			draw_rect(rect,BRONZE,false,1.)
+			if i in [6,7,8,9]: continue
+			lettering(MAP.MAP_NAMES[i],rect.get_center().x,rect.get_center().y+6,14,IVORY)
+		for unit: Resident in game.players.values():
+			var point := origin+Vector2(unit.position.x,unit.position.z)*2.52
+			draw_circle(point,5.,MILK if unit.local else Color.SKY_BLUE)
+			draw_line(point,point+Vector2(-sin(unit.rotation.y),-cos(unit.rotation.y))*14.,MILK,1.8,true)
+		for slot: int in game.signals:
+			var spot: Vector3 = game.signals[slot][0]
+			var loc := origin+Vector2(spot.x,spot.z)*2.52
+			draw_arc(loc,9.,0.,TAU,24,SIGNAL_INK[slot],2.,true)
+			lettering(str(slot+1),loc.x,loc.y+4,13,SIGNAL_INK[slot])
+		var aim := ch.objective(p.position)
+		if aim!=Vector3.INF:
+			var nav := p.get_world_3d().navigation_map
+			if NavigationServer3D.map_get_iteration_id(nav)>0:
+				var path := NavigationServer3D.map_get_path(nav,p.position,aim,true)
+				var line := PackedVector2Array()
+				for step in path: line.append(origin+Vector2(step.x,step.z)*2.52)
+				if line.size()>1: draw_polyline(line,Color(LIT,.74),1.7,true)
+			diamond(origin+Vector2(aim.x,aim.z)*2.52,9,LIT)
+		for i in Chapter.DUTIES.size():
+			if ch.pending(i):
+				var call: Vector3 = Chapter.DUTIES[i]
+				diamond(origin+Vector2(call.x,call.z)*2.52,6,Color("79f6dc"))
+		lettering("Бирюзовые метки   ·   Личные дела",243,714,19,Color("79f6dc"),0)
+		lettering("Вы и отряд    •    Цель отмечена золотом",1150,795,18,IVORY)
+	elif dossier_page==1:
+		lettering("ЛИЧНЫЕ ДЕЛА",244,216,25,GOLD,0,true)
+		for j in 4:
+			var y := 281+111*j
+			var done: int = ch.jobs[j]
+			lettering(tr(B.NAMES[10+j])+"   /   "+tr(B.WORK[j]),245,y,23,GOLD,0)
+			lettering("%d / 3"%done,1344,y,23,IVORY,1)
+			var clue: String = B.CLOSE[j] if done>=3 else B.ORDER[3*j+done]
+			lettering(clue,245,y+38,21,MILK,0)
+		lettering("Улики собраны. Сохраните книгу и прочитайте имена в эфире." if ch.jobs.count(3)==4 else "На всех четырёх делах стоит печать Бренна.",800,753,20,GOLD)
+	elif dossier_page<=5:
+		var officer := dossier_page-2
+		lettering(tr(B.NAMES[10+officer])+"   /   "+tr(B.WORK[officer]),245,218,25,GOLD,0)
+		for j in 3:
+			var id := officer*3+j
+			var y := 279+151*j
+			lettering("0%d"%(j+1),244,y,23,GOLD,0)
+			if ch.jobs[officer]<=j:
+				lettering(B.ORDER[id] if ch.jobs[officer]==j else "Запись не найдена",309,y,21,IVORY,0)
+			else:
+				var rows := wrap_words(Prefs.subtitle(B.TESTIMONY[id]),977,22)
+				for k in rows.size(): lettering(rows[k],310,y+k*29,22,MILK,0,false,true)
+		lettering("←     %d / 4     →"%(officer+1),800,790,19,GOLD)
+	elif dossier_page<=7:
+		for j in 4:
+			var id := 4*(dossier_page-6)+j
+			var y := 233+139*j
+			lettering("0%d"%(id+1),244,y,23,GOLD,0)
+			var line := tr(B.TAPES[id]) if ch.archives & (1<<id) else tr("Запись не найдена")
+			var rows := wrap_words(line,968,22)
+			for k in rows.size(): lettering(rows[k],327,y+k*29,22,IVORY,0)
+		lettering("←     %d / 2     →"%(dossier_page-5),800,790,19,GOLD)
+	else:
+		var idx := clampi(dossier_page-8,0,maxi(0,ch.stage-1))
+		lettering(B.GOALS[idx],243,231,25,GOLD,0)
+		var y := 307
+		for part: Array in B.SCENES[idx]:
+			lettering(Prefs.subtitle(B.NAMES[part[0]]),245,y,20,GOLD,0,false,true)
+			var rows := wrap_words(Prefs.subtitle(part[1]),894,22)
+			for j in rows.size(): lettering(rows[j],468,y+29*j,22,IVORY,0,false,true)
+			y += 47+rows.size()*29
+		lettering("←    %d / %d    →"%[idx+1,ch.stage],800,776,21,GOLD)

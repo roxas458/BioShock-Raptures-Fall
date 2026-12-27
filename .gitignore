@@ -28,3 +28,5 @@ build/
 *.pck
 *.zip
 .DS_Store
+tooling/suit.json
+tooling/palms.json

@@ -6,34 +6,87 @@ const POSTER := preload("res://assets/art/bills.png")
 const WARM := "ffbc6d"
 const COOL := "65efed"
 const D = preload("res://world/deco.gd")
-var zone := 0
-var plan := FloorPlan.new()
-var scenery := Node3D.new()
+const CRATES := [Vector3(3,.51,33)+Vector3.UP*4,Vector3(-32,.51,20),Vector3(-29,.51,-8),
+	Vector3(14,.51,-18),Vector3(42,.51,-32),Vector3(-26,.51,-70),Vector3(27,.51,-95),
+	Vector3(-16,.51,-125),Vector3(7,.51,-115),Vector3(24,.51,-157)]
 var shell := StaticBody3D.new()
-var doors: Array[StaticBody3D] = []
-var opened := [false,false,false]
+var scenery: Node3D
+var props := preload("res://world/props.gd").new()
 var things: Array[Dictionary] = []
 var crates: Array[RigidBody3D] = []
-var taken := 0
-var emergency: Array[OmniLight3D] = []
-var power_lamp: OmniLight3D
-var exploded := false
-var clock := 0.0
+var opened := [false]
+var taken := {}
 var rng := RandomNumberGenerator.new()
+var lamps: Array[OmniLight3D] = []
+var clock := 0.
+var residents := {}
+var cart := Node3D.new()
+var train: Node3D
+var escape := StaticBody3D.new()
+var may: Node3D
+var water := ShaderMaterial.new()
+var sections: Array[Node3D] = []
+var beacons := []
+var speakers := []
+var stage := 0
+var collector := false
+var transport := Node3D.new()
+var sim := false
 
 func _ready() -> void:
+	sim = DisplayServer.get_name()=="headless"
 	rng.seed = 31121958
-	add_child(scenery)
+	props.rng.seed = 31
+	props.level = self
+	water.shader = preload("res://world/puddle.gdshader")
 	add_child(shell)
 	environment()
-	walls()
-	ballroom()
-	flat()
-	wings()
-	inventory()
-	preload("res://world/props.gd").new().arrange(self)
-	plan.navigation(self)
+	hotel()
+	housing()
+	lyre()
+	bazaar()
+	health()
+	transit()
+	factory()
+	quay()
+	dressing()
+	for j in STATIONS.size(): resuscitator(j)
+	call_boxes()
 	D.batch(scenery)
+	actors()
+	boxes(CRATES)
+	FloorPlan.navigation(self,shell)
+	if not sim:
+		train = preload("res://world/freight.gd").new()
+		may = preload("res://actors/escort.gd").new()
+		add_child(train)
+		train.position = Vector3(0,-2.14,-73.)
+		add_child(may)
+		may.position = Vector3(47,0,35)
+		for lamp: OmniLight3D in find_children("*","OmniLight3D",true,false):
+			lamp.distance_fade_enabled = true
+			lamp.distance_fade_begin = 28.
+			lamp.distance_fade_shadow = 16.
+			lamp.distance_fade_length = 9.
+
+func section(centre: Vector3,indices: Array) -> void:
+	if not sections.is_empty(): D.batch(scenery)
+	scenery = Node3D.new()
+	add_child(scenery)
+	props.scene = scenery
+	sections.append(scenery)
+	scenery.set_meta("centre",centre)
+	for i: int in indices:
+		var r: Rect2 = FloorPlan.FOOTPRINT[i]
+		var at := Vector3(r.get_center().x,0,r.get_center().y)
+		var floor_type: String = ["onyx","parquet","parquet","onyx","tiles","tiles","plate","plate","plate","plate","plate","onyx","plate","parquet"][i]
+		block(at+Vector3.DOWN*.22,Vector3(r.size.x,.44,r.size.y),floor_type)
+		if i not in [7,8,9]:
+			D.box(scenery,at+Vector3.UP*10.15,Vector3(r.size.x,.3,r.size.y),"patina" if i>=7 else "wood")
+			for x in range(int(r.position.x)+4,int(r.end.x),8):
+				D.box(scenery,Vector3(x,9.81,at.z),Vector3(.34,.44,r.size.y),"brass")
+			for z in range(int(r.position.y)+3,int(r.end.y),8):
+				D.box(scenery,Vector3(at.x,9.78,z),Vector3(r.size.x,.44,.28),"wood")
 
 func environment() -> void:
 	var w := WorldEnvironment.new()
@@ -41,47 +94,35 @@ func environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("08262f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("769397")
-	env.ambient_light_energy = .227
+	env.ambient_light_color = Color("708e8a")
+	env.ambient_light_energy = .29
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = Prefs.brightness*.0107
 	env.fog_enabled = true
-	env.fog_light_color = Color("0d2226")
-	env.fog_density = .013
+	env.fog_light_color = Color("132321")
+	env.adjustment_enabled = true
+	env.adjustment_saturation = .69
+	env.adjustment_contrast = 1.055
+	env.ssao_enabled = Prefs.shadows and RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.ssao_radius = .72
+	env.ssao_intensity = 1.39
+	env.ssr_enabled = Prefs.reflect and RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.fog_density = .021
 	env.fog_sky_affect = .4
 	env.glow_enabled = Prefs.glow
-	env.glow_intensity = .7
+	env.glow_intensity = .77
 	env.glow_bloom = .037
-	env.glow_hdr_threshold = 1.4
+	env.glow_hdr_threshold = 1.21
 	w.environment = env
 	add_child(w)
 	var abyss := EXTERIOR.new()
-	abyss.meridian = zone==0
+	abyss.meridian = false
 	add_child(abyss)
 
 func block(p: Vector3,d: Vector3,col: String) -> void:
 	if col!="": D.box(scenery,p,d,col)
 	D.collider(shell,p,d)
-	plan.obstruct(p,d)
 
-func wall(a: float,b: float,z: float,side:=false,h:=5.0) -> void:
-	var x := (a+b)*.5
-	var len_m := b-a
-	var n := D.pivot(scenery,Vector3(z,0,x) if side else Vector3(x,0,z),-PI/2 if side else 0.0)
-	var pos := n.position + Vector3.UP*h*.5
-	var dim := Vector3(.25,h,len_m) if side else Vector3(len_m,h,.25)
-	block(pos,dim,"damask")
-	for pair: Array in [[.15,.3,"iron"],[.38,.05,"gold"],[.85,.88,"wood"],[1.32,.08,"gilt"],[1.42,.022,"gold"],[h-.48,.16,"iron"],[h-.37,.06,"gold"],[h-.14,.27,"wood"]]:
-		D.box(n,Vector3(0,pair[0],0),Vector3(len_m,pair[1],.32),pair[2])
-	var count := ceili(len_m/3.6)
-	for i in count:
-		var mid := (i+.5)*len_m/count-len_m*.5
-		var span := len_m/count-.32
-		for m in [-1,1]:
-			D.box(n,Vector3(mid+span*.5*m,h*.5+.02,0),Vector3(.034,h-1.08,.29),"trim")
-		for y in [1.65,h-.74]:
-			D.box(n,Vector3(mid,y,0),Vector3(span,.036,.29),"trim")
-		column(n,Vector3(mid-span*.5-.16,0,0),h,.62)
 
 func column(root: Node3D,p: Vector3,h: float,s:=1.) -> void:
 	var n := D.pivot(root,p)
@@ -133,66 +174,6 @@ func particles(n: Node3D,p: Vector3,w: float) -> void:
 	n.add_child(bubbles)
 	bubbles.position = p
 
-func portal(p: Vector3,yaw: float,title: String,id: int,width:=3.6,h:=5.) -> void:
-	var n := D.pivot(scenery,p,yaw)
-	for s in [-1,1]:
-		column(n,Vector3(s*width*.5,0,0),h)
-		for j in 3:
-			D.box(n,Vector3(s*(width*.5-.17*j),3.12+j*.14,0),Vector3(.55,.22,.52),"brass")
-	D.box(n,Vector3(0,3.3+(h-3.3)*.5,0),Vector3(width,h-3.3,.33),"wood")
-	D.box(n,Vector3(0,3.76,0),Vector3(width+.24,.88,.55),"iron")
-	for y in [3.34,4.17]:
-		D.box(n,Vector3(0,y,0),Vector3(width+.46,.064,.61),"gold")
-	for side in [-1,1]:
-		D.sign_text(n,Vector3(0,3.77,side*.30),title,.31,"bulb",PI if side<0 else 0.)
-	if id<0: return
-	var gate := StaticBody3D.new()
-	add_child(gate)
-	gate.position = p
-	gate.rotation.y = yaw
-	doors.append(gate)
-	D.collider(gate,Vector3(0,1.65,0),Vector3(width,3.3,.26))
-	for s in [-1,1]:
-		var leaf := D.pivot(gate,Vector3(width*.25*s,0,0))
-		D.box(leaf,Vector3(0,1.64,0),Vector3(width*.49,3.28,.21),"wood")
-		D.box(leaf,Vector3(0,1.68,0),Vector3(width*.36,2.76,.23),"sea")
-		for j in 5:
-			D.box(leaf,Vector3((j-2)*.195,1.72,0),Vector3(.038,2.68-.26*absi(j-2),.265),"gilt")
-		for a in [PI*.25,-PI*.25]:
-			D.box(leaf,Vector3(0,1.67,0),Vector3(.66,.66,.29),"brass",Vector3(0,0,a))
-			D.box(leaf,Vector3(0,1.67,0),Vector3(.5,.5,.30),"iron",Vector3(0,0,a))
-		D.box(leaf,Vector3(0,1.67,0),Vector3(.16,.16,.32),"bulb",Vector3(0,0,.785))
-	feature(p+Vector3.UP*1.44,"door",title,id)
-
-func walls() -> void:
-	for room: Rect2 in FloorPlan.ROOMS:
-		block(Vector3(room.get_center().x,-.17,room.get_center().y),Vector3(room.size.x,.34,room.size.y),"tile")
-		var h := 7.5 if room.position.y==-12 else 5.0
-		block(Vector3(room.get_center().x,h+.15,room.get_center().y),Vector3(room.size.x,.3,room.size.y),"wood")
-		for k in [-1,1]:
-			D.box(scenery,Vector3(room.get_center().x+k*room.size.x*.37,h-.08,room.get_center().y),Vector3(.21,.21,room.size.y),"gilt")
-	wall(-5,5,20)
-	window(Vector3(-5,0,15),PI/2,10,5)
-	wall(10,20,5,true)
-	wall(-15,-1.8,10)
-	wall(1.8,15,10)
-	wall(-15,-2.5,4)
-	wall(2.5,15,4)
-	window(Vector3(15,0,7),-PI/2,6,5)
-	window(Vector3(-15,0,7),PI/2,6,5)
-	window(Vector3(0,0,-12),0,22,7.5)
-	D.box(scenery,Vector3(0,6.25,4),Vector3(22,2.5,.4),"damask")
-	for s in [-1,1]:
-		wall(-12,-5.8,11*s,true,7.5)
-		wall(-2.2,4,11*s,true,7.5)
-		for z in [-10,2]:
-			wall(mini(11*s,22*s),maxi(11*s,22*s),z)
-		wall(-10,2,22*s,true)
-	portal(Vector3(0,0,10),0,"ГАЛЕРЕЯ",0)
-	portal(Vector3(-11,0,-4),PI/2,"ЩИТОВАЯ",1,3.6,7.5)
-	portal(Vector3(11,0,-4),-PI/2,"УБЕЖИЩЕ",2,3.6,7.5)
-	portal(Vector3(0,0,4),0,"М Е Р И Д И А Н",-1,5.)
-
 func poster(p: Vector3,yaw: float,w:=1.52,design:=2) -> void:
 	var n := D.pivot(scenery,p,yaw)
 	D.box(n,Vector3.ZERO,Vector3(w+.16,w*1.5+.16,.095),"brass")
@@ -200,7 +181,8 @@ func poster(p: Vector3,yaw: float,w:=1.52,design:=2) -> void:
 	var paper := Sprite3D.new()
 	n.add_child(paper)
 	paper.position.z = .065
-	paper.texture = POSTER
+	paper.texture = POSTER if design<4 else preload("res://assets/art/ads.png")
+	design = design%4
 	paper.transparent = false
 	paper.double_sided = false
 	paper.region_enabled = true
@@ -230,7 +212,7 @@ func chandelier(p: Vector3,scale_factor: float) -> void:
 			if i==0 and j%2==0:
 				D.rod(n,Vector3(x,y,z),Vector3(0,-.25,0),.026,"gilt")
 				D.ball(n,Vector3(x,y-.31,z),Vector3(.105,.32,.105),"bulb")
-	D.lamp(n,Vector3(0,-2.1,0),"ffac53",2.98,8.35,scale_factor>1 or (zone==0 and p.x==0))
+	D.lamp(n,Vector3(0,-2.1,0),"ffac53",2.98,8.35,scale_factor>1)
 
 func table(p: Vector3) -> void:
 	D.contact(scenery,p,Vector2(2.84,2.84))
@@ -263,124 +245,6 @@ func settee(p: Vector3,yaw: float) -> void:
 		D.rod(n,Vector3(i*1.41,.84,.39),Vector3(i*1.41,.84,-.38),.2,"wine")
 		D.disc(n,Vector3(i*1.41,.84,.4),.15,.05,"brass",Vector3(PI/2,0,0))
 
-func flat() -> void:
-	chandelier(Vector3(0,5,14),.81)
-	poster(Vector3(3.45,2.5,10.22),0,1.32)
-	settee(Vector3(4.21,0,14.4),-PI/2)
-	settee(Vector3(-4,0,6.99),PI/2)
-	table(Vector3(-2.93,0,12.49))
-	D.box(scenery,Vector3(0,.009,14.6),Vector3(3.5,.017,9),"rug")
-	for s in [-1,1]:
-		D.box(scenery,Vector3(1.69*s,.019,14.6),Vector3(.05,.01,9),"gold")
-		poster(Vector3(5.9*s,2.53,4.21),0,1.52,0 if s<0 else 3)
-		chandelier(Vector3(s*7,5,7),.64)
-	D.lamp(scenery,Vector3(0,3.5,6.65),WARM,2.6,6)
-	block(Vector3(2.7,.3,18.42),Vector3(2.9,.56,2.49),"wood")
-	D.box(scenery,Vector3(2.7,.64,18.42),Vector3(2.88,.21,2.47),"ivory")
-	D.box(scenery,Vector3(2.7,.76,18),Vector3(2.9,.085,1.68),"jade")
-	for i in [2,3.3]: D.ball(scenery,Vector3(i,.85,19.1),Vector3(1.27,.26,.62),"white")
-	D.sign_text(scenery,Vector3(-3.4,2.1,10.19),"№  1 0 1",.33)
-	D.box(scenery,Vector3(-3.36,2.94,10.19),Vector3(2.35,.49,.038),"ink")
-	for y in [2.72,3.16]: D.box(scenery,Vector3(-3.36,y,10.22),Vector3(2.34,.023,.02),"gold")
-	D.sign_text(scenery,Vector3(-3.36,2.94,10.23),"ОХРАНА РАЙАНА",.164)
-
-func ballroom() -> void:
-	chandelier(Vector3(0,7.5,-4),1.48)
-	for s in [-1,1]:
-		for z in [-7.8,-.25]:
-			table(Vector3(5.92*s,0,z))
-		settee(Vector3(s*9.98,0,-8),-s*PI/2)
-		poster(Vector3(8.83*s,2.77,3.8),PI,1.81,2 if s>0 else 0)
-		D.lamp(scenery,Vector3(8*s,3,-4),WARM,2.3,6.6)
-		for i in 5:
-			var base := Vector3(4.4*s,0,-9.6)
-			var top := base+Vector3(rng.randf_range(-.74,.74),rng.randf_range(2.4,4.23),rng.randf_range(-.5,.5))
-			D.rod(scenery,base,top,.009,"ivory")
-			D.ball(scenery,top,Vector3(.61,.74,.61),["brass","rose","gold","jade","wine"][i])
-	for row in [-9.63,.65]:
-		for i in 32:
-			var x := i*.65-10.4
-			var a := Vector3(x,4.35+x*x*.018,row)
-			var b := Vector3(x+.65,4.35+(x+.65)*(x+.65)*.018,row)
-			D.rod(scenery,a,b,.023,"iron")
-			D.ball(scenery,a,Vector3(.098,.18,.098),"bulb")
-			if i%2==0:
-				D.draw(scenery,a+Vector3(.3,-.24,0),Vector3(.42,.54,.06),"rose" if i%4==0 else "gold","cone",Vector3(PI,0,0))
-	for i in 440:
-		var pos := Vector3(rng.randf_range(-8,8),.025,rng.randf_range(-9.8,3.4))
-		D.box(scenery,pos,Vector3(.052,.008,.113),["gold","rose","jade","ivory"][i%4],Vector3(0,i,0))
-	for n in 4:
-		var angle := n*PI/4
-		for s in [-1,1]:
-			D.box(scenery,Vector3(0,.01,-4)+Vector3(s*3,0,0).rotated(Vector3.UP,angle),Vector3(.057,.014,2.51),"gilt",Vector3(0,angle,0))
-	D.box(scenery,Vector3(0,3.64,-9.93),Vector3(6.7,1.11,.16),"sea")
-	for y in [3.1,4.18]: D.box(scenery,Vector3(0,y,-9.93),Vector3(6.9,.05,.22),"gold")
-	D.sign_text(scenery,Vector3(0,3.66,-9.82),"С НОВЫМ   1 9 5 9   ГОДОМ",.42)
-	# The relay beneath the banner.
-	var base := Vector3(0,0,-9.15)
-	block(base+Vector3.UP*.55,Vector3(2.4,1.1,1),"wood")
-	D.box(scenery,base+Vector3.UP*1.1,Vector3(2.5,.073,1.04),"brass")
-	D.contact(scenery,base,Vector2(4.24,2.31))
-	for side in [-1,1]:
-		D.box(scenery,base+Vector3(1.11*side,.56,.508),Vector3(.066,1.1,.05),"brass")
-		D.box(scenery,base+Vector3(.47*side,.56,.512),Vector3(.88,.81,.047),"sea")
-		D.box(scenery,base+Vector3(.47*side,.56,.549),Vector3(.27,.27,.045),"gold",Vector3(0,0,.785))
-	for y in [.11,.96]: D.box(scenery,base+Vector3(0,y,.54),Vector3(2.43,.052,.09),"brass")
-	var radio := D.pivot(scenery,base+Vector3.UP*1.49)
-	D.box(radio,Vector3.ZERO,Vector3(1.02,.68,.59),"iron")
-	for i in 8: D.box(radio,Vector3(-.39+i*.055,0,.32),Vector3(.022,.55,.051),"gilt")
-	D.rod(radio,Vector3(-.44,.26,-.17),Vector3(-.62,1.01,-.17),.016,"steel")
-	for x in [-.47,.47]: D.box(radio,Vector3(x,0,.318),Vector3(.05,.69,.041),"brass")
-	for j in 11: D.box(radio,Vector3(.064+.034*j,.058,.341),Vector3(.009,.058 if j%2==0 else .03,.007),"iron")
-	D.box(radio,Vector3(.23,.095,.31),Vector3(.41,.19,.04),"neon")
-	for x in [.12,.34]: D.disc(radio,Vector3(x,-.15,.33),.081,.11,"brass",Vector3(PI/2,0,0))
-	D.lamp(scenery,base+Vector3(0,2.17,.54),COOL,1.41,3.55)
-	feature(Vector3(0,1.53,-8.8),"radio","Пульт связи")
-	for p in [Vector3(0,2.82,9),Vector3(-10,2.77,-4),Vector3(12,2.94,-4)]:
-		emergency.append(D.lamp(scenery,p,"ff3417",0,5))
-
-func wings() -> void:
-	for s in [-1,1]:
-		chandelier(Vector3(s*16.5,5,-4),.84)
-		D.lamp(scenery,Vector3(s*20,3,-4),COOL if s<0 else WARM,2.9,6)
-		for k in 6:
-			var x: float = s*(12.42+k*1.55)
-			if s<0:
-				var p := Vector3(x,0,-8.86)
-				block(p+Vector3.UP*1.45,Vector3(1.27,2.9,1.31),"")
-				D.disc(scenery,p+Vector3.UP*1.45,.65,2.9,"iron")
-				for y in [.2,1.93,2.74]:
-					D.disc(scenery,p+Vector3.UP*y,.69,.09,"gilt")
-				D.disc(scenery,p+Vector3.UP*3.5,.16,2.29,"brass")
-				D.rod(scenery,Vector3(x,4.44,-9),Vector3(x,4.44,1),.16,"iron")
-			else:
-				D.box(scenery,Vector3(x,1.1,-9.44),Vector3(1.38,2.2,.65),"sea")
-				D.box(scenery,Vector3(x,1.8,-9.06),Vector3(.92,.13,.06),"gold")
-				block(Vector3(x,1.1,-9.44),Vector3(1.38,2.2,.65),"")
-	for x in [-21.4,21.4]:
-		var dir := signf(x)
-		var n := D.pivot(scenery,Vector3(x,0,-4),-dir*PI/2)
-		block(n.position+Vector3.UP*1.35,Vector3(.95,2.7,1.81),"")
-		D.box(n,Vector3(0,1.35,0),Vector3(1.8,2.7,.9),"iron")
-		D.box(n,Vector3(0,1.55,.47),Vector3(1.52,1.84,.07),"brass")
-		D.box(n,Vector3(0,1.55,.52),Vector3(1.38,1.71,.07),"coal")
-		for i in 5:
-			D.disc(n,Vector3(-.46+i*.23,2.1,.58),.061,.12,"alarm" if dir<0 else "neon",Vector3(PI*.5,0,0))
-		D.box(n,Vector3(0,1.33,.63),Vector3(.22,.62,.18),"steel",Vector3(.41,0,0))
-		D.rod(n,Vector3(-.4,1.61,.78),Vector3(.4,1.61,.78),.083,"red")
-		D.sign_text(n,Vector3(0,3.21,.31),"РЕЗЕРВ" if dir<0 else "ШЛЮЗ  03",.38)
-		feature(Vector3(x-dir*.79,1.48,-4),"fuse" if dir<0 else "siren","Рубильник" if dir<0 else "Пульт шлюза")
-	power_lamp = D.lamp(scenery,Vector3(-20.1,2,-4),"ff321a",1.24,3)
-	settee(Vector3(18.8,0,.96),PI)
-	poster(Vector3(17,2.5,1.79),PI,1.52,1)
-	poster(Vector3(-17,2.5,1.79),PI,1.52,1)
-	for s in [-1,1]:
-		vendor(Vector3(13.5*s,0,.99))
-	for x in [15.8,18.1]:
-		block(Vector3(x,.38,-7.11),Vector3(1.91,.73,1.01),"wood")
-		D.box(scenery,Vector3(x,.74,-7.11),Vector3(1.99,.062,1.12),"brass")
-	D.sign_text(scenery,Vector3(17,3.21,-9.76),"П У Н К Т    С Б О Р А",.4,"neon")
-
 func vendor(base: Vector3) -> void:
 	var n := D.pivot(scenery,base,PI)
 	block(base+Vector3.UP*1.38,Vector3(1.84,2.76,.94),"")
@@ -403,37 +267,6 @@ func vendor(base: Vector3) -> void:
 func feature(p: Vector3,op: String,title: String,id: int=-1,obj: Node3D=null) -> void:
 	things.append({"p":p,"op":op,"title":title,"id":id,"obj":obj})
 
-func inventory() -> void:
-	supplies([[Vector3(-2.87,.17,15.2),0],[Vector3(2.4,.17,11.27),1],[Vector3(3,.17,7.7),2],[Vector3(-1.22,.17,5.13),6],[Vector3(3.21,.17,-7.87),3],[Vector3(-3.16,.17,-6.54),0],[Vector3(9,.17,-2.36),4],[Vector3(-18,.17,-6.37),5],[Vector3(-17,.17,-2.42),1],[Vector3(15.8,.96,-7.11),0],[Vector3(18.1,.96,-7.11),1],[Vector3(15.52,.17,-2.02),4],[Vector3(19.2,.17,-5.7),6]])
-	boxes([Vector3(2,1,13),Vector3(3.4,1,5),Vector3(-3.6,1,-1),Vector3(4,1,-5),Vector3(-13,1,-2),Vector3(13,1,-6)])
-
-func supplies(rows: Array) -> void:
-	for row: Array in rows:
-		var id: int = row[1]
-		var obj := D.pivot(self,row[0])
-		D.contact(scenery,Vector3(row[0].x,row[0].y-.169,row[0].z),Vector2(.94,.77))
-		feature(row[0],"take",Arsenal.GOODS[id] if id<6 else "Кошелёк  •  25 $",id,obj)
-		if id==1:
-			D.disc(obj,Vector3.ZERO,.09,.33,"arc")
-			D.disc(obj,Vector3(0,.227,0),.044,.096,"iron")
-			D.disc(obj,Vector3(0,.31,0),.006,.17,"steel")
-			for mark in 5: D.box(obj,Vector3(0,.064-.032*mark,.091),Vector3(.068,.009,.011),"iron")
-			for y in [.15,-.15]: D.disc(obj,Vector3(0,y,0),.1,.07,"brass")
-		elif id==0:
-			D.box(obj,Vector3.ZERO,Vector3(.54,.24,.38),"white")
-			D.box(obj,Vector3(0,.022,0),Vector3(.559,.032,.399),"brass")
-			for s in [-1,1]:
-				D.box(obj,Vector3(.185*s,.024,.2),Vector3(.054,.099,.034),"steel")
-				D.rod(obj,Vector3(.093*s,.02,.2),Vector3(.093*s,.02,.25),.013,"brass")
-			D.rod(obj,Vector3(-.093,.02,.25),Vector3(.093,.02,.25),.016,"leather")
-			for i in 2:
-				D.box(obj,Vector3(0,.128,0),Vector3(.09,.016,.28),"red",Vector3(0,i*PI/2,0))
-				D.box(obj,Vector3(0,0,.198),Vector3(.068,.21,.014),"red",Vector3(0,0,i*PI/2))
-		else:
-			D.box(obj,Vector3.ZERO,Vector3(.39,.21,.32),"leather" if id==6 else "jade")
-			for i in [-1,1]: D.box(obj,Vector3(i*.13,0,0),Vector3(.032,.24,.34),"gold")
-			D.sign_text(obj,Vector3(0,0,.171),"$" if id==6 else str(Arsenal.AMOUNT[id]),.115)
-
 func boxes(points: Array) -> void:
 	for p: Vector3 in points:
 		var b := RigidBody3D.new()
@@ -452,25 +285,877 @@ func boxes(points: Array) -> void:
 			D.box(b,Vector3(i*.264,0,0),Vector3(.047,.69,.69),"iron")
 		D.box(b,Vector3.ZERO,Vector3(.064,.8,.69),"trim",Vector3(0,0,.785))
 
-func door_at(i: int) -> bool:
-	return doors[i].position.y>2.42
 
+# Walls are specified by their span, with passable portals in world coordinates.
+func partition(a: float,b: float,fixed: float,side: bool,gaps: Array,finish: String,base:=0.,top:=10.) -> void:
+	var start := a
+	var turn := PI*.5 if side else 0.
+	for gate: Array in gaps+[[b,0,""]]:
+		var edge: float = gate[0]-gate[1]*.5
+		if start<edge:
+			var length := edge-start
+			var h := top-base
+			var mid := Vector3(fixed,base,(start+edge)/2.) if side else Vector3((start+edge)/2.,base,fixed)
+			block(mid+Vector3.UP*h*.5,Vector3(.4,h,length) if side else Vector3(length,h,.4),"")
+			var n := D.pivot(scenery,mid,turn)
+			D.box(n,Vector3.UP*h*.5,Vector3(length,h,.4),finish)
+			D.box(n,Vector3.UP*.64,Vector3(length,1.26,.46),"wood" if finish in ["paper","stucco"] else "patina")
+			for y in [.13,1.25,h-.22,h-.52]:
+				D.box(n,Vector3.UP*y,Vector3(length,.063,.52),"gilt")
+			for i in range(1,ceili(length/5.6)):
+				var x := length*(float(i)/ceili(length/5.6)-.5)
+				D.box(n,Vector3(x,h*.5,0),Vector3(.24,h,.52),"iron")
+				D.box(n,Vector3(x,h*.5,0),Vector3(.038,h,.55),"brass")
+		if gate[1]>0:
+			var pos := Vector3(fixed,base,gate[0]) if side else Vector3(gate[0],base,fixed)
+			var n := D.pivot(scenery,pos,turn)
+			var w: float = gate[1]
+			var lintel := minf(4.5,top-base-1.1)
+			for s in [-1,1]:
+				column(n,Vector3(s*w*.5,0,0),lintel,1.12)
+				D.box(n,Vector3(s*(w*.5-.53),lintel-.44,0),Vector3(.16,1.45,.49),"gilt",Vector3(0,0,s*.785))
+				if gate[2]!="": props.marquee(pos+Vector3.UP*(lintel-.2)+Vector3.BACK.rotated(Vector3.UP,turn)*s*.35,turn if s==1 else turn+PI,gate[2],maxf(w-.27,4.2),"bulb")
+			D.box(n,Vector3.UP*((top-base+lintel)*.5),Vector3(w,top-base-lintel,.44),finish)
+			D.box(n,Vector3.UP*lintel,Vector3(w,.21,.53),"brass")
+			D.lamp(n,Vector3.UP*3.4,WARM,2.4,6.)
+		start = gate[0]+gate[1]*.5
+
+func strip(x: float,z: float,w: float,d: float,y:=0.) -> void:
+	D.box(scenery,Vector3(x,y+.009,z),Vector3(w,.024,d),"rug")
+	for s in [-1,1]:
+		for t in [.071,.157]:
+			D.box(scenery,Vector3(x+(w*.5-t)*s,y+.024,z),Vector3(.024,.006,d),"trim")
+
+func guard(a: Vector3,b: Vector3) -> void:
+	for y in [.17,.93,1.06]:
+		D.rod(scenery,a+Vector3.UP*y,b+Vector3.UP*y,.041,"brass")
+	var span := ceili((b-a).length()/.52)
+	for i in span+1:
+		var p := a.lerp(b,float(i)/span)
+		D.rod(scenery,p,p+Vector3.UP*1.07,.028 if i%4 else .06,"iron")
+		if i%4==0: D.ball(scenery,p+Vector3.UP*1.07,Vector3.ONE*.15,"gilt")
+	var size := (b-a).abs()
+	if size.y<.01: block((a+b)*.5+Vector3.UP*.525,Vector3(size.x+.1,1.05,size.z+.1),"")
+
+func stair(x: float,z: float,dir: float,w: float) -> void:
+	var centre := Vector3(x,2.,z+dir*5.)
+	var pitch := -dir*atan(.4)
+	var box := D.collider(shell,centre+Vector3.DOWN.rotated(Vector3.RIGHT,pitch)*.165,Vector3(w,.33,sqrt(116.)))
+	box.rotation.x = pitch
+	for i in 24:
+		var y := (i+.5)/6.
+		var at := Vector3(x,y-.11,z+dir*(i+.5)*10./24.)
+		D.box(scenery,at,Vector3(w,.226,.44),"onyx")
+		D.box(scenery,at+Vector3(0,.1,-dir*.212),Vector3(w,.023,.04),"brass")
+		D.box(scenery,at+Vector3.UP*.112,Vector3(w*.67,.02,.435),"rug")
+	for s in [-1,1]:
+		var offset: float = x+s*(w*.5-.07)
+		guard(Vector3(offset,0,z),Vector3(offset,4,z+10.*dir))
+		var rail := D.collider(shell,Vector3(offset,2.48,centre.z),Vector3(.10,.98,9.95))
+		rail.rotation.x = pitch
+		D.box(scenery,Vector3(offset,1.79,centre.z),Vector3(.18,.33,10.85),"wood",Vector3(pitch,0,0))
+
+func vault(x: float,z: float,y: float,r: float,yaw:=0.) -> void:
+	var n := D.pivot(scenery,Vector3(x,0,z),yaw)
+	for j in 17:
+		var angle := PI*j/16.
+		var pos := Vector3(cos(angle)*r,y+sin(angle)*r,0)
+		D.box(n,pos,Vector3(.29,r*.212,.36),"patina",Vector3(0,0,angle))
+		D.box(n,pos,Vector3(.071,r*.22,.43),"gilt",Vector3(0,0,angle))
+	for s in [-1,1]: column(n,Vector3(r*s,0,0),y,1.1)
+
+func desk(p: Vector3,w: float,finish: String) -> void:
+	block(p+Vector3.UP*.51,Vector3(w,1.02,1.12),finish)
+	for y in [.14,.86,1.049]:
+		D.box(scenery,p+Vector3.UP*y,Vector3(w+.14,.077,1.23),"gilt" if y<1. else "wood")
+	for i in ceili(w):
+		D.box(scenery,p+Vector3((i+.5)*w/ceili(w)-w*.5,.53,0),Vector3(.04,.77,1.15),"brass")
+
+func glow(p: Vector3,hue:=WARM,energy:=3.6,r:=10.,unstable:=false) -> void:
+	var light := D.lamp(scenery,p,hue,energy*.91,r*.9,unstable)
+	if unstable: lamps.append(light)
+	var n := D.pivot(scenery,p+Vector3.UP*.45)
+	D.disc(n,Vector3.ZERO,.38,.27,"bulb" if hue==WARM else "neon")
+	for y in [-.15,.151]: D.disc(n,Vector3.UP*y,.418,.065,"iron")
+	D.rod(n,Vector3.UP*.16,Vector3.UP*(10.-p.y),.034,"iron")
+
+func hotel() -> void:
+	section(Vector3(0,0,23),[0])
+	window(Vector3(0,0,44),PI,46.,10.)
+	partition(4,44,-23,true,[[15,6,"HOMES"],[34,5,"LAUNDRY"]],"paper")
+	partition(4,44,23,true,[[14,7,"LYRE CLUB"],[35,6,"BOX OFFICE"]],"paper")
+	partition(-23,23,4,false,[[0,9,"GRAND ARCADE"]],"stucco")
+	block(Vector3(0,3.8,35),Vector3(46,.4,18),"parquet")
+	strip(0,35,5.,18.,4.)
+	strip(0,16,6.,24.)
+	# Four armbands and a cup still at the check-in desk.
+	for x in [-2.4,2.33]:
+		D.disc(scenery,Vector3(x,5.104,28.96),.167,.025,"ivory")
+		D.disc(scenery,Vector3(x,5.17,28.96),.089,.115,"white")
+		D.disc(scenery,Vector3(x,5.232,28.96),.076,.007,"leather")
+		D.rod(scenery,Vector3(x+.079,5.17,28.96),Vector3(x+.133,5.21,28.96),.015,"brass")
+	props.baggage(Vector3(4.12,4,34),-.33)
+	props.baggage(Vector3(-5.3,0,14),.54)
+	props.scatter(Vector3(-2.2,4,31.4),13)
+	for s in [-1,1]:
+		props.palm(Vector3(3.84*s,4,29.3),1.1)
+		props.palm(Vector3(7.46*s,4,37.8),1.42)
+		settee(Vector3(6.7*s,4,33.38),-.5*PI*s)
+		props.sconce(Vector3(5.5*s,4,32.15))
+		props.relief(Vector3(s*18.6,4.23,4.4),0.,7.53)
+		props.relief(Vector3(22.64*s,4.75,14),-s*PI/2,8.52)
+		for z in [12,22]:
+			props.palm(Vector3(s*14.19,0,z),1.45)
+			props.sconce(Vector3(s*16.,0,z+1))
+		for y in [4.1,4.43,8.9,9.3]:
+			D.box(scenery,Vector3(s*13.7,y,4.4),Vector3(18.36,.1,.17),"brass")
+		D.lamp(scenery,Vector3(18.1*s,5.1,6.09),WARM,4.4,8.)
+		D.lamp(scenery,Vector3(10.2*s,4.6,7.24),WARM,4.1,8.)
+		D.lamp(scenery,Vector3(4.9*s,5.6,34.),WARM,2.8,7.7)
+		# Scalloped balcony and a pair of fluted pylons around reception.
+		for j in 5:
+			var x: float = s*(4.42+j*.23)
+			var h := 5.94-j*.19
+			D.box(scenery,Vector3(x,4.+h*.5,27.54),Vector3(.22,h,.59),"patina")
+			D.box(scenery,Vector3(x,4.+h*.5,27.85),Vector3(.032,h,.083),"brass")
+			D.box(scenery,Vector3(x,3.8+h,27.89),Vector3(.117,.18,.065),"bulb")
+		block(Vector3(s*4.86,6.89,27.54),Vector3(1.11,5.69,.61),"")
+		D.box(scenery,Vector3(s*4.86,6.26,27.92),Vector3(.13,2.42,.09),"bulb")
+		D.lamp(scenery,Vector3(s*4.86,6.21,28.64),WARM,2.48,5.)
+	for h in [3.62,3.81,3.98]:
+		D.box(scenery,Vector3(0,h,25.9),Vector3(14.86,.087,.21),"brass")
+	props.marquee(Vector3(0,8.35,27.78),0.,"C O N C I E R G E",8.84,"bulb")
+	for s in [-1,1]:
+		stair(10*s,16,1,5.)
+		guard(Vector3(s*12.58,4,26),Vector3(s*22.9,4,26))
+		partition(31,44,14*s,true,[[35,3.8,"SUITES"]],"paper",4.)
+		table(Vector3(18*s,4,39))
+		settee(Vector3(s*18,4,41),PI)
+		settee(Vector3(s*6,4,40),PI)
+		poster(Vector3(13.71*s,6.42,39),-s*PI/2,2.31,1 if s==1 else 2)
+		props.sconce(Vector3(s*4,4,39))
+		props.shelves(Vector3(13.1*s,4,42),-s*PI/2,2.8,true)
+		chandelier(Vector3(s*10,10,31),1.27)
+		for j in [9,20,27,42]:
+			column(scenery,Vector3(17*s,0,j),10.,2.)
+			if j!=42: block(Vector3(17*s,2,j),Vector3(1.,4,1.),"")
+		settee(Vector3(11*s,0,9),0)
+		poster(Vector3(11*s,3.76,4.29),0,3.65,5 if s==1 else 4)
+		glow(Vector3(12*s,4.5,11))
+		glow(Vector3(10*s,2.9,35),COOL,1.8,12.)
+		props.shelves(Vector3(5*s,0,31),0,7.)
+		for z in [29,37]:
+			table(Vector3(12*s,0,z))
+	guard(Vector3(-7.4,4,26),Vector3(7.4,4,26))
+	desk(Vector3(0,4,28.66),6.,"wood")
+	props.sconce(Vector3(-2,4,30))
+	D.lamp(scenery,Vector3(.9,6.18,31.51),WARM,2.61,6.,true)
+	desk(Vector3(0,0,7.77),4.8,"patina")
+	chandelier(Vector3(0,10,18),1.8)
+	glow(Vector3(0,3.4,11))
+	props.marquee(Vector3(0,6.1,4.4),0,"H O T E L    O R P H E U S",12.5,"bulb")
+	var face := D.pivot(scenery,Vector3(0,8.07,4.59))
+	D.disc(face,Vector3.ZERO,1.26,.15,"brass",Vector3(PI/2,0,0))
+	D.disc(face,Vector3.BACK*.1,1.19,.1,"ink",Vector3(PI/2,0,0))
+	for j in 12:
+		var a := TAU*j/12.
+		D.box(face,Vector3(sin(a),cos(a),.16),Vector3(.066,.22,.036),"bulb",Vector3(0,0,-a))
+	D.rod(face,Vector3.BACK*.21,Vector3(-.44,.78,.21),.032,"gold")
+	D.rod(face,Vector3.BACK*.22,Vector3(-.04,.64,.22),.05,"gold")
+	for i in 4:
+		var x := -1.5+i*1.
+		D.box(scenery,Vector3(x,5.1,28.9),Vector3(.34,.026,.29),"ink")
+		D.box(scenery,Vector3(x,5.12,28.9),Vector3(.034,.009,.29),"gilt")
+	vendor(Vector3(-18,0,42))
+
+func housing() -> void:
+	section(Vector3(-39,0,23),[1])
+	window(Vector3(-54,0,24),PI/2,40.,10.)
+	partition(-54,-23,44,false,[],"ruin")
+	partition(4,44,-40,true,[[11,5,"WASH HOUSE"],[22,4,"16"],[32,4,"17"],[40,4,"18"]],"paper")
+	for z in [17,27,37]: partition(-54,-40,z,false,[[-50,3,""]],"stucco",0.,5.)
+	partition(16,44,-31,true,[[23,5,""],[36,6,""]],"ruin")
+	for i in 3:
+		var pos := Vector3(-46,0,21+i*10)
+		block(pos+Vector3(-3,.35,1),Vector3(2.2,.7,3.1),"wood")
+		D.box(scenery,pos+Vector3(-3,.78,1),Vector3(2.18,.21,3.08),"cloth")
+		D.ball(scenery,pos+Vector3(-3,.947,-.13),Vector3(1.7,.32,.71),"ivory")
+		props.sconce(pos+Vector3(-1,0,-.8))
+		props.shelves(pos+Vector3(4.9,0,-1.69),-PI/2,2.35)
+		props.scatter(pos+Vector3(0,0,1.92),9)
+		glow(pos+Vector3(0,3,1),WARM,2.3,8.,i==0)
+		poster(pos+Vector3(1.5,2.49,-3.69),0,1.6,i)
+	for x in [-50,-47,-44]:
+		block(Vector3(x,1,6),Vector3(2.5,2,1.6),"patina")
+		for r in [.74,.61,.43]: D.disc(scenery,Vector3(x,1,6.98-r*.19),r,.11,"steel" if r>.7 else "ink",Vector3(PI/2,0,0))
+	for x in [-36,-27]:
+		for z in [12,26,38]: glow(Vector3(x,3.6,z),WARM,2.86,9.)
+	glow(Vector3(-45,3,11),COOL)
+	props.scatter(Vector3(-45,0,14),14)
+	for q in range(3):
+		props.linen(Vector3(-45.8,0,25.5+q*7.),.19,"cloth" if q%2 else "wine")
+		props.chair(Vector3(-43.8,0,22.72+q*9.),.44,q==1)
+		props.sconce(Vector3(-51.5,0,20.84+q*10.))
+	for z in [20,30,40]: settee(Vector3(-29,0,z),PI/2)
+	wet(-47,10,11,8,.068)
+
+func lyre() -> void:
+	section(Vector3(38,0,23),[2])
+	window(Vector3(54,0,24),-PI/2,40.,10.)
+	partition(23,54,44,false,[],"paper")
+	partition(23,54,29,false,[[31,6,"DRESSING ROOMS"],[48,5,"BAR"]],"stucco")
+	partition(29,44,39,true,[[36,4,""]],"ruin")
+	props.shelves(Vector3(32,0,43.25),PI,11.,true)
+	desk(Vector3(32,0,40),10.,"wood")
+	for i in range(6): props.chair(Vector3(28+i*1.55,0,38.52),PI,i==0)
+	poster(Vector3(38.7,3.67,40),-PI/2,2.6,5)
+	poster(Vector3(25.71,4.51,28.66),PI,3.62,5)
+	poster(Vector3(49.68,6.28,28.66),PI,3.07,0)
+	for x in [26.8,50.4]:
+		for z in [10.,21.6]:
+			props.palm(Vector3(x,0,z),1.21)
+			props.sconce(Vector3(x-1.42,0,z))
+		settee(Vector3(x,0,16.3),PI*.5 if x<35. else -PI*.5)
+	for j in 36:
+		var pos := Vector3(34.+.261*j,6.9+.197*sin(PI*j/35.),28.33)
+		D.ball(scenery,pos,Vector3.ONE*.135,"bulb")
+	D.lamp(scenery,Vector3(39.1,5.6,26.99),"ff6b45",7.31,9.2)
+	props.marquee(Vector3(38.7,8.,28.37),PI,"N E W   Y E A R ' S   E V E",12.05,"bulb")
+	glow(Vector3(33,3,39),WARM)
+	glow(Vector3(46,3,35),COOL)
+	props.marquee(Vector3(40,5,28.45),PI,"T H E    L Y R E",11.,"alarm")
+	for x in [32,45]:
+		chandelier(Vector3(x,10,16),1.43)
+		for z in [9,16,23]:
+			table(Vector3(x,0,z))
+			for j in [-1,1]: props.chair(Vector3(x,0,z+1.4*j),PI if j>0 else 0,z==16 and j>0)
+			glow(Vector3(x,3.33,z),WARM,2.27,8.)
+	strip(38,17,5.6,24.)
+	var piano := Vector3(40.5,0,26.31)
+	block(piano+Vector3.UP*.67,Vector3(3.55,1.34,1.21),"ink")
+	for i in 36:
+		D.box(scenery,piano+Vector3(-1.57+i*.089,.86,-.71),Vector3(.084,.093,.3),"ivory")
+		if i%7 not in [2,6]: D.box(scenery,piano+Vector3(-1.525+i*.089,.93,-.643),Vector3(.039,.071,.19),"ink")
+	for j in 14:
+		D.disc(scenery,Vector3(35+j*.69,3.3,28.39),.37,6.6,"wine")
+	D.lamp(scenery,Vector3(41,2.94,22),"ed754f",4.4,6.,true)
+	props.scatter(Vector3(34,0,15),20)
+	vendor(Vector3(50,0,42))
+
+func bazaar() -> void:
+	section(Vector3(0,0,-12),[3])
+	partition(-54,-23,4,false,[[-36,7,"CANTEEN"]],"brick")
+	partition(23,54,4,false,[[32,6,"STAGE DOOR"],[48,4,"DINING"]],"paper")
+	window(Vector3(-54,0,-10),PI/2,28.,10.)
+	window(Vector3(54,0,-10),-PI/2,28.,10.)
+	for s in [-1,1]:
+		var x: float = 30*s
+		for j in 3:
+			var q: float = s*(23.8+11.*j)
+			poster(Vector3(q,6.96,-23.55),0.,3.17,[7,6,5,0,4,6][j+(0 if s>0 else 3)])
+			D.lamp(scenery,Vector3(q,6.,-20.),WARM,4.2,8.)
+			if j!=1:
+				props.chair(Vector3(q,0,-12.58),.97,j==2)
+				props.palm(Vector3(q+3.*s,0,-15),.9)
+		props.relief(Vector3(16.33*s,5.21,-13.6),PI*.5*s,8.9)
+		props.baggage(Vector3(28.*s,0,-8.),s*.65)
+		poster(Vector3(16.32*s,2.77,-9.6),PI*.5*s,2.62,7 if s>0 else 6)
+		for z in [-8.7,-1.]:
+			settee(Vector3(s*19.74,0,z),s*PI*.5)
+			props.sconce(Vector3(s*21.2,0,z-1.2))
+		partition(-24,4,16*s,true,[[-15,7,"ARCADE"],[-4,5,""]],"stucco")
+		for j in 3:
+			var u: float = s*(24+j*11)
+			desk(Vector3(u,0,-20.4),7.3,"wood")
+			props.shelves(Vector3(u,0,-22.46),0,7.44,true)
+			props.marquee(Vector3(u,3.54,-21.8),0,["VESPER & CO","COFFEE","CASHIER","CHEMIST","FOOD","SILK"][j+(0 if s<0 else 3)],7.1,"bulb" if s<0 else "neon")
+			for k in 6:
+				D.box(scenery,Vector3(u-3.1+k*1.24,2.96,-20.8),Vector3(1.24,.11,2.23),"ivory" if k%2 else "wine",Vector3(.18,0,0))
+			glow(Vector3(u,3.88,-16),WARM,4.4,11.)
+			glow(Vector3(u,4.,-4),WARM,3.47,11.,s<0 and j==1)
+		for j in 3:
+			var z: float = -18+j*8
+			vault(x*.37,z,4.,4.7)
+			table(Vector3(5*s,0,z))
+		table(Vector3(45*s,0,-5))
+		settee(Vector3(45*s,0,-2.5),PI)
+		poster(Vector3(15.7*s,3.,-9.77),-s*PI/2,2.3,1 if s==1 else 2)
+		props.scatter(Vector3(23*s,0,-9),21)
+	strip(0,-10,5.,28.)
+	for z in [-6,-17]: chandelier(Vector3(0,10,z),1.82)
+	for x in [-9,9]: glow(Vector3(x,3.6,-11),WARM,4.,12.)
+	window(Vector3(0,0,-24),0,24.,10.)
+	props.marquee(Vector3(0,5.17,-23.22),0,"P A Y   A S   Y O U   B R E A T H E",14.1,"neon")
+	desk(Vector3(-25,0,-12),4.3,"wood")
+	vendor(Vector3(12,0,2))
+
+func health() -> void:
+	section(Vector3(0,0,-42),[4,5,6])
+	for s in [-1,1]:
+		var lab: bool = s>0
+		var m := "patina" if lab else "tiles"
+		var lo := 12 if lab else -54
+		var hi := 54 if lab else -12
+		partition(lo,hi,-24,false,[[lo+8,5,"LABS" if lab else "TRIAGE"],[lo+26,6,"RESEARCH" if lab else "ST. HELEN"]],m)
+		partition(lo,hi,-60,false,[[s*24,9,"AZURE LINE"]],m)
+		window(Vector3(54*s,0,-42),-s*PI/2,36.,10.)
+		partition(-60,-24,12*s,true,[[-49,9.5,"SANITARY LINK"]],m)
+		partition(lo,hi,-41,false,[[lo+9,6,"LAB B" if lab else "WARD 06"],[lo+30,8,""]],"ruin",0.,5.8)
+		for i in 4:
+			var x: float = s*(17+i*9.8)
+			for z in [-55,-33]:
+				glow(Vector3(x,3.5,z),COOL if i%2 else WARM,3.93,11.,i==1)
+				if z==-33 and i%2: props.scatter(Vector3(x,0,z),13)
+			var pos := Vector3(x,0,-44)
+			if lab:
+				desk(pos,4.2,"plate")
+				for k in 7:
+					var f := pos+Vector3(-1.41+k*.47,1.14,0)
+					D.disc(scenery,f+Vector3.UP*.2,.125,.4,"jade" if k%2 else "sea")
+					D.disc(scenery,f+Vector3.UP*.45,.09,.13,"steel")
+					D.disc(scenery,f+Vector3.UP*.19,.129,.15,"white")
+				var unit := Vector3(x,0,-29)
+				block(unit+Vector3.UP*2.,Vector3(2.,4.,2.),"")
+				D.disc(scenery,unit+Vector3.UP*2.,1.,4.,"sea")
+				for j in 8:
+					D.disc(scenery,unit+Vector3.UP*(.2+j*.51),1.019,.067,"steel")
+					D.disc(scenery,unit+Vector3.UP*(.3+j*.51),1.004,.042,"neon")
+				D.rod(scenery,unit+Vector3.UP*4.,unit+Vector3.UP*10.,.21,"patina")
+			else:
+				for z in [-46,-30]:
+					props.linen(Vector3(x-1.53,0,z),PI*.5,"cloth" if i%2 else "ivory")
+					props.chair(Vector3(x+2.,0,z+1.9),.475,i==1)
+					var bed := Vector3(x,0,z)
+					block(bed+Vector3.UP*.41,Vector3(1.5,.82,2.72),"")
+					D.box(scenery,bed+Vector3.UP*.66,Vector3(1.5,.11,2.72),"steel")
+					D.box(scenery,bed+Vector3.UP*.78,Vector3(1.47,.15,2.69),"ivory")
+					D.box(scenery,bed+Vector3(0,.84,.42),Vector3(1.49,.12,1.86),"cloth")
+					D.ball(scenery,bed+Vector3(0,.88,-.97),Vector3(1.19,.24,.68),"white")
+					for a in [-1,1]:
+						for b in [-1,1]: D.disc(scenery,bed+Vector3(a*.71,.58,b*1.3),.038,1.16,"steel")
+						D.rod(scenery,bed+Vector3(-.72,1.16,a*1.3),bed+Vector3(.72,1.16,a*1.3),.05,"steel")
+					D.disc(scenery,bed+Vector3(1.14,1.1,.56),.028,2.19,"steel")
+					D.box(scenery,bed+Vector3(.96,1.9,.56),Vector3(.23,.36,.13),"ivory")
+		props.shelves(Vector3(s*39,0,-59.),0,8.)
+		for x in [37.,15.4,51.61]:
+			poster(Vector3(x*s,3.,-40.64),0,2.76,6 if x>20 else 7)
+			D.lamp(scenery,Vector3(x*s,3.86,-38.7),COOL if lab else WARM,1.84,6.3,x==37.)
+		for x in [29.,48.]:
+			props.sconce(Vector3(x*s,0,-51.))
+		vendor(Vector3(s*31,0,-26))
+		glow(Vector3(32*s,4,-42),COOL,4.,13.)
+		for z in [-37,-52]:
+			glow(Vector3(17*s,3.4,z),WARM,3.,10.)
+			poster(Vector3(s*12.32,2.9,z if z==-37 else -57.1),s*PI/2,2.,3)
+	for z in [-54,-44]: window(Vector3(0,0,z),0 if z==-54 else PI,24.,10.)
+	for x in [-7,0,7]: vault(x,-49,4.,4.8,PI/2)
+	wet(0,-49,24,9.7,.12)
+	wet(-33,-39,41.,8.,.094)
+	# Torn-open treatment bay. The broken examination lamp still works.
+	leak(Vector3(-31,0,-37.4))
+	for x in [-41.25,-31.,-17.]:
+		D.disc(scenery,Vector3(x,4.38,-40.46),.12,8.7,"patina")
+		for height in [.49,.65,2.3,4.17,4.42,5.77]:
+			D.disc(scenery,Vector3(x,height,-40.46),.148,.051,"brass")
+		D.box(scenery,Vector3(x,.22,-40.54),Vector3(.57,.46,.39),"iron")
+	props.chair(Vector3(-38.,0,-36.7),.61,true)
+	props.scatter(Vector3(-38.3,0,-36.4),11)
+	D.rod(scenery,Vector3(-39.4,.15,-37.6),Vector3(-39,.57,-39.2),.044,"steel")
+	D.disc(scenery,Vector3(-39.4,.19,-37.6),.24,.11,"brass",Vector3(.24,0,.95))
+	D.ball(scenery,Vector3(-39.56,.29,-37.57),Vector3(.135,.145,.145),"bulb")
+	D.lamp(scenery,Vector3(-39.64,.52,-37.47),"ffd08c",1.7,5.5,true)
+	D.lamp(scenery,Vector3(0,4,-49),COOL,4.,14.)
+
+func tube(x: float,z: float,length: float,side:=false) -> void:
+	var turn := PI/2 if side else 0.
+	var n := D.pivot(scenery,Vector3(x,0,z),turn)
+	var w := 5. if side else 6.
+	for i in ceili(length/5.)+1:
+		var t := length*(float(i)/ceili(length/5.)-.5)
+		vault(x+t if side else x,z if side else z+t,2.82,w-.29,turn)
+		if i%2==0:
+			D.lamp(n,Vector3(w-.87,2.63,t),COOL,3.81,10.)
+			D.lamp(n,Vector3(1.-w,2.63,t),WARM,3.66,11.)
+	for j in [-1,1]:
+		for y in [.18,.43,.98,2.76]:
+			D.box(n,Vector3(j*(w-.24),y,0),Vector3(.21,.072,length),"brass" if y>.8 else "iron")
+		D.box(n,Vector3(2.4*j,.035,0),Vector3(.072,.033,length),"bulb")
+		D.box(n,Vector3(j*1.9,.026,0),Vector3(.1,.021,length),"trim")
+		D.rod(n,Vector3(j*2.7,w+1.6,-length*.5),Vector3(j*2.7,w+1.6,length*.5),.11,"patina")
+	if side:
+		for q in [-5.,5.]: block(Vector3(x,2.,z+q),Vector3(length,4.,.23),"")
+	else:
+		var a := x-signf(x)*6.
+		block(Vector3(x+signf(x)*6.,2,z),Vector3(.21,4.,length),"")
+		for seg in [[-94.5,17.],[-68.,16.]]: block(Vector3(a,2,seg[0]),Vector3(.21,4.,seg[1]),"")
+		strip(x,z,3.6,length)
+		particles(n,Vector3(2,0,0),11.)
+
+func transit() -> void:
+	section(Vector3(0,0,-81),[7,8,9])
+	tube(-24,-81.5,43.)
+	tube(24,-81.5,43.)
+	tube(0,-81,36.,true)
+	for s in [-1,1]:
+		settee(Vector3(4*s,0,-84),0)
+		props.marquee(Vector3(24*s,4.3,-86),0,"WEST  •  07" if s<0 else "EAST  •  06",7.,"neon")
+		props.scatter(Vector3(22*s,0,-75),12)
+		glow(Vector3(24*s,3,-101),WARM,3.,9.,s>0)
+	D.lamp(scenery,Vector3(0,3,-80),WARM,3.8,10.)
+	wet(24,-94,11.,16.,.2)
+
+func factory() -> void:
+	section(Vector3(-23,0,-121),[10])
+	partition(-54,4,-103,false,[[-24,9,"PUMP WORKS"]],"brick")
+	window(Vector3(-54,0,-121),PI/2,36.,10.)
+	partition(-139,-103,4,true,[[-131,7,"VAULTS"],[-112,7,"OFFICES"]],"brick")
+	partition(-54,4,-139,false,[[-45,6,"REFUGE"],[-14,8,"OLD QUAY"]],"ruin")
+	partition(-54,-11,-123,false,[[-44,5,"SHIFT LOG"],[-20,7,"BOILER  3"]],"patina",0.,5.8)
+	for i in range(5):
+		var x := -49+i*11.
+		for z in [-114,-134]:
+			var a := Vector3(x,0,z)
+			block(a+Vector3.UP*2.3,Vector3(4.,4.6,4.),"")
+			D.disc(scenery,a+Vector3.UP*2.5,2.,5.,"patina")
+			D.ball(scenery,a+Vector3.UP*5.,Vector3(4.,2.,4.),"iron")
+			D.disc(scenery,a+Vector3.UP*7.,.64,6.,"patina")
+			for y in [1.,2.,4.,4.71]:
+				D.disc(scenery,a+Vector3.UP*y,2.074,.12,"brass")
+			for j in 6:
+				D.disc(scenery,a+Vector3(1.33-j*.5,2.,1.98),.096,3.4,"steel")
+			glow(a+Vector3(3.1,3.8,3.4),WARM,4.68,12.,i==2)
+		for j in range(3): D.rod(scenery,Vector3(x+j*.6,7.7,-139),Vector3(x+j*.6,7.7,-103),.24,"patina")
+	wet(-23,-115,53,19,.13)
+	for x in [-34,-13]:
+		poster(Vector3(x,3.14,-122.58),0,2.82,6)
+		D.lamp(scenery,Vector3(x,3.33,-120.3),WARM,3.44,6.3)
+	for x in [-42,-19,-5]:
+		props.scatter(Vector3(x,0,-128),8)
+		glow(Vector3(x,4.7,-127),COOL,3.,12.)
+	leak(Vector3(-29,0,-117))
+	section(Vector3(29,0,-120),[11])
+	partition(4,54,-103,false,[[24,9,"MUTUAL CREDIT"]],"onyx")
+	partition(4,54,-139,false,[[13,6,"PORT AUTHORITY"],[44,6,"BROADCAST"]],"wood")
+	window(Vector3(54,0,-121),-PI/2,36.,10.)
+	block(Vector3(26,3.81,-129),Vector3(44,.38,20),"parquet")
+	stair(20,-109,-1.,6.)
+	stair(40,-109,-1.,6.)
+	for pair in [[4,17],[23,37],[43,48]]:
+		guard(Vector3(pair[0],4,-119),Vector3(pair[1],4,-119))
+	guard(Vector3(48,4,-119),Vector3(48,4,-139))
+	partition(-139,-119,31,true,[[-130,5,"DIRECTOR"]],"paper",4.)
+	desk(Vector3(20,4,-126.7),6.,"wood")
+	settee(Vector3(20,4,-134),0)
+	poster(Vector3(20,6.67,-138.68),0,2.85,0)
+	for i in range(5):
+		var x := 9+i*9.
+		props.shelves(Vector3(x,0,-138.3),0,6.8)
+		props.shelves(Vector3(x,4,-137.84),0,6.8)
+		glow(Vector3(x,2.58,-132),WARM,2.74,9.)
+		glow(Vector3(x,2.6,-122),COOL,1.87,8.)
+		glow(Vector3(x,7.42,-128),WARM,3.9,13.)
+		glow(Vector3(x,4.25,-109),WARM,4.86,12.)
+	desk(Vector3(40,0,-131.6),7.2,"iron")
+	strip(20,-129,5.21,19.,4.)
+	chandelier(Vector3(30,10,-112),1.61)
+	for x in [13.,44.]:
+		props.palm(Vector3(x,0,-109),1.47)
+		props.baggage(Vector3(x-1.6,0,-107),.29)
+		props.sconce(Vector3(x-3.1,0,-128.))
+		props.palm(Vector3(x,4,-125),1.21)
+	for x in [10.,30.,39.]:
+		props.chair(Vector3(x,4,-131.),1.99,x<11.)
+	props.relief(Vector3(30.,4.47,-138.51),0.,8.21)
+	props.scatter(Vector3(36,0,-129),24)
+	vendor(Vector3(10,0,-105))
+
+func quay() -> void:
+	section(Vector3(-25,0,-155),[12])
+	partition(-172,-139,4,true,[[-158,6,"ON AIR"],[-145,4,""]],"brick")
+	partition(-172,-139,-31,true,[[-159,7,"BERTH  9"],[-146,4,"MAINTENANCE"]],"ruin")
+	partition(-54,-31,-152,false,[[-44,6,"PONTOON"]],"patina")
+	window(Vector3(-54,0,-155.5),PI/2,33.,10.)
+	window(Vector3(-25,0,-172),0,58.,10.)
+	shell.add_child(escape)
+	escape.position = Vector3(-31,0,-146)
+	D.collider(escape,Vector3.UP*2,Vector3(.54,4.,4.))
+	D.box(escape,Vector3.UP*2,Vector3(.54,4.,4.),"patina")
+	D.sign_text(escape,Vector3(-.29,1.6,0),"13",.33,"bulb",-PI/2)
+	feature(Vector3(-31.47,1.4,-146),"cache","Скрытый проход")
+	feature(Vector3(-30.47,1.4,-146),"cache","Скрытый проход")
+	for j in 5:
+		var x := -48+j*11
+		glow(Vector3(x,4.6,-148),"97cfb1",3.42,11.,j==1)
+		glow(Vector3(x,3.45,-162),WARM,4.59,14.)
+		for i in 3:
+			var at := Vector3(x+i*1.62,.68,-155.)
+			block(at,Vector3(1.57,1.36,1.52),"wood")
+			for h in [-.48,.46]: D.box(scenery,at+Vector3.UP*h,Vector3(1.62,.08,1.58),"steel")
+	for x in [-28,-23,-18,-13,-8]:
+		D.disc(scenery,Vector3(x,6.75,-160),.19,22.,"patina",Vector3(PI/2,0,0))
+		for z in [-167,-158,-153]:
+			D.disc(scenery,Vector3(x,6.75,z),.24,.15,"steel",Vector3(PI/2,0,0))
+	for x in [-29.7,-26.4,-21.6]:
+		D.box(scenery,Vector3(x,.64,-153.),Vector3(2.1,.27,.99),"wood",Vector3(.36,x,.21))
+	leak(Vector3(-19,0,-157))
+	leak(Vector3(-46,0,-164))
+	wet(-25,-156,57,31,.38)
+	add_child(transport)
+	transport.position = Vector3(-31,0,-182)
+	D.ball(transport,Vector3.ZERO,Vector3(27.,6.,6.),"iron")
+	for j in 14:
+		D.disc(transport,Vector3(-9.+j*1.3,.28,2.88),.36,.21,"bulb",Vector3(PI/2,0,0))
+		D.disc(transport,Vector3(-9.+j*1.3,.28,2.76),.47,.19,"brass",Vector3(PI/2,0,0))
+	D.box(transport,Vector3(2,2.3,0),Vector3(5,3.51,3.79),"patina")
+	D.rod(transport,Vector3(3,3,0),Vector3(3,6,0),.24,"steel")
+	D.ball(transport,Vector3(3,6,0),Vector3.ONE*.52,"alarm")
+	D.lamp(transport,Vector3(2,5,5),COOL,12.,22.)
+	D.batch(transport)
+	section(Vector3(30,0,-155),[13])
+	window(Vector3(29,0,-172),0,50.,10.)
+	window(Vector3(54,0,-155.5),-PI/2,33.,10.)
+	partition(4,54,-151,false,[[17,6,"STUDIO A"],[32,8,"RADIO"],[46,4,"LIBRARY"]],"paper",0.,6.)
+	for x in [11,23,39,50]:
+		for z in [-145,-160]:
+			glow(Vector3(x,4,z),WARM,4.26,12.)
+			if z==-160: column(scenery,Vector3(x,0,z),10.,2.)
+		settee(Vector3(x,0,-167),PI)
+	for x in [12,47]:
+		desk(Vector3(x,0,-156),7.,"wood")
+		props.shelves(Vector3(x,0,-152.),0,6.2)
+		props.scatter(Vector3(x,0,-159),19)
+	for j in 6:
+		D.rod(scenery,Vector3(30,9.8,-160),Vector3(16+j*5.7,9.,-171),.038,"steel")
+	chandelier(Vector3(31,10,-158),1.74)
+	strip(31,-161,8.,20.)
+	props.baggage(Vector3(26.,0,-158.77),-.217)
+	for x in [24.7,36.75]:
+		props.sconce(Vector3(x,0,-163.))
+		props.chair(Vector3(x,0,-165.83),.2,x<30.)
+		props.palm(Vector3(x,0,-169.),1.28)
+	for x in [14.,43.]:
+		poster(Vector3(x,3.07,-150.63),0.,2.74,5 if x<20 else 7)
+		props.relief(Vector3(x,6.1,-151.3),PI,7.56)
+	props.marquee(Vector3(32,5.,-151.62),PI,"A T L A N T I C     R A D I O",12.,"alarm")
+	glow(Vector3(31,3,-165),WARM,3.72,9.)
+	vendor(Vector3(8,0,-141))
+
+# Register after the loose items so existing save and replication indices stay stable.
+const STATIONS := [Vector3(-34,0,-39.62),Vector3(-19,0,-170.53)]
+func resuscitator(index: int) -> void:
+	var p: Vector3 = STATIONS[index]
+	block(p+Vector3.UP*1.52,Vector3(1.86,3.04,1.86),"")
+	feature(p+Vector3(0,1.49,1.),"station","Вита-камера",index)
+	if sim: return
+	var n := D.pivot(scenery,p)
+	# Ribbed bronze pressure seals, porcelain insulators and a luminous drain.
+	for pair: Array in [[.09,1.21,.17,"iron"],[.205,1.13,.09,"steel"],[.29,1.08,.12,"brass"],
+			[.39,1.02,.10,"iron"],[.43,.93,.12,"gilt"],[.49,.77,.024,"neon"],
+			[.51,.24,.051,"patina"],[.54,.18,.04,"ink"],[2.97,.94,.18,"brass"],
+			[3.09,1.07,.15,"patina"],[3.17,1.1,.048,"gilt"],[3.24,.96,.08,"iron"],[3.31,.84,.09,"steel"]]:
+		D.disc(n,Vector3.UP*pair[0],pair[1],pair[2],pair[3])
+	for j in 28:
+		var dir := Vector3.BACK.rotated(Vector3.UP,j*TAU/28.)
+		D.rod(n,Vector3.UP*.503+dir*.26,Vector3.UP*.503+dir*.81,.009,"iron")
+		D.disc(n,Vector3.UP*.261+dir*1.075,.033,.036,"steel")
+	for side: int in [-1,1]:
+		var lead := Vector3(.84*side,0,.33)
+		D.disc(n,lead+Vector3.UP*1.66,.132,2.77,"gilt")
+		D.disc(n,lead+Vector3.UP*.75,.162,.71,"iron")
+		D.disc(n,lead+Vector3.UP*.83+Vector3.BACK*.13,.12,.08,"brass",Vector3(PI/2,0,0))
+		D.disc(n,lead+Vector3.UP*.83+Vector3.BACK*.18,.086,.04,"neon",Vector3(PI/2,0,0))
+		D.disc(n,Vector3(side*.55,1.71,-.58),.054,2.46,"bulb")
+		D.disc(n,Vector3(side*.44,2.78,-.32),.077,1.73,"steel")
+		var last := Vector3(0,1.14,.91)
+		for j in 16:
+			var a := side*1.86*(j+1)/16.
+			var end := Vector3(sin(a)*.91,1.14+.59*absf(a),cos(a)*.91)
+			D.rod(n,last,end,.066,"gilt")
+			last = end
+		for i in 6:
+			D.disc(n,lead+Vector3.UP*(2.44+i*.07),.16,.025,"steel")
+	D.disc(n,Vector3(0,.78,.91),.067,.81,"brass")
+	D.disc(n,Vector3(0,2.03,.91),.012,1.78,"steel")
+	D.sign_text(n,Vector3(0,3.57,.79),"VITA  •  RESPIRATORY",.17,"bulb")
+	for j in 3:
+		D.disc(n,Vector3((j-1)*.49,6.51,-.08),.14,6.53,"patina")
+	D.lamp(n,Vector3(0,.77,.22),"40ffd7",1.14,3.84)
+	D.lamp(n,Vector3(.34,2.57,.09),"ffe59f",1.4,3.7)
+	D.lamp(n,Vector3(-.84,1.04,1.26),"74dfbd",1.05,4.)
+	var hull := CylinderMesh.new()
+	hull.top_radius = .879
+	hull.bottom_radius = .879
+	hull.height = 2.45
+	hull.radial_segments = 56
+	var lens := ShaderMaterial.new()
+	lens.shader = preload("res://world/glass.gdshader")
+	lens.set_shader_parameter("wear",preload("res://assets/art/metal.png"))
+	hull.material = lens
+	var pane := MeshInstance3D.new()
+	pane.mesh = hull
+	pane.visibility_range_end = 42.
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pane)
+	pane.position = p+Vector3.UP*1.703
+
+func register_station(p: Resident,id: int) -> void:
+	var spawn: Vector3 = STATIONS[id]+Vector3(0,.1,2.74)
+	var game: Session = get_parent()
+	if game.story.checkpoint.is_equal_approx(spawn):
+		game.notify(p.uid,"Смена уже зарегистрирована")
+		return
+	game.story.checkpoint = spawn
+	game.notify(0,"Точка возвращения отряда обновлена")
+	game.fx("pressure",spawn)
+
+func wet(x: float,z: float,w: float,d: float,h: float) -> void:
+	var surface := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(w,d)
+	plane.material = water
+	surface.mesh = plane
+	surface.position = Vector3(x,h,z)
+	scenery.add_child(surface)
+
+func underwater(p: Vector3) -> bool:
+	return p.y<.56 and ((p.z< -139 and p.x<4) or (p.x<3 and p.z< -105 and p.z> -125) or (p.z< -86 and p.z> -102 and p.x>18))
+
+func leak(p: Vector3) -> void:
+	if sim: return
+	var drop := CPUParticles3D.new()
+	scenery.add_child(drop)
+	drop.position = p+Vector3.UP*7.7
+	drop.amount = 140
+	drop.gravity = Vector3(0,-14,0)
+	drop.direction = Vector3.DOWN
+	drop.spread = 11
+	drop.initial_velocity_min = 4.
+	drop.initial_velocity_max = 6.
+	drop.lifetime = .81
+	drop.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	drop.emission_sphere_radius = .14
+	var streak := BoxMesh.new()
+	streak.size = Vector3(.012,.29,.012)
+	streak.material = D.material("steel")
+	drop.mesh = streak
+	D.disc(scenery,p+Vector3.UP*8.83,.21,2.38,"patina")
+	D.lamp(scenery,p+Vector3.UP*3.1,COOL,1.14,4.)
+	speakers.append(p)
+
+func dressing() -> void:
+	section(Vector3(0,0,-58),[])
+	# Distributed caches remain unique even after the 64th world interaction.
+	for i in CACHE.size():
+		var pair: Array = CACHE[i]
+		var y := 4. if i in [0,1,2,32,33] else 0.
+		props.case_at(Vector3(pair[0],y,pair[1]),(i*5+i/6)%6)
+	for i in FILES.size():
+		var p: Vector3 = FILES[i]
+		var n := D.pivot(scenery,p)
+		D.box(n,Vector3.UP*.43,Vector3(1.11,.86,.81),"wood")
+		D.box(n,Vector3.UP*.94,Vector3(.68,.16,.41),"iron")
+		for x in [-.16,.16]:
+			D.disc(n,Vector3(x,1.05,0),.141,.053,"gilt")
+			D.disc(n,Vector3(x,1.083,0),.04,.046,"ink")
+		D.sign_text(n,Vector3(0,.71,.421),"REEL  %02d"%(i+1),.124,"neon")
+		D.lamp(n,Vector3.UP*1.52,COOL,1.58,3.8)
+		feature(p+Vector3.UP,"tape","Звуковая запись",i)
+	for at in [Vector3(-7,0,9),Vector3(-22,0,-18),Vector3(26,0,15),Vector3(-27,0,-50),Vector3(21,0,-46),
+			Vector3(13,0,-113),Vector3(-47,0,-132),Vector3(16,0,-164),Vector3(31,0,-146)]:
+		for j in 17:
+			var size := rng.randf_range(.04,.31)
+			D.box(scenery,at+Vector3(rng.randfn(0,1.14),.064,rng.randfn(0,.73)),Vector3(size,.073,size*1.43),"ruin" if j%2 else "patina",Vector3(.15,j*.63,.21))
+		props.chair(at,1.41,true)
+	for j in 19:
+		var x := 10.3*sin(j*3.22)
+		var z := -31.4-j*5.7
+		var place := Vector3(x,0,z)
+		if z < -60. and z> -103.: continue
+		if z > -60. and (z < -54. or z > -44.): continue
+		props.scatter(place,7)
+	feature(Vector3(46,1.12,35),"help","Мэй и Лоцман")
+
+const FILES := [Vector3(-48,0,41),Vector3(35,0,34),Vector3(-49,0,-57),Vector3(46,0,-38),
+	Vector3(-6,0,-116),Vector3(43,4,-127),Vector3(-49,0,-144),Vector3(8,0,-169)]
+const CACHE := [[7,41],[-19,34],[21,37],[-20,39],[15,31],[-9,42],[-51,23],[-28,42],[-45,7],[-34,28],
+	[29,11],[39,42],[48,27],[31,34],[-50,-8],[-32,-11],[13,-20],[38,-14],[-8,-1],[49,-2],[-49,-47],
+	[-20,-51],[-39,-38],[-34,-57],[47,-56],[14,-36],[31,-54],[27,-78],[-28,-92],[-28,-62],[-47,-126],
+	[-14,-120],[9,-134],[34,-123],[37,-116],[15,-132],[49,-123],[-5,-147],[-49,-167],[-26,-143],
+	[6,-154],[23,-146],[48,-163],[34,-168]]
+
+func actors() -> void:
+	for i in Chapter.TARGETS.size():
+		if i in [4,14,21]: continue
+		if i==9:
+			feature(Chapter.TARGETS[i]+Vector3.UP*1.49,"story",ScriptBook.TITLES[i],i)
+			continue
+		point(i,Chapter.TARGETS[i])
+		if i in Chapter.PAIR: point(i+100,Chapter.PAIR[i])
+	add_child(cart)
+	for x in [-.54,.54]:
+		for z in [-.42,.42]:
+			D.disc(cart,Vector3(x,.24,z),.24,.105,"iron",Vector3(0,0,PI/2))
+	D.box(cart,Vector3.UP*.53,Vector3(1.25,.25,1.02),"wood")
+	for x in [-.34,0.,.34]:
+		D.disc(cart,Vector3(x,1.11,0),.16,.94,"steel")
+		D.disc(cart,Vector3(x,1.63,0),.081,.16,"brass")
+	D.sign_text(cart,Vector3(0,.56,.52),"OXYGEN",.14,"neon")
+	D.batch(cart)
+
+func point(i: int,pos: Vector3) -> void:
+	var n := D.pivot(self,pos)
+	var id := i%100
+	var is_person := Chapter.PEOPLE.has(id)
+	var y := 1.49 if is_person else 1.19
+	feature(pos+Vector3.UP*y,"story",ScriptBook.TITLES[id],i)
+	if is_person:
+		var rig := Rig.new()
+		n.add_child(rig)
+		rig.build(Chapter.PEOPLE[id],false,true)
+		n.rotation.y = PI
+		residents[i] = rig
+		D.lamp(n,Vector3(1,2.1,-1.2),WARM,1.61,4.2)
+	elif id==23:
+		D.disc(n,Vector3.UP*.081,.45,.16,"iron")
+		D.disc(n,Vector3.UP*.83,.036,1.6,"steel")
+		D.ball(n,Vector3.UP*1.69,Vector3(.24,.38,.21),"steel")
+		for j in 7: D.disc(n,Vector3.UP*(1.59+j*.033),.123,.013,"iron")
+		D.sign_text(n,Vector3.UP*1.32,"ON AIR",.14,"alarm")
+	else:
+		D.box(n,Vector3.UP*.52,Vector3(1.52,1.04,.89),"wood")
+		D.box(n,Vector3.UP*1.05,Vector3(1.63,.081,.95),"gilt")
+		if id in [16,17,24]:
+			D.box(n,Vector3.UP*1.24,Vector3(.61,.32,.418),"iron")
+			D.disc(n,Vector3(0,1.427,0),.137,.05,"brass")
+			D.rod(n,Vector3(-.25,1.49,-.13),Vector3(.25,1.49,-.13),.067,"leather")
+		elif id in [8,11]:
+			for x in [-.33,.33]:
+				D.disc(n,Vector3(x,1.43,0),.14,.69,"steel")
+				D.disc(n,Vector3(x,1.85,0),.068,.17,"brass")
+				D.disc(n,Vector3(x,1.48,0),.149,.122,"neon")
+		else:
+			D.box(n,Vector3.UP*1.127,Vector3(.74,.067,.66),"leather",Vector3(0,.32,0))
+			for j in range(7):
+				D.box(n,Vector3(.025*j,1.17+.007*j,0),Vector3(.4,.006,.56),"white",Vector3(0,j*.044,0))
+		D.lamp(n,Vector3.UP*1.94,WARM,1.8,4.1)
+	beacons.append([i,n])
+
+func update_location(story: Chapter) -> void:
+	stage = story.stage
+	for j in lenses.size(): lenses[j].visible = story.pending(j)
+	ice.visible = story.jobs[2]<2
+	if not sim: train.move(story.alive_time)
+	escape.position.y = 4.3 if opened[0] else 0.
+	cart.position = story.cart_position()
+	transport.position.x = -31.-(maxf(0.,story.alive_time-story.departure)*2. if story.departure>0. else 0.)
+	for pair: Array in beacons:
+		var i: int = pair[0]
+		var n: Node3D = pair[1]
+		var id := i%100
+		if Chapter.PEOPLE.has(id):
+			n.visible = true
+			match id:
+				0: n.visible = stage<5
+				1: n.visible = stage<8
+				3: n.visible = stage<6
+				5: n.visible = stage<10
+				10: n.visible = stage<16
+				12: n.visible = stage>=10 and stage<17
+				18: n.visible = stage>=12
+				19: n.visible = stage>=9 and (stage<20 or story.choices[1]!=0)
+				20: n.visible = stage>=17
+				22: n.visible = stage>=16
+		elif id==8: n.visible = stage<=8
+
+var footsteps := 0.
 func _physics_process(dt: float) -> void:
+	if sim: return
 	clock += dt
-	for i in doors.size():
-		if opened[i] and doors[i].position.y<3.36:
-			doors[i].position.y = minf(3.36,doors[i].position.y+dt*4.4)
-	if exploded and zone==0:
-		for light in emergency: light.light_energy = 1.37+1.3*sin(clock*4.3)
-		if opened[2]: power_lamp.light_color = Color(COOL)
-	for i in things.size():
-		if things[i].has("hinge") and (taken & (1<<i)):
-			var lid: Node3D = things[i].hinge
+	var camera := get_viewport().get_camera_3d()
+	if not camera: return
+	var observer := camera.global_position
+	for n in sections:
+		var centre: Vector3 = n.get_meta("centre")
+		n.visible = n==scenery or observer.distance_to(centre)<77.
+	for i in taken:
+		var item := things[int(i)]
+		if item.has("hinge"):
+			var lid: Node3D = item.hinge
 			lid.rotation.x = move_toward(lid.rotation.x,-1.83,dt*4.6)
-		var obj: Node3D = things[i].obj
-		if obj:
-			obj.visible = not (taken & (1<<i))
-			obj.rotation.y = sin(clock*1.6+i)*.22
+	var story: Chapter = get_parent().story
+	for id: int in residents:
+		var rig: Rig = residents[id]
+		var n: Node3D = rig.get_parent()
+		var delta := observer-n.global_position
+		rig.visible = delta.length()<46.
+		if not n.visible or not rig.visible: continue
+		if delta.length()<7.:
+			n.rotation.y = lerp_angle(n.rotation.y,atan2(-delta.x,-delta.z),minf(dt*4.,1.))
+		rig.speaking = story.talk>0 and story.current()[0]==Chapter.PEOPLE[id]
+		rig.pose(dt,0.,false,false,-1)
+	may.idle(dt,story.rescued)
+	for i in lamps.size():
+		var t := fmod(clock+i*1.954,8.2)
+		lamps[i].light_energy = .12 if t<.26 and sin(t*58.)>.0 else 2.8+.146*sin(clock+i)
+	footsteps -= dt
+	if footsteps<=0:
+		footsteps = 6.8+randf()*3.7
+		for id in [0,3,6,9]:
+			if story.pending(id) and observer.distance_to(Chapter.DUTIES[id])<13.:
+				Audio.play("radio",Chapter.DUTIES[id]+Vector3.UP)
+		for pos: Vector3 in speakers:
+			if observer.distance_to(pos)<22.: Audio.play("breach",pos+Vector3.UP)
+		if story.stage==4: Audio.play("wheels",cart.position)
+		for p in [Vector3(-43,2,-118),Vector3(24,2,-72),Vector3(-24,2,-81),Vector3(-40,2,12)]:
+			if observer.distance_to(p)<24.: Audio.play("pressure",p)
 
-func update_location(_story: Chapter) -> void:
-	pass
+# The amber lens is visible on the active step, even if a different player
+# took the call. Completed stations go dark for everyone.
+var lenses: Array[Node3D] = []
+var ice: Node3D
+func call_boxes() -> void:
+	for i in Chapter.DUTIES.size():
+		var p: Vector3 = Chapter.DUTIES[i]
+		var yaw: float = [PI,0.,PI,0.,PI/2,0.,PI/2,-PI/2,PI,PI,-PI/2,0.][i]
+		var n := D.pivot(scenery,p,yaw)
+		feature(p+Vector3.UP*1.29,"duty",ScriptBook.OBJECTS[i],i)
+		var lens := D.pivot(self,p+Vector3.UP*1.83)
+		lenses.append(lens)
+		D.ball(lens,Vector3.ZERO,Vector3.ONE*.15,"bulb")
+		D.lamp(lens,Vector3.UP*.15,WARM,1.3,3.8)
+		D.contact(n,Vector3.ZERO,Vector2(1.63,1.54))
+		block(p+Vector3.UP*.46,Vector3(.68,.92,.68),"")
+		D.box(n,Vector3.UP*.48,Vector3(.72,.96,.71),"wood")
+		for y in [.08,.95]: D.box(n,Vector3.UP*y,Vector3(.82,.08,.78),"brass")
+		D.box(n,Vector3(0,.63,.36),Vector3(.67,.27,.028),"ink")
+		D.sign_text(n,Vector3(0,.63,.382),["CALL","SILK","18","CALL","DC 24V","METER","CALL","RECORD","PLAY","CALL","FILM","PRINTS"][i],.091,"neon")
+		D.disc(n,Vector3.UP*1.37,.029,.84,"brass")
+		D.disc(n,Vector3.UP*1.75,.081,.064,"iron")
+		if i%3==0:
+			D.box(n,Vector3.UP*1.28,Vector3(.38,.57,.33),"iron")
+			for j in 10:
+				var a := j*TAU/10.
+				D.disc(n,Vector3(.134*sin(a),1.26+.134*cos(a),.18),.026,.028,"ivory",Vector3(PI/2,0,0))
+			D.rod(n,Vector3(-.25,1.65,.016),Vector3(.25,1.65,.016),.058,"leather")
+			for x in [-.25,.25]: D.disc(n,Vector3(x,1.57,.016),.086,.16,"ink")
+			for j in 16: D.disc(n,Vector3(.254,1.47-j*.028,.02),.037,.018,"iron")
+		elif i in [4,5]:
+			D.box(n,Vector3.UP*1.26,Vector3(.57,.53,.42),"sea")
+			for j in 2:
+				D.disc(n,Vector3(0,1.26,.224+.02*j),.212-.022*j,.027,"brass" if j==0 else "white",Vector3(PI/2,0,0))
+			D.rod(n,Vector3(0,1.22,.265),Vector3(.087,1.39,.265),.019,"rose")
+		elif i in [7,8,10]:
+			for j in 4:
+				D.disc(n,Vector3.UP*(1.017+.048*j),.306,.047,"iron" if j%2 else "steel")
+			D.disc(n,Vector3.UP*1.194,.296,.019,"ink")
+			D.disc(n,Vector3.UP*1.205,.105,.017,"red")
+			if i==7:
+				ice = D.pivot(self,p)
+				for k in 6:
+					D.box(ice,Vector3(.22*sin(k),1.22,.22*cos(k)),Vector3(.32,.44+.13*sin(k),.28),"86b4bd",Vector3(.24,k,.21))
+				D.batch(ice)
+		else:
+			D.box(n,Vector3.UP*1.26,Vector3(.61,.49,.5),"hide" if i==1 else "wine")
+			D.box(n,Vector3.UP*1.442,Vector3(.63,.026,.53),"brass")
+			D.disc(n,Vector3(0,1.302,.269),.073,.022,"gold",Vector3(PI/2,0,0))
+			D.box(n,Vector3(0,1.289,.286),Vector3(.029,.086,.01),"ink")

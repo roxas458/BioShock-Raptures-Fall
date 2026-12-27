@@ -11,6 +11,8 @@ func _init(owner: Node) -> void:
 func act(p: Resident,action: String,value: int) -> void:
 	if p.life!=Resident.Life.ALIVE or session.story.stage==Chapter.Stage.WON: return
 	match action:
+		"signal": session.signal_target(p)
+		"vote": session.story.vote(session,p,value)
 		"weapon": p.switch_to(value)
 		"jump": p.jump = true
 		"reload":
@@ -33,11 +35,14 @@ func act(p: Resident,action: String,value: int) -> void:
 				session.fx("action",p.eye())
 		"cast": cast(p)
 		"fire": shoot(p)
+		"treat": session.treat(p)
 		"use": session.use(p)
 		"buy": session.buy(p,value)
 
 func shoot(p: Resident) -> void:
 	if p.delay>0 or p.reload_time>0: return
+	for alert: Splicer in session.foes.values():
+		if alert.position.distance_to(p.position)<(6. if p.weapon==0 else 21.): alert.alert(p.position)
 	var w := p.weapon
 	if w>0:
 		if p.bag.ammo[w]<=0:
@@ -61,7 +66,7 @@ func shoot(p: Resident) -> void:
 		var victim: Node3D = result.collider
 		if victim is Splicer:
 			impact = true
-			var mult := 2 if finish.y-victim.position.y>(1.95 if victim.kind==Splicer.Kind.KEEL else 1.5) else 1
+			var mult := 2 if finish.y-victim.position.y>(1.65 if victim.kind==Splicer.Kind.KEEL else 1.5) else 1
 			victim.hurt(STATS.DAMAGE[w]*mult,p.uid)
 			victim.shove += dir*1.3
 		elif victim is RigidBody3D:
@@ -93,12 +98,14 @@ func cast(p: Resident) -> void:
 		b.gravity_scale = 0
 		b.sleeping = false
 		session.notify(p.uid,"ПКМ   •   Бросить ящик")
-	elif p.ability==0 and session.story.stage in [Chapter.Stage.BRAKE,Chapter.Stage.RELAY] and end.distance_to(session.story.objective())<1.42:
-		session.story.interact(session,"control",session.story.stage)
-	elif p.ability==0 and session.story.zone==0 and end.distance_to(Vector3(-20.6,1.55,-4))<1.38:
-		session.story.interact(session,"fuse",-1)
 	else:
-		var radius := 2.96 if p.ability==1 else 1.65
+		var focused: Dictionary = session.focus(p)
+		if focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
+			end = focused.p
+			session.story.duty(session,p,focused.id,p.ability)
+		var water: bool = p.ability==0 and session.level.underwater(end)
+		var radius := 7.8 if water else (2.96 if p.ability==1 else 1.65)
+		if water: session.fx("shock",end,end+Vector3.UP)
 		for foe: Splicer in session.foes.values():
 			var center := foe.position+Vector3.UP*1.12
 			if center.distance_to(end)>radius or not session.ray(center,end-p.direction()*.09,1).is_empty(): continue

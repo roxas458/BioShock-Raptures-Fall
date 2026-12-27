@@ -55,16 +55,27 @@ func _ready() -> void:
 	if DisplayServer.get_name()=="headless": return
 	rng.seed = 1959
 	material.shader = WATER
-	box(Vector3.ZERO,Vector3.ONE*240.,Finish.OCEAN)
+	box(Vector3(0,0,-64),Vector3(404,292,418),Finish.OCEAN)
+	towers = towers.duplicate(true)
+	for t: Array in towers:
+		if t[1]<-21 and absi(t[0])<52: t[1] -= 158
+		elif t[1]>40: t[1] += 18
+		else: t[0] += 52*signi(t[0])
+	for side in [-1,1]:
+		for i in 12:
+			var far := 69+i%3*13
+			towers.append([side*far,-25-i*14,10+(i*11)%34,11,i%3,i%4])
+		for i in 4: towers.append([side*[4,11,39,50][i],-68-i%2*27,9+i*3,6,2,2])
+	towers.append([0,-34,19,10,1,1])
 	for t: Array in towers: landmark(t)
-	if meridian: gallery_exterior()
+
 	for link: Array in LINKS:
-		arcade(at(link[0],link[1]),at(link[2],link[1]))
+		if at(link[0],0).distance_to(at(link[2],0))<65: arcade(at(link[0],link[1]),at(link[2],link[1]))
 	for span: Array in [[0,1,9],[18,19,9],[34,33,4],[20,22,16],[3,4,9],[1,18,11]]:
-		catenary(at(span[0],span[2]),at(span[1],span[2]))
+		if at(span[0],0).distance_to(at(span[1],0))<65: catenary(at(span[0],span[2]),at(span[1],span[2]))
 	for pos in [Vector3(-10,-6,20),Vector3(-11,-9,12),Vector3(-19,-8,6),
 			Vector3(21,-7,4),Vector3(-9,-7,-16),Vector3(10,-6,-17)]:
-		garden(pos)
+		garden(Vector3(pos.x,-14,pos.z-76))
 	flush(self)
 	shoals()
 	bathysphere()
@@ -224,9 +235,10 @@ func bathysphere() -> void:
 	flush(car)
 
 func microbubbles() -> void:
-	for a in [Vector3(-13,0,18),Vector3(-17,0,9),Vector3(-22,0,24),Vector3(-5,0,-18),Vector3(8,0,-24),Vector3(24,0,7)]:
+	for a in [Vector3(-13,0,18),Vector3(-33,0,9),Vector3(-15,0,24),Vector3(-5,0,-6),Vector3(8,0,-4),Vector3(34,0,7)]:
 		for i in 28:
 			var p: Vector3 = a+Vector3(rng.randfn(0,.29),rng.randf_range(-8,8),rng.randfn(0,.29))
+			p.z -= 91.
 			origins.append(p)
 			piece("drop",p,Vector3.ONE*rng.randf_range(.027,.11),Finish.AIR)
 	flush(self)
@@ -234,12 +246,12 @@ func microbubbles() -> void:
 func _process(dt: float) -> void:
 	if not car: return
 	clock += dt
-	car.position = Vector3(-23+sin(clock*.115)*1.3,3.2+1.9*sin(clock*.17),19-10*sin(clock*.088))
+	car.position = Vector3(-14+sin(clock*.115)*1.3,3.2+1.9*sin(clock*.17),-69-5*sin(clock*.088))
 	for i in schools.size():
-		var origin: Vector3 = [Vector3(-13,4.8,19),Vector3(-24,1.3,12),Vector3(0,4,-21),Vector3(21,3,7),
-			Vector3(-16,-1,7),Vector3(1,-2,-29),Vector3(-36,10,19)][i]
+		var origin: Vector3 = [Vector3(0,4.8,49),Vector3(-60,1.3,12),Vector3(0,4,-177),Vector3(0,3,-71),
+			Vector3(-39,-1,-83),Vector3(1,2,-40),Vector3(-16,10,-72)][i]
 		var phase := i*2.6+clock*(.21-i*.011)
-		var rot := Basis(Vector3.UP,0 if i in [2,5] else PI*.5)
+		var rot := Basis(Vector3.UP,0 if i in [0,2,3,5] else PI*.5)
 		var velocity := rot*Vector3(9.*cos(phase),.5*cos(phase*1.35),-2.2*sin(phase))
 		schools[i].position = origin+rot*Vector3(9.*sin(phase),.82*sin(phase*1.35),2.2*cos(phase))
 		schools[i].rotation.y = atan2(-velocity.z,velocity.x)
@@ -300,36 +312,3 @@ func flush(root: Node3D) -> void:
 		root.add_child(node)
 		if shape=="drop": air = mm
 	parts.clear()
-
-func gallery_exterior() -> void:
-	# Compressed upper and lower storeys behind the lit gallery.
-	for x in [-10.,10.]:
-		for z in [-11.2,10.48]:
-			var width := 9.84 if z>0 else 10.96
-			var centre := Vector3(x if z>0 else x*1.65,-4,z)
-			if z>0:
-				box(centre+Vector3.UP*6,Vector3(width,6,.37))
-				for j in 9:
-					var f := centre+Vector3((j-4)*1.1,6,.22)
-					box(f,Vector3(.32,8,.35),Finish.BRASS)
-					box(f+Vector3(0,.3,.19),Vector3(.06,3.8,.08),Finish.NEON)
-			else:
-				box(centre+Vector3(0,6,.27),Vector3(width,6,1.53))
-		var skirt := Vector3(x,-18.54,7.)
-		box(skirt,Vector3(10,36,6.97))
-		for y in [-.54,-1.03,5.08]:
-			box(Vector3(x,y,7.),Vector3(10.24,.23,7.44),Finish.BRASS)
-		for j in [-1,0,1]:
-			box(Vector3(15.*signf(x),-18.66,7+j*2.85),Vector3(.64,35,.49),Finish.BRASS)
-	for e in [-1,1]:
-		var f := Vector3(22.18*e,1.95,-4)
-		box(f,Vector3(.5,6.1,12))
-		box(f+Vector3(-5.45*e,-20,0),Vector3(11.37,36.,12))
-		for j in 8:
-			box(f+Vector3(.28*e,-.2,1.62*j-5.67),Vector3(.4,6.3,.46),Finish.BRASS)
-			box(f+Vector3(.52*e,0,1.62*j-5.67),Vector3(.1,4.3,.1),Finish.NEON)
-		var rear := Vector3(e*16.5,2.,2.46)
-		box(rear,Vector3(11.2,6.,.41))
-		for j in 8:
-			box(rear+Vector3(1.47*j-5.,0,.23),Vector3(.47,6.2,.37),Finish.BRASS)
-			box(rear+Vector3(1.47*j-5.,0,.44),Vector3(.12,3,.12),Finish.NEON)

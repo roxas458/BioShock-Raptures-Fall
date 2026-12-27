@@ -1,31 +1,53 @@
 extends Brass
 
 const SKY := preload("res://assets/art/title.png")
-const ITEMS := ["ОДИНОЧНАЯ ИГРА","СОЗДАТЬ ИГРУ","ПОДКЛЮЧИТЬСЯ","ВЫБОР ГЛАВЫ","УПРАВЛЕНИЕ","НАСТРОЙКИ","ВЫХОД"]
-const OPTIONS := ["Чувствительность","Угол обзора","Громкость","Полный экран","Язык","ГРАФИКА И СУБТИТРЫ","НАЗАД"]
-const VIDEO := ["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Верт. синхронизация","Субтитры","НАЗАД"]
+const RECORD := preload("res://game/record.gd")
+const OPTIONS := ["Язык и субтитры","Графика","Звук","Управление","Кооператив","Назад"]
+const TABS := ["language","video","audio","control","net"]
+const SETTINGS := {
+	"language":["Язык интерфейса","Язык субтитров","Показывать субтитры"],
+	"video":["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Отражения SSR","Верт. синхронизация","Полный экран"],
+	"audio":["Громкость","Музыка","Окружение","Звуковые эффекты"],
+	"control":["Чувствительность","Инверсия мыши","Угол обзора","Метка цели","Схема управления"],
+	"net":["Мест в отряде","Метки союзников"]}
+const TOGGLES := {"Показывать субтитры":"captions","Тени":"shadows","Отражения SSR":"reflect","Свечение":"glow",
+	"Верт. синхронизация":"vsync","Полный экран":"fullscreen","Инверсия мыши":"invert","Метка цели":"guide","Метки союзников":"tags"}
+const SOUND := {"Громкость":"volume","Музыка":"music","Окружение":"ambience","Звуковые эффекты":"effects"}
 const GUIDE := [
 	["W A S D   /   Shift","Ходьба   /   бег"],["Пробел   /   Ctrl","Прыжок   /   присесть"],
 	["ЛКМ   /   R","Атака   /   перезарядка"],["1 – 5   /   колесо","Смена оружия"],
 	["ПКМ   /   Q","Плазмид   /   сменить"],["Z   X   C","Ток   /   огонь   /   телекинез"],
 	["F   /   V","Аптечка   /   инъекция ЕВЫ"],["E","Действие   /   поднять товарища"],
-	["СКМ","Прицеливание"],["Tab   /   F2","Досье   /   смена языка"],["Esc","Пауза   /   закрыть окно"]]
-const CONTINUE := Rect2(48,731,298,58)
-var has_save := FileAccess.file_exists(preload("res://game/record.gd").SLOT)
-const TOGGLE := Rect2(48,813,254,58)
-var page := "main"
+	["СКМ","Прицеливание"],["T","Перевязать товарища"],["Tab","Карта и записи"],["G   /   H","Голосование"],["B","Поставить метку"],["Esc","Пауза   /   закрыть окно"]]
 var selected := 0
+var page := "main"
 var ip := LineEdit.new()
 var note := ""
 var elapsed := 0.0
+var has_save := FileAccess.file_exists(RECORD.SLOT)
+const MAIN := ["Новая игра","Загрузить игру","Создать игру","Подключиться","Авторы","Схема управления","Настройки","Выход"]
+var slots := ["Назад"]
+var guide_from := "main"
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.ambience("waves")
+	if FileAccess.file_exists(RECORD.TEAM): slots.push_front("Продолжить с отрядом")
+	if has_save: slots.push_front("Продолжить")
+	var shore := TextureRect.new()
+	shore.texture = SKY
+	shore.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shore.size = size
+	shore.show_behind_parent = true
+	shore.mouse_filter = MOUSE_FILTER_IGNORE
+	var grade := ShaderMaterial.new()
+	grade.shader = preload("res://ui/shore.gdshader")
+	shore.material = grade
+	add_child(shore)
 	add_child(ip)
 	ip.visible = false
-	ip.position = Vector2(595,423)
-	ip.size = Vector2(410,58)
+	ip.position = Vector2(158,385)
+	ip.size = Vector2(469,58)
 	ip.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ip.max_length = 45
 	ip.text = Prefs.address
@@ -44,163 +66,170 @@ func _process(dt: float) -> void:
 	elapsed += dt
 	queue_redraw()
 
-func _draw() -> void:
-	draw_texture_rect(SKY,Rect2(0,0,1600,900),false)
-	for i in 45:
-		var a := fmod(elapsed*.12 + sin(i*453.1)*.44+.5,1)
-		var pos := Vector2(140 + sin(i*i*54.3)*73 + a*110,620-a*265)
-		var glow := Color(1,.46,.08,sin(a*PI)*.88)
-		draw_line(pos,pos+Vector2(1,-2),glow,1.7,true)
-		draw_circle(pos,3,glow*.23)
-	if page == "main":
-		for i in ITEMS.size():
-			var caption: String = ITEMS[i]
-			if i==3: caption = tr("ВЫБОР ГЛАВЫ")+"   ·   "+["I","II","III","IV"][Prefs.start_zone]
-			choice(caption,495+i*46,i==selected,33)
-		if has_save:
-			plaque(CONTINUE,Color("071217da"))
-			lettering("F9",86,768,20,GOLD)
-			lettering("ЗАГРУЗИТЬ ИГРУ",217,768,22,IVORY,.5,true)
-		plaque(TOGGLE,Color("071217c9"))
-		lettering("F2",86,850,20,GOLD)
-		lettering("ENGLISH" if Prefs.language=="ru" else "РУССКИЙ",190,850,23,IVORY,.5,true)
-		flourish(800,816,97)
-		lettering(str(ProjectSettings.get_setting("application/config/version"))+"   /   ALPHA",1534,850,18,IVORY,1)
-		if note: lettering(note,800,863,24)
-		return
-	draw_rect(Rect2(0,0,1600,900),Color(0,.01,.03,.56))
-	plaque(Rect2(434,135,732,640))
-	lettering({"join":"ПОДКЛЮЧЕНИЕ","settings":"НАСТРОЙКИ","guide":"УПРАВЛЕНИЕ","wait":"ПОИСК СЕАНСА","chapters":"ВЫБОР ГЛАВЫ","video":"ГРАФИКА И СУБТИТРЫ"}[page],800,226,43,LIT,.5,true)
-	flourish(800,260,226)
+func rows() -> Array:
 	match page:
-		"chapters":
-			for i in 4:
-				choice(tr(Chapter.NAMES[i]).to_upper(),338+i*70,i==selected,31)
-			choice("НАЗАД",618,selected==4)
-			lettering("Стартовая глава для одиночной игры и хоста",800,705,21,GOLD)
-		"guide":
-			for i in GUIDE.size():
-				lettering(GUIDE[i][0],765,310+34*i,24,GOLD,1)
-				lettering(GUIDE[i][1],815,310+34*i,24,IVORY,0)
-			choice("НАЗАД",722,true)
-		"join","wait":
-			lettering(tr("IP-адрес хоста     /     UDP %d") % Events.PORT,800,378,26)
-			lettering(note,800,537,22,GOLD)
-			if page=="join":
-				choice("ВОЙТИ",628,selected==0)
-				choice("НАЗАД",696,selected==1)
+		"main": return MAIN
+		"load": return slots
+		"credits": return ["Назад"]
+		"settings": return OPTIONS
+		"join": return ["Войти","Назад"]
+		"wait","guide": return ["Назад"]
+	return SETTINGS[page]+["Назад"]
+
+func start_y() -> int:
+	match page:
+		"main": return 552
+		"join","wait": return 530
+		"guide","credits": return 798
+		"load": return 336
+	return 249
+
+func value(label: String) -> String:
+	if label in TOGGLES: return tr("Вкл." if Prefs.get(TOGGLES[label]) else "Выкл.")
+	if label in SOUND: return "%d %%"%roundi(Prefs.get(SOUND[label])*100)
+	match label:
+		"Язык интерфейса": return "English" if Prefs.language=="en" else "Русский"
+		"Язык субтитров": return "English" if Prefs.subs=="en" else "Русский"
+		"Яркость": return "%d %%"%Prefs.brightness
+		"Масштаб 3D": return "%d %%"%Prefs.resolution
+		"Сглаживание": return [tr("Выкл."),"MSAA ×2","MSAA ×4"][Prefs.smoothing]
+		"Чувствительность": return "%.1f"%(Prefs.sensitivity*1000.)
+		"Угол обзора": return "%d°"%int(Prefs.fov)
+		"Мест в отряде": return str(Prefs.capacity)
+	return ""
+
+func _draw() -> void:
+	for j in 57:
+		var b := Vector2(fposmod(j*417.26+sin(elapsed*.21+j)*21.,1600.),900.-fposmod(elapsed*(5+j%6)+j*92.62,900.))
+		draw_circle(b,.53+j%3*.42,Color(1.,.58,.26,.45) if b.x<370 and b.y>405 else Color(.86,.95,.99,.23))
+	if page=="main":
+		for i in MAIN.size():
+			marquee(MAIN[i],800,552+i*39,36,Color("e7b448") if selected==i else Color("fffada"))
+		marquee(tr("Версия %s")%"0.3.0",1322,775,22,MILK)
+		if note!="": lettering(note,800,875,21,LIT)
+		return
+	else:
+		draw_rect(Rect2(0,0,1600,900),Color(0,0,0,.37))
+		plaque(Rect2(77,71,714,765),Color("0a1416eb"))
+		var title: String = {"credits":"Авторы","load":"Загрузить игру","guide":"Схема управления","join":"Подключиться","wait":"Подключение…","settings":"Настройки"}.get(page,OPTIONS[maxi(0,TABS.find(page))])
+		lettering(tr(title).to_upper(),142,165,42,GOLD,0,true)
+		draw_line(Vector2(142,194),Vector2(716,194),BRONZE,1.)
+		if page=="credits":
+			marquee("Rapture’s Fall",431,303,56,LIT)
+			lettering("ВОЗДУХ В ДОЛГ",431,364,27,MILK,.5,true)
+			lettering("roxas458    /    Godot Engine 4.7.2",431,467,27,GOLD)
+			lettering("MakeHuman    •    Poly Haven",431,530,23)
+			lettering("Jost    •    Poiret One",431,573,23)
+			lettering("THIRD_PARTY.md    /    Godot-Licenses.txt",431,677,20,GOLD)
+		if page=="load":
+			if slots.size()==1: lettering("Здесь появятся сохранения ночной смены.",146,257,22,IVORY,0)
 			else:
-				lettering(Prefs.address,800,460,30)
-				choice("ОТМЕНА",628,true)
-		"video":
-			var values := [str(Prefs.brightness)+" %",str(Prefs.resolution)+" %",[tr("Выкл."),"MSAA ×2","MSAA ×4"][Prefs.smoothing]]
-			for key: String in Prefs.GRAPHICS.slice(3):
-				values.append(tr("Вкл." if Prefs.get(key) else "Выкл."))
-			for i in values.size():
-				var col := LIT if selected==i else IVORY
-				lettering(VIDEO[i],521,313+i*56,26,col,0)
-				lettering("‹     "+values[i]+"     ›",978,313+i*56,27,col)
-			choice("НАЗАД",705,selected==7)
-		"settings":
-			var values := [str(roundi(Prefs.sensitivity*10000)),str(roundi(Prefs.fov))+"°", str(roundi(Prefs.volume*100))+" %",tr("Вкл." if Prefs.fullscreen else "Выкл."),"РУССКИЙ" if Prefs.language=="ru" else "ENGLISH"]
-			for i in 5:
-				var col := LIT if selected==i else IVORY
-				lettering(OPTIONS[i],521,315+i*57,28,col,0)
-				lettering("‹     "+values[i]+"     ›",978,315+i*57,30,col)
-			choice(OPTIONS[5],600,selected==5,28)
-			choice("НАЗАД",657,selected==6)
-			lettering("Меняйте значения мышью или стрелками",800,725,21,GOLD)
+				for i in slots.size()-1:
+					var path: String = RECORD.SLOT if slots[i]=="Продолжить" else RECORD.TEAM
+					var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path),true)
+					lettering(stamp.left(16)+" UTC",717,336+57*i,17,GOLD,1)
+			lettering("F5    Сохранить игру",146,736,20,GOLD,0)
+		if page=="join": lettering("IP-адрес хоста",158,344,23,IVORY,0)
+		if page=="guide":
+			for j in GUIDE.size():
+				lettering(GUIDE[j][0],144,239+j*38,20,GOLD,0)
+				lettering(GUIDE[j][1],718,239+j*38,20,IVORY,1)
+		if page=="net": lettering("ENet    /    UDP 24558",143,731,21,GOLD,0)
+		if page=="video": lettering("SSR доступно в режиме Vulkan",143,772,19,GOLD,0)
+		if page=="settings": lettering("RYAN SECURITY     /     NIGHT WATCH",143,756,17,BRONZE,0)
+	var choices := rows()
+	for i in choices.size():
+		var y := start_y()+i*57
+		var active := selected==i
+		var x := 156
+		if active:
+			diamond(Vector2(x-30,y-10),8,LIT)
+			draw_line(Vector2(x-58,y-10),Vector2(x-39,y-10),GOLD,1.6,true)
+		lettering(choices[i],x,y,25,LIT if active else IVORY,0,false)
+		var caption := value(choices[i])
+		if not caption.is_empty(): lettering("‹   "+caption+"   ›" if active else caption,713,y,23,GOLD if active else IVORY,1)
+	if note!="": lettering(note,101,879,20,IVORY,0)
 
 func goto(key: String) -> void:
-	if page in ["settings","video"]: Prefs.save()
-	page = key
 	note = ""
+	if key=="guide": guide_from = page
+	page = key
 	selected = 0
-	ip.visible = page=="join"
+	ip.visible = key=="join"
 	if ip.visible:
 		ip.grab_focus()
 		ip.select_all()
 
+func back() -> void:
+	if page=="wait": Events.leave.emit("")
+	elif page=="guide": goto(guide_from)
+	elif page in TABS: goto("settings")
+	else: goto("main")
+
 func activate(index: int, step:=1) -> void:
 	Audio.play("action")
-	match page:
-		"main":
-			match index:
-				0: Events.play.emit("solo","")
-				1: Events.play.emit("host","")
-				2: goto("join")
-				3:
-					goto("chapters")
-					selected = Prefs.start_zone
-				4: goto("guide")
-				5: goto("settings")
-				6: Audio.shutdown()
-		"chapters":
-			if index<4: Prefs.start_zone = index
-			goto("main")
-		"join":
-			if index==1:
-				goto("main")
-			elif ip.text.strip_edges().is_valid_ip_address():
-				Prefs.address = ip.text.strip_edges()
-				Prefs.save()
-				goto("wait")
-				Events.play.emit("client",Prefs.address)
-			else:
-				note = "Укажите IP-адрес, например 192.168.1.5"
-		"wait": Events.leave.emit("")
-		"settings":
-			match index:
-				0: Prefs.sensitivity = clampf(Prefs.sensitivity+step*.0002,.0005,.008)
-				1: Prefs.fov = clampf(Prefs.fov+step*2,60,100)
-				2: Prefs.volume = clampf(Prefs.volume+step*.05,0,1)
-				3: Prefs.fullscreen = not Prefs.fullscreen
-				4: Prefs.switch_language()
-				5: goto("video")
-				6: goto("main")
-			Prefs.apply()
-		"video":
-			match index:
-				0: Prefs.brightness = clampi(Prefs.brightness+step*5,55,135)
-				1: Prefs.resolution = clampi(Prefs.resolution+step*5,50,100)
-				2: Prefs.smoothing = posmod(Prefs.smoothing+step,3)
-				7: goto("settings")
-				_:
-					var key: String = Prefs.GRAPHICS[index]
-					Prefs.set(key,not Prefs.get(key))
-			Prefs.apply()
-		_: goto("main")
+	var key: String = rows()[index]
+	if key=="Назад":
+		back()
+		return
+	if page in ["main","load"]:
+		match key:
+			"Авторы": goto("credits")
+			"Загрузить игру": goto("load")
+			"Схема управления": goto("guide")
+			"Новая игра": Events.play.emit("solo","")
+			"Продолжить": Events.play.emit("resume","")
+			"Продолжить с отрядом": Events.play.emit("resume_host","")
+			"Создать игру": Events.play.emit("host","")
+			"Подключиться": goto("join")
+			"Настройки": goto("settings")
+			"Выход": Audio.shutdown()
+	elif page=="join":
+		if ip.text.strip_edges().is_valid_ip_address():
+			Prefs.address = ip.text.strip_edges()
+			Prefs.save()
+			goto("wait")
+			Events.play.emit("client",Prefs.address)
+		else: note = "Укажите IP-адрес, например 192.168.1.5"
+	elif page=="settings": goto(TABS[index])
+	else:
+		if key in TOGGLES: Prefs.set(TOGGLES[key],not Prefs.get(TOGGLES[key]))
+		elif key in SOUND: Prefs.set(SOUND[key],clampf(Prefs.get(SOUND[key])+step*.05,0.,1.))
+		else:
+			match key:
+				"Язык интерфейса":
+					Prefs.language = "en" if Prefs.language=="ru" else "ru"
+					TranslationServer.set_locale(Prefs.language)
+				"Язык субтитров": Prefs.subs = "en" if Prefs.subs=="ru" else "ru"
+				"Яркость": Prefs.brightness = clampi(Prefs.brightness+step*5,55,135)
+				"Масштаб 3D": Prefs.resolution = clampi(Prefs.resolution+step*5,50,100)
+				"Сглаживание": Prefs.smoothing = posmod(Prefs.smoothing+step,3)
+				"Чувствительность": Prefs.sensitivity = clampf(Prefs.sensitivity+step*.0002,.0005,.008)
+				"Угол обзора": Prefs.fov = clampf(Prefs.fov+step*2,60,100)
+				"Мест в отряде": Prefs.capacity = 2+posmod(Prefs.capacity-2+step,3)
+				"Схема управления": goto("guide")
+		Prefs.save()
+		Audio.menu_mix()
 
 func _input(e: InputEvent) -> void:
-	var layout: Array = {"main":[495,46,7],"chapters":[338,70,5],"guide":[722,48,1],"settings":[315,57,7],"video":[313,56,8],"join":[628,68,2],"wait":[628,48,1]}[page]
 	var old := selected
-	if has_save and page=="main":
-		if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9) or (e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and CONTINUE.has_point(e.position)):
-			Events.play.emit("resume","")
-			return
-	if page=="main" and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and TOGGLE.has_point(e.position):
-		Prefs.switch_language()
-		Audio.play("action")
-		return
 	if e is InputEventMouse:
-		var i := roundi((e.position.y+12-layout[0])/layout[1])
-		if absf(e.position.x-800)>300 or i<0 or i>=layout[2] or absf(e.position.y+12-layout[0]-i*layout[1])>25:
-			return
-		selected = i
+		var top := start_y()-(33 if page=="main" else 38)
+		var step := 39 if page=="main" else 57
+		if not Rect2(536 if page=="main" else 85,top,528 if page=="main" else 652,rows().size()*step).has_point(e.position): return
+		selected = floori((e.position.y-top)/step)
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			activate(i,1 if e.position.x>978 else -1)
-	if e is InputEventKey and e.pressed and not e.echo:
+			activate(selected,-1 if e.position.x>494 and e.position.x<623 else 1)
+	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_F2: Prefs.switch_language()
-			KEY_ESCAPE:
-				if page=="wait": Events.leave.emit("")
-				elif page=="video": goto("settings")
-				else: goto("main")
+			KEY_ESCAPE: back()
+			KEY_F9:
+				if page=="main" and has_save: Events.play.emit("resume","")
 			KEY_DOWN,KEY_UP:
-				ip.release_focus()
-				selected = posmod(selected+(1 if e.keycode==KEY_DOWN else -1),layout[2])
+				if ip.has_focus(): ip.release_focus()
+				selected = posmod(selected+(1 if e.keycode==KEY_DOWN else -1),rows().size())
 			KEY_ENTER,KEY_KP_ENTER:
 				if not ip.has_focus(): activate(selected)
 			KEY_LEFT,KEY_RIGHT:
-				if page in ["settings","video"]: activate(selected,1 if e.keycode==KEY_RIGHT else -1)
+				if page in TABS and value(rows()[selected])!="": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
 	if old!=selected: Audio.play("tick")

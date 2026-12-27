@@ -47,16 +47,5 @@ func _ready() -> void:
 	cars.position.x = from_x
 	D.lamp(self,Vector3(0,3.46,3.4),"3bdcde",5.,19.)
 
-func move(stage: int,stamp: float) -> void:
-	if stage!=previous:
-		previous = stage
-		local_time = stamp
-		from_x = cars.position.x
-	var dt := stamp-local_time
-	match stage:
-		Chapter.Stage.BRAKE:
-			cars.position.x = minf(21.,from_x+dt*5.2)
-		Chapter.Stage.SIGNAL:
-			cars.position.x = lerpf(from_x,maxf(from_x+3.4,8.),smoothstep(0.,2.55,dt))
-		Chapter.Stage.DEPART:
-			cars.position.x = lerpf(from_x,23.,smoothstep(0.,3.55,dt))
+func move(stamp: float) -> void:
+	cars.position.x = fmod(stamp*6.2,155.)-48.

@@ -6,7 +6,7 @@ const COLORS := {
 	"ochre":"d18924","gold":"e8ac55","trim":"b68a50","brass":"efaf58","steel":"8f9a9d","iron":"39454a",
 	"ink":"11171b","coal":"1f2227","sea":"16464b","jade":"247a6d","rose":"892c30","wine":"501d27",
 	"ivory":"dbbf91","white":"f2e4bc","red":"de3c32","blue":"3488ba","green":"5bad87",
-	"bulb":"ffbd58","neon":"84ffe7","alarm":"ff3631","arc":"55bcff","flame":"ff6823","psy":"d086ff",
+	"bulb":"ffcf8b","neon":"78c7be","alarm":"ff3631","arc":"55bcff","flame":"ff6823","psy":"d086ff",
 	"skin":"ad6947","glove":"512e21","palm":"d18d60","leather":"40281d","hair":"2b1d1b",
 	"tile":"ffffff","damask":"faf5ed","wood":"f3ddd1","rug":"ffffff","gilt":"e2ad5c"
 }
@@ -15,8 +15,39 @@ const LUM := ["bulb","neon","alarm","arc","flame","psy"]
 static var library := {}
 static var models := {}
 
+const SURFACE := {
+	"stucco":"blue_plaster_weathered","tiles":"dirty_tiles","patina":"green_metal_rust",
+	"parquet":"herringbone_parquet","paper":"decrepit_wallpaper","brick":"dark_brick_wall",
+	"plate":"metal_plate_02","onyx":"marble_tiles","ruin":"damaged_plaster",
+	"cloth":"denim_fabric_04","hide":"fabric_leather_01"}
+static func fabric(id: String,tint: String) -> StandardMaterial3D:
+	var key := id+tint
+	if library.has(key): return library[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(tint)
+	if DisplayServer.get_name()!="headless":
+		var path := "res://assets/surfaces/"+id
+		m.albedo_texture = load(path+"_color.jpg")
+		m.normal_enabled = true
+		m.normal_texture = load(path+"_normal.jpg")
+		m.normal_scale = .68
+		m.roughness_texture = load(path+"_rough.jpg")
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE*2.25
+	library[key] = m
+	return m
+
 static func material(key: String) -> StandardMaterial3D:
 	if library.has(key): return library[key]
+	if key in SURFACE:
+		var surface := fabric(SURFACE[key],"eee2d5").duplicate() as StandardMaterial3D
+		surface.uv1_world_triplanar = true
+		surface.uv1_scale = Vector3.ONE*(.216 if key in ["brick","stucco","ruin","parquet"] else .34)
+		if key in ["patina","plate"]: surface.metallic = .41
+		if key in ["onyx","tiles","parquet"]: surface.roughness = .44
+		library[key] = surface
+		return surface
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(COLORS.get(key,key))
 	m.roughness = .71
@@ -33,7 +64,7 @@ static func material(key: String) -> StandardMaterial3D:
 	if key in LUM:
 		m.emission_enabled = true
 		m.emission = m.albedo_color
-		m.emission_energy_multiplier = 1.38
+		m.emission_energy_multiplier = 1.12
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	library[key] = m
 	return m

@@ -32,7 +32,7 @@ void vertex() {
 vec3 sea(vec3 d, float dist) {
 	// Sunlit particles, denser and darker beneath the occupied floors.
 	float depth = clamp(.47 + .61*d.y + .05*sin(5.*d.x+1.),0.,1.);
-	vec3 tint = mix(vec3(.006,.061,.099),vec3(.012,.566,.602),depth);
+	vec3 tint = mix(vec3(.006,.061,.099),vec3(.059,.355,.388),depth);
 	float u = dot(d.xz,vec2(.71,-.8))/(1.62+d.y);
 	float t = TIME*.09;
 	float bands = .60*sin(u*39.+t)+.24*sin(u*89.-t*.7)+.16*sin(u*179.+t);
@@ -124,6 +124,6 @@ void fragment() {
 	}
 	c = mix(c*vec3(exp(-dist*.007),1.,1.),water,haze);
 	if(k==5.) c=water;
-	c *= vec3(.91,.935,.94);
+	c *= vec3(.69,.69,.66);
 	ALBEDO = OUTPUT_IS_SRGB ? c : pow(max(c,vec3(0.)),vec3(2.2));
 }

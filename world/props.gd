@@ -1,11 +1,6 @@
 extends RefCounted
 
 const D = preload("res://world/deco.gd")
-const CASES := [
-	[[-4,18.86,0],[4.15,11.38,1],[9,9.24,2],[-12.6,4.81,3],[-9.15,-.63,2],[9.78,-10.64,1],[-14,-.38,4],[-20.65,-7.11,5],[19.65,-7.8,0]],
-	[[2.84,18.55,3],[-2.9,10.22,5],[2.76,3.8,0],[-13,-10.66,4],[-5.37,-3.02,2],[10.78,-10.67,1],[13.2,-3.61,5]],
-	[[8,15.95,1],[-9.23,11.39,4],[2.35,6.52,3],[-8.23,1.9,5],[8.95,1.85,0],[-9.64,-8.34,2],[9.5,-8.5,4]],
-	[[-10.6,18.2,0],[10,18.23,4],[-3.61,5.07,5],[12.33,1.68,1],[-12.7,-5.64,3],[11.3,-9.6,5],[.86,-10.5,2]]]
 const NAMES := ["Дорожный чемодан","Медицинская сумка","Барный шкафчик","Кейс электрика","Полевой паёк","Ящик охраны"]
 const REWARDS := [
 	"Наличные и патроны к револьверу","Аптечка и инъекция ЕВЫ","Тоник и наличные",
@@ -14,19 +9,6 @@ const PAY := [28,5,17,8,7,10]
 var scene: Node3D
 var level: Node3D
 var rng := RandomNumberGenerator.new()
-
-func arrange(district: Node3D) -> void:
-	level = district
-	scene = district.scenery
-	rng.seed = 827+district.zone
-	for row: Array in CASES[district.zone]:
-		case_at(Vector3(row[0],0,row[1]),row[2])
-	# All dimensions leave a clear line between doors and objectives.
-	match district.zone:
-		0: apartments()
-		1: platform()
-		2: garden()
-		3: warehouse()
 
 func case_at(p: Vector3,id: int) -> void:
 	var angle := rng.randf_range(-.3,.3)
@@ -58,7 +40,7 @@ func chair(p: Vector3,yaw: float,fallen:=false) -> void:
 	D.contact(scene,p,Vector2(1.33,1.34))
 	if fallen:
 		n.rotation.z = PI*.45
-		n.position.y = .34
+		n.position.y += .34
 	for s in [-1,1]:
 		for z in [-.23,.23]:
 			var h := .55 if z>0 else 1.18
@@ -136,103 +118,70 @@ func marquee(p: Vector3,yaw: float,title: String,width: float,col: String) -> vo
 	D.sign_text(n,Vector3(0,.051,.081),title,.352,col)
 	D.lamp(n,Vector3(0,0,.61),"e74357" if col=="alarm" else "28d4d7",1.1,3.4)
 
-func apartments() -> void:
-	# The duplicated service tags on the table and the ballroom clock.
-	for x in [-2.57,-2.36]:
-		var tag := D.pivot(scene,Vector3(x,1.116,12.81))
-		D.disc(tag,Vector3.ZERO,.106,.019,"brass")
-		D.disc(tag,Vector3.UP*.012,.086,.011,"iron")
-		D.sign_text(tag,Vector3.UP*.025,"041",.043).rotation.x = -PI/2
-	D.box(scene,Vector3(-2.41,1.094,12.87),Vector3(.462,.01,.321),"ivory")
-	var clock := D.pivot(scene,Vector3(0,5.25,-9.98))
-	for j in 3:
-		D.disc(clock,Vector3(0,0,j*.06),1.03-j*.076,.103,["brass","ink","sea"][j],Vector3(PI/2,0,0))
-	for j in 12:
-		var direction := Vector3.RIGHT.rotated(Vector3.BACK,j*PI/6)
-		D.rod(clock,direction*.688+Vector3.BACK*.184,direction*.8+Vector3.BACK*.184,.029,"bulb")
-	D.rod(clock,Vector3.BACK*.198,Vector3(-.12,.684,.198),.029,"bulb")
-	D.rod(clock,Vector3.BACK*.204,Vector3(.0,.48,.204),.045,"brass")
-	for s in [-1,1]:
-		for i in 4:
-			D.box(clock,Vector3(s*(1.22+i*.25),0,0),Vector3(.12,1.56-i*.37,.12),"brass")
-	shelves(Vector3(4.44,0,16.56),-PI/2,1.6)
-	shelves(Vector3(-2,0,19.5),PI,2.61,true)
-	sconce(Vector3(4.14,0,12.37))
-	sconce(Vector3(-4.22,0,10.9))
-	chair(Vector3(-2.87,0,13.89),PI)
-	chair(Vector3(-1.71,0,11.89),-1.11)
-	# Headboard, stitched padding and the two bedposts.
-	D.box(scene,Vector3(2.71,1.,19.72),Vector3(3.12,1.75,.19),"wood")
-	D.box(scene,Vector3(2.71,1.24,19.61),Vector3(2.86,1.04,.14),"wine")
-	for i in 9:
-		for j in 3: D.ball(scene,Vector3(1.45+i*.31,.99+j*.26,19.527),Vector3.ONE*.064,"brass")
-	for x in [1.15,4.27]:
-		D.disc(scene,Vector3(x,1,19.59),.082,2,"wood")
-		D.ball(scene,Vector3(x,2.03,19.59),Vector3.ONE*.21,"brass")
-	for x in [-12,12]:
-		level.poster(Vector3(x,2.48,9.72),PI,1.76,1 if x<0 else 0)
-		marquee(Vector3(x*.67,3.35,9.68),PI,"AZURE LINE" if x<0 else "SHELTER",4.1,"neon")
-		sconce(Vector3(x*.85,0,4.65))
-	scatter(Vector3(3.53,0,7.56),11)
-	scatter(Vector3(-2,0,-6),13)
-	for s in [-1,1]:
-		chair(Vector3(s*5.88,0,-1.7),0,s==1)
-		chair(Vector3(s*7.24,0,-7.61),-s*PI/2)
-		chair(Vector3(s*4.29,0,-7.66),s*PI/2,s==-1)
-		shelves(Vector3(s*10.36,0,1.34),-s*PI/2,3.4,true)
-		marquee(Vector3(s*10.55,3.79,1.34),-s*PI/2,"MIDNIGHT BAR",4.7,"alarm")
-		level.poster(Vector3(s*10.77,3.29,-8.32),-s*PI/2,2.01,2 if s>0 else 3)
-	# Upper service balconies, diegetic depth above the ballroom doors.
+func palm(p: Vector3,scale_factor:=1.) -> void:
+	var n := D.pivot(scene,p)
+	n.scale = Vector3.ONE*scale_factor
+	D.contact(scene,p,Vector2.ONE*1.73*scale_factor)
+	D.disc(n,Vector3.UP*.38,.41,.76,"jade")
+	for h in [.09,.17,.67,.76]: D.disc(n,Vector3.UP*h,.44,.049,"brass")
+	D.disc(n,Vector3.UP*.79,.39,.066,"leather")
+	for i in 12:
+		var s := D.pivot(n,Vector3.UP*.8,i*2.39)
+		var rise := 1.49-i%4*.28
+		var b := Vector3(.35,rise,.0)
+		D.rod(s,Vector3.ZERO,b,.018,"ochre")
+		var last := b
+		for j in 4:
+			var end := b+Vector3((j+1)*.19,(j+1)*(.18-j*.051),0)
+			var leaf := D.ball(s,(last+end)*.5,Vector3(.32,.048,.12+.113*sin(j*1.24)),"2d6549" if i%2 else "577349")
+			leaf.rotation.z = atan2(end.y-last.y,.19)
+			last = end
+
+func relief(p: Vector3,yaw: float,w: float) -> void:
+	var n := D.pivot(scene,p,yaw)
+	D.box(n,Vector3.UP*w*.25,Vector3(w,.5*w,.12),"sea")
 	for side in [-1,1]:
-		var n := D.pivot(scene,Vector3(9.68*side,4.65,-4),-side*PI/2)
-		for y in [-.18,.01,.16,1.17]:
-			D.box(n,Vector3(0,y,.49),Vector3(11.57,.097,1.77 if y<.17 else .096),"brass" if y>0 else "wood")
-		D.box(n,Vector3(0,1.14,1.32),Vector3(11.5,.094,.084),"brass")
-		for j in 39:
-			D.rod(n,Vector3(-5.71+j*.3,.16,1.32),Vector3(-5.71+j*.3,1.14,1.32),.025,"gilt")
-			if j%4==1:
-				D.ball(n,Vector3(-5.71+j*.3,1.21,1.32),Vector3.ONE*.102,"bulb")
+		for i in 9:
+			var a := i*PI/18.
+			var tip := Vector3(.45*w*cos(a)*side,.45*w*sin(a),.078)
+			var dir := Vector3(-sin(a),side*cos(a),0)
+			D.rod(n,Vector3(0,0,.078),tip,.019,"gilt")
+			D.rod(n,tip,tip+dir*(.083*w),.034,"brass")
+	for j in 7:
+		var h := .33-.054*absi(3-j)
+		var x := (j-3)*.06*w
+		D.box(n,Vector3(x,h*.5*w,.12),Vector3(.057*w,h*w,.11),"patina")
+		D.box(n,Vector3(x,h*.5*w,.19),Vector3(.009*w,h*w,.031),"bulb" if j%2 else "trim")
+	for h in [0.,.5*w]:
+		D.box(n,Vector3(0,h,.073),Vector3(w,.087,.19),"brass")
 
-func platform() -> void:
-	sconce(Vector3(3.15,0,-3.01))
-	sconce(Vector3(-3.15,0,-3.01))
-	marquee(Vector3(-7.52,3.07,-2.36),PI,"WEST • BRAKE",5.2,"alarm")
-	marquee(Vector3(7.52,3.97,-2.36),PI,"EAST • SWITCH",5.2,"neon")
-	scatter(Vector3(-8.1,0,-5),10)
-	for s in [-1,1]: level.poster(Vector3(s*1.63,2.53,19.74),PI,1.62,0 if s==1 else 1)
-	# Weights, platform clocks and a suspended line diagram.
-	for s in [-1,1]:
-		var n := D.pivot(scene,Vector3(s*5.51,3.66,-11.4))
-		D.disc(n,Vector3.ZERO,.96,.26,"brass",Vector3(PI/2,0,0))
-		D.disc(n,Vector3.FORWARD*-.139,.87,.047,"ink",Vector3(PI/2,0,0))
-		for j in 12:
-			var d := Vector3.RIGHT.rotated(Vector3.BACK,j*PI/6)
-			D.rod(n,d*.66+Vector3.BACK*.18,d*.804+Vector3.BACK*.18,.026,"bulb")
-		for to in [Vector3(.11,.69,.19),Vector3(.04,.5,.19)]:
-			D.rod(n,Vector3.BACK*.19,to,.035,"gold")
+func baggage(p: Vector3,yaw: float) -> void:
+	var n := D.pivot(scene,p,yaw)
+	D.contact(n,Vector3.ZERO,Vector2(2.18,1.52))
+	for x in [-.63,.63]:
+		for z in [-.34,.34]:
+			D.disc(n,Vector3(x,.13,z),.13,.076,"iron",Vector3(PI*.5,0,0))
+		D.disc(n,Vector3(x,.94,0),.033,1.46,"gold")
+		D.rod(n,Vector3(x,1.67,0),Vector3(x*.61,1.95,0),.033,"gold")
+	D.rod(n,Vector3(-.4,1.95,0),Vector3(.4,1.95,0),.035,"brass")
+	D.box(n,Vector3.UP*.28,Vector3(1.59,.12,.87),"gilt")
+	for i in 3:
+		var b := D.pivot(n,Vector3(.079*sin(i*2.),.503+i*.32,0),i*.19-.13)
+		D.box(b,Vector3.ZERO,Vector3(1.07-i*.11,.31,.59),["hide","sea","wine"][i])
+		for j in [-1,1]:
+			D.box(b,Vector3(j*.29,0,0),Vector3(.052,.32,.6),"brass")
+			D.box(b,Vector3(j*.09,0,.33),Vector3(.041,.045,.089),"gold")
+		D.box(b,Vector3(0,0,.38),Vector3(.216,.04,.034),"leather")
 
-func garden() -> void:
-	marquee(Vector3(0,3.6,19.68),PI,"PURE AIR",4.6,"neon")
-	shelves(Vector3(2.58,0,19.41),PI,2.71,true)
-	scatter(Vector3(-6,0,-7.9),8)
-	for s in [-1,1]:
-		for z in [8,0]:
-			var n := D.pivot(scene,Vector3(11.26*s,0,z),-s*PI/2)
-			D.box(n,Vector3.UP*.47,Vector3(2.86,.94,.71),"iron")
-			D.box(n,Vector3.UP*.96,Vector3(2.92,.1,.81),"white")
-			level.block(n.position+Vector3.UP*.46,Vector3(.71,.92,2.86),"")
-			for j in 6:
-				D.disc(n,Vector3(j*.21-.76,1.17,0),.063,.31,"arc" if j==2 else "jade")
-				D.disc(n,Vector3(j*.21-.76,1.34,0),.053,.052,"brass")
-
-func warehouse() -> void:
-	for s in [-1,1]:
-		marquee(Vector3(6.5*s,4.07,-10.17),0,"SEAL" if s<0 else "DEPART",4.1,"alarm" if s<0 else "neon")
-		for j in 6:
-			var p := Vector3(15.1*s,1.44,7.9+j*1.78)
-			D.box(scene,p,Vector3(1.55,2.88,1.62),"iron")
-			level.block(p,Vector3(1.55,2.88,1.62),"")
-			for y in [1.,-.97]:
-				D.box(scene,p+Vector3(0,y,0),Vector3(1.61,.12,1.69),"gilt")
-			D.sign_text(scene,p+Vector3(-.79*s,0,0),"0%d"%(j+1),.43,"bulb",-s*PI/2)
-	scatter(Vector3(-11,0,2),9)
+func linen(p: Vector3,yaw: float,colour: String) -> void:
+	var n := D.pivot(scene,p,yaw)
+	for x in [-1.17,1.17]:
+		D.rod(n,Vector3(x,0,0),Vector3(x,2.24,0),.028,"steel")
+		D.box(n,Vector3(x,.12,0),Vector3(.064,.091,.65),"iron")
+		D.ball(n,Vector3(x,2.26,0),Vector3.ONE*.111,"gold")
+	D.rod(n,Vector3(-1.17,2.19,0),Vector3(1.17,2.19,0),.03,"iron")
+	for j in 13:
+		var x := (j-6)*.17
+		var rot := Vector3(0,.52 if j%2 else -.52,0)
+		D.box(n,Vector3(x,1.27,0),Vector3(.201,1.76,.033),colour,rot)
+		D.box(n,Vector3(x,.59,0),Vector3(.204,.064,.043),"trim",rot)

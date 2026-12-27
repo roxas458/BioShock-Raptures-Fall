@@ -1,17 +1,19 @@
 extends RefCounted
-## Local solo snapshot. No object deserialization. Save to a sibling before replacing the slot.
-const SLOT := "user://patrol-02.sav"
-const FORMAT := "RF-02-1"
+const SLOT := "user://night-03.sav"
+const TEAM := "user://night-03-team.sav"
+const FORMAT := "RF-03-2"
 
 static func write(s: Node,path:=SLOT) -> bool:
-	if s.mode!="solo" or s.story.opening>0 or s.me.life!=Resident.Life.ALIVE or s.story.stage==Chapter.Stage.WON: return false
+	if s.mode not in ["solo","host"] or s.story.opening>0 or s.me.life!=Resident.Life.ALIVE or s.story.stage==Chapter.Stage.WON: return false
 	var enemies := []
 	for f: Splicer in s.foes.values():
-		if f.hp>0: enemies.append([f.report(),f.focused,f.cooldown,f.special])
+		if f.hp>0: enemies.append([f.report(),f.detail,f.cooldown,f.special,f.anchor,f.sense,f.memory])
 	var cargo := []
 	for b: RigidBody3D in s.level.crates: cargo.append(b.transform)
-	var state := [FORMAT,s.story.pack(),s.story.queued,s.story.next_spawn,s.story.extra_seen,s.me.report(),
-		s.level.opened,s.level.taken,enemies,cargo]
+	var guests: Dictionary = s.waiting.duplicate(true)
+	for p: Resident in s.players.values():
+		if p.slot>0: guests[p.slot] = p.report()
+	var state := [FORMAT,s.story.pack(),s.me.report(),s.level.opened,s.level.taken,enemies,cargo,guests]
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file: return false
 	file.store_var(state,false)
@@ -26,33 +28,41 @@ static func read(path:=SLOT) -> Array:
 	if not file or file.get_length()>1048576: return []
 	var data: Variant = file.get_var(false)
 	file.close()
-	if not data is Array or data.size()!=10 or data[0]!=FORMAT: return []
-	if not data[1] is Array or data[1].size()!=21 or data[1][9] not in [0,1,2,3]: return []
-	if not data[5] is Array or data[5].size()!=18 or data[5][14].size()!=8: return []
-	if not data[8] is Array or not data[9] is Array: return []
-	if data[9].size()!=[6,3,3,4][data[1][9]]: return []
+	if not data is Array or data.size()!=8 or data[0]!=FORMAT: return []
+	if not data[1] is Array or data[1].size()!=31 or data[1][0]<0 or data[1][0]>=Chapter.Stage.WON: return []
+	if not data[2] is Array or data[2].size()!=18 or data[2][14].size()!=8: return []
+	if not data[3] is Array or data[3].size()!=1 or not data[4] is Dictionary: return []
+	if not data[5] is Array or not data[6] is Array or data[6].size()!=Meridian.CRATES.size(): return []
+	if not data[7] is Dictionary or data[7].size()>3: return []
+	for slot: Variant in data[7]:
+		if slot not in [1,2,3] or not data[7][slot] is Array or data[7][slot].size()!=18 or data[7][slot][0]!=slot: return []
 	return data
 
+static func restore_resident(p: Resident,row: Array) -> void:
+	p.receive(row,true)
+	p.holding = -1
+	p.invulnerable = 1.5
+	p.flash = 0.
+
 static func restore(s: Node,data: Array) -> void:
-	s.story.queued = data[2]
-	s.story.next_spawn = data[3]
-	s.story.extra_seen = data[4]
-	s.me.receive(data[5],true)
-	s.me.holding = -1
-	s.me.invulnerable = 1.5
-	s.me.flash = 0.
-	s.level.opened = data[6]
-	s.level.exploded = data[6][0]
-	s.level.taken = data[7]
-	for i in s.level.doors.size():
-		if data[6][i]: s.level.doors[i].position.y = 3.36
-	for record: Array in data[8]:
+	restore_resident(s.me,data[2])
+	if s.mode=="host":
+		s.waiting = data[7]
+		# A reopened ballot belongs to the new roster, including returning guests.
+		s.story.votes.fill(-1)
+		s.story.countdown = 0.
+	s.level.opened = data[3]
+	s.level.taken = data[4]
+	for record: Array in data[5]:
 		var fields: Array = record[0]
 		var f: Splicer = s.spawn(fields[0],fields[1])
 		f.receive(fields,true)
 		f.rotation.y = fields[2]
-		f.focused = record[1]
+		f.detail = record[1]
 		f.cooldown = record[2]
 		f.special = record[3]
+		f.anchor = record[4]
+		f.sense = record[5]
+		f.memory = record[6]
 		f.source = s.uid
-	for i in data[9].size(): s.level.crates[i].transform = data[9][i]
+	for i in data[6].size(): s.level.crates[i].transform = data[6][i]

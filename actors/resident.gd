@@ -47,7 +47,8 @@ func _ready() -> void:
 	volume.shape = capsule
 	add_child(volume)
 	volume.position.y = .915
-	floor_snap_length = .24
+	floor_snap_length = .42
+	floor_constant_speed = true
 	if local:
 		camera = Camera3D.new()
 		camera.fov = Prefs.fov
@@ -62,7 +63,7 @@ func _ready() -> void:
 		rig = Rig.new()
 		add_child(rig)
 		rig.build(slot,false)
-		Deco.sign_text(rig,Vector3.UP*2.08,"0%d" % (slot+1),.18,"neon").billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		if Prefs.tags: Deco.sign_text(rig,Vector3.UP*2.08,"0%d" % (slot+1),.18,"neon").billboard = BaseMaterial3D.BILLBOARD_ENABLED
 
 func eye() -> Vector3:
 	return position+Vector3.UP*(1.63-lean*.55)
@@ -107,7 +108,9 @@ func simulate(dt: float) -> void:
 	lean = move_toward(lean,1.0 if duck else 0.,dt*6.6)
 	capsule.height = 1.83-lean*.55
 	volume.position.y = capsule.height*.5
-	var walk := 2.26 if duck else (7.2 if buttons&InputFlag.RUN else 4.2)
+	var wet: bool = get_parent().level.underwater(position)
+	var walk := 2.26 if duck else (5.65 if buttons&InputFlag.RUN else 3.47)
+	if wet: walk *= .63
 	var desired := transform.basis*Vector3(move.x,0,move.y)*walk
 	velocity.x = move_toward(velocity.x,desired.x,dt*30)
 	velocity.z = move_toward(velocity.z,desired.z,dt*30)

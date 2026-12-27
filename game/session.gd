@@ -5,12 +5,12 @@ const PLAYER := preload("res://actors/resident.tscn")
 const FOE := preload("res://actors/splicer.tscn")
 const PROPS := preload("res://world/props.gd")
 const DISTRICT := preload("res://world/meridian.tscn")
-const DISTRICTS := preload("res://world/districts.gd")
 const HEADS_UP := preload("res://ui/hud.tscn")
 const OFFSET := [Vector3.ZERO,Vector3(1.13,0,0),Vector3(-1.13,0,0),Vector3(0,0,1.15)]
 var mode := "solo"
 var level: Meridian
 var players := {}
+var waiting := {}
 var foes := {}
 var me: Resident
 var uid := 1
@@ -33,7 +33,8 @@ var info: String:
 var tape_id := -1
 var tape_time := 0.
 var recorder := AudioStreamPlayer.new()
-var chapter_start := 0
+var last_speaker := -100
+var danger := 0.
 var saved_game: Array = []
 const RECORD := preload("res://game/record.gd")
 var info_time := 0.
@@ -58,9 +59,12 @@ func _ready() -> void:
 	if not saved_game.is_empty():
 		story.unpack(saved_game[1])
 	elif mode!="client":
-		story.begin(chapter_start)
-		if chapter_start==0: story.opening = INTRO_SECONDS
-	load_district()
+		story.begin()
+		story.opening = INTRO_SECONDS
+	level = DISTRICT.instantiate()
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(level)
+	level.update_location(story)
 	recorder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(recorder)
 	add_child(effects)
@@ -91,48 +95,6 @@ func _ready() -> void:
 			show_info("Игра загружена")
 		if mode=="host": show_info("Сеанс открыт   •   UDP %d",Events.PORT)
 
-func load_district() -> void:
-	if level:
-		recorder.stop()
-		tape_time = 0.
-		info_time = 0.
-		last_dialogue = -1
-		close_panel()
-		for f: Splicer in foes.values(): f.queue_free()
-		foes.clear()
-		combat.launched.clear()
-		remove_child(level)
-		level.queue_free()
-	level = DISTRICT.instantiate() if story.zone==0 else DISTRICTS.new()
-	level.zone = story.zone
-	level.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(level)
-	level.update_location(story)
-
-func continue_campaign() -> void:
-	if mode=="client" or story.stage!=Chapter.Stage.WON or story.zone>=3: return
-	var next := story.zone+1
-	var old := story
-	story = Chapter.new()
-	story.rescued = old.rescued
-	story.archives = old.archives
-	story.begin(next)
-	load_district()
-	for player: Resident in players.values():
-		player.holding = -1
-		player.reload_time = 0.
-		player.revive(true,story.checkpoint+OFFSET[player.slot])
-		player.bag.money += 30
-		player.bag.supplies[0] = maxi(2,player.bag.supplies[0])
-		player.bag.supplies[1] = maxi(2,player.bag.supplies[1])
-		for j in range(2,6): player.bag.add(j)
-		player.buttons = 0
-		player.move = Vector2.ZERO
-		player.delay = 0.
-		player.power_delay = 0.
-		player.flash = 0.
-	if mode=="host": broadcast()
-
 func join_player(id: int,slot: int) -> Resident:
 	var p: Resident = PLAYER.instantiate()
 	p.uid = id
@@ -141,15 +103,21 @@ func join_player(id: int,slot: int) -> Resident:
 	p.name = "P"+str(id)
 	players[id] = p
 	p.position = story.checkpoint+OFFSET[slot]
-	p.bag.money += story.zone*30
+	p.bag.money += mini(story.stage,15)*2
 	add_child(p)
+	if mode=="host" and not waiting.has(slot):
+		for issued: int in Chapter.ISSUE:
+			if issued<=story.stage: story.issue(p,issued)
 	if p.local: me = p
+	elif mode=="host" and waiting.has(slot):
+		RECORD.restore_resident(p,waiting[slot])
+		waiting.erase(slot)
 	return p
 
 @rpc("any_peer","call_remote","reliable")
 func arrive() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if mode!="host" or players.has(id) or players.size()>=4: return
+	if mode!="host" or players.has(id) or players.size()>=Prefs.capacity: return
 	var free_slots := [1,2,3]
 	for p: Resident in players.values(): free_slots.erase(p.slot)
 	join_player(id,free_slots[0])
@@ -159,6 +127,9 @@ func depart(id: int) -> void:
 	if not players.has(id): return
 	var p: Resident = players[id]
 	combat.drop(p,false)
+	if mode=="host": waiting[p.slot] = p.report().duplicate(true)
+	story.votes[p.slot] = -1
+	signals.erase(p.slot)
 	players.erase(id)
 	p.queue_free()
 	if mode=="host": notify.call_deferred(0,"Боец 0%d покинул сеанс",(p.slot+1))
@@ -172,7 +143,7 @@ func spawn(kind: int,at: Vector3,id:=-1) -> Splicer:
 	f.eid = id
 	f.name = "E"+str(id)
 	f.position = at
-	f.focused = story.stage==Chapter.Stage.DEFEND
+	f.anchor = at
 	add_child(f)
 	foes[id] = f
 	return f
@@ -183,10 +154,6 @@ func ray(a: Vector3,b: Vector3,mask: int) -> Dictionary:
 func reward(id: int,kind: int) -> void:
 	if not players.has(id): return
 	story.kills += 1
-	var amount := 5+kind*2
-	players[id].bag.money += amount
-	notify(id,"Награда   +%d $",amount)
-
 func attack(foe: Splicer,p: Resident,from: Vector3) -> void:
 	var cue: String = ["pipe","revolver","pipe","flame","smg"][foe.kind]
 	fx(cue,from,p.eye(),-foe.eid)
@@ -197,13 +164,13 @@ func attack(foe: Splicer,p: Resident,from: Vector3) -> void:
 func available(i: int) -> bool:
 	var item: Dictionary = level.things[i]
 	match item.op:
-		"escort": return not story.assisting
-		"control": return item.id==story.stage or (item.id==Chapter.Stage.CHOICE+1 and story.stage==Chapter.Stage.CHOICE)
-		"case","take": return (level.taken & (1<<i))==0
-		"door": return not level.opened[item.id]
-		"radio": return story.stage==Chapter.Stage.RADIO
-		"fuse": return story.stage==Chapter.Stage.SERVICE
-		"siren": return story.stage in [Chapter.Stage.SHELTER,Chapter.Stage.EVAC]
+		"story":
+			if item.id%100!=story.stage or story.ballot>=0: return false
+			if story.stage in Chapter.PAIR: return (story.evidence & (2 if item.id>=100 else 1))==0
+		"duty": return story.pending(item.id)
+		"case","take": return not level.taken.has(i)
+		"cache": return not story.hidden
+		"help": return not story.rescued and story.stage<Chapter.Stage.AIR
 	return true
 
 func focus(p: Resident) -> Dictionary:
@@ -250,14 +217,34 @@ func loot(p: Resident,item: Dictionary) -> void:
 			bag.add(4)
 			bag.add(5)
 	bag.money += PROPS.PAY[item.id]
-	level.taken |= 1<<item.index
+	level.taken[item.index] = true
+	story.collected += 1
 	notify(p.uid,"Найдено   •   %s",PROPS.REWARDS[item.id])
 	fx("locker" if item.id in [3,5] else "latch",item.p)
+
+func patient(p: Resident) -> Resident:
+	for other: Resident in players.values():
+		if other==p or other.life!=Resident.Life.ALIVE or other.hp==100: continue
+		var centre := other.eye()-Vector3.UP*.36
+		if p.eye().distance_to(centre)>2.94 or p.direction().dot(p.eye().direction_to(centre))<.72: continue
+		if ray(p.eye(),centre,1).is_empty(): return other
+	return null
+
+func treat(p: Resident) -> void:
+	var recipient := patient(p)
+	if not recipient or p.bag.supplies[0]<=0: return
+	p.bag.supplies[0] -= 1
+	recipient.hp = mini(100,recipient.hp+60)
+	fx("action",recipient.eye())
+	notify(recipient.uid,"Товарищ перевязал вас")
+	notify(p.uid,"Вы перевязали товарища")
 
 func use(p: Resident) -> void:
 	var item := focus(p)
 	if item.is_empty(): return
 	match item.op:
+		"station": level.register_station(p,item.id)
+		"duty": story.duty(self,p,item.id)
 		"case": loot(p,item)
 		"revive":
 			players[item.id].revive(false)
@@ -268,23 +255,30 @@ func use(p: Resident) -> void:
 			elif not p.bag.add(item.id):
 				notify(p.uid,"Нет места")
 				return
-			level.taken |= 1<<item.index
+			level.taken[item.index] = true
 			fx("coin",item.p)
 			notify(p.uid,"Собрано   •   %s",item.title)
 		"tape":
 			story.archives |= 1<<item.id
 			if p.uid==uid: play_record(item.id)
 			else: play_record.rpc_id(p.uid,item.id)
-		"control":
-			if story.stage==Chapter.Stage.CHOICE and p.uid!=uid:
-				notify(p.uid,"Решение принимает командир отряда")
-			else: story.interact(self,item.op,item.id)
+		"story": story.interact(self,p,item.id)
+		"cache":
+			story.hidden = true
+			level.opened[0] = true
+			fx("pressure",item.p)
+			notify(0,"Служебный ход открыт. Жильцы смогут пройти.")
+		"help":
+			if p.bag.supplies[0]<=0:
+				notify(p.uid,"Мэй нужна аптечка")
+				return
+			p.bag.supplies[0] -= 1
+			story.rescued = true
+			fx("wheels",item.p)
+			notify(0,"Мэй нашла резервный баллон для клиники")
 		"shop":
 			if p.uid==uid: open_shop()
 			else: open_shop.rpc_id(p.uid)
-		_:
-			if not story.interact(self,item.op,item.id):
-				notify(p.uid,"Заперто   •   %s",story.goal())
 
 func buy(p: Resident,index: int) -> void:
 	if focus(p).get("op","")!="shop": return
@@ -302,7 +296,8 @@ func play_record(index: int) -> void:
 	tape_id = index
 	tape_time = 9.
 	if DisplayServer.get_name()!="headless":
-		recorder.stream = load("res://assets/sound/log%d.ogg" % index)
+		recorder.stream = load("res://assets/sound/log%d.ogg" % (index%3))
+		recorder.volume_db = linear_to_db(maxf(.00001,Prefs.effects))
 		recorder.play()
 
 @rpc("authority","call_remote","reliable")
@@ -351,8 +346,31 @@ func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
 				if hit: p.hit_mark = .2
 		elif p.local: p.view.casting = 1.
 
+# One short-lived signal per patrol member, in host simulation time.
+const SIGNAL_SECONDS := 8.
+var signals := {}
+func signal_target(p: Resident) -> void:
+	var now := story.alive_time
+	if signals.has(p.slot) and signals[p.slot][1]-now>SIGNAL_SECONDS-.58: return
+	var target := p.eye()+p.direction()*38.
+	var trace := ray(p.eye(),target,1|4|8)
+	if not trace.is_empty(): target = trace.position
+	var focus_item := focus(p)
+	if not focus_item.is_empty() and focus_item.has("p"): target = focus_item.p
+	signals[p.slot] = [target,now+SIGNAL_SECONDS]
+	Audio.play("tick")
+
+func sync_signals(data: Dictionary) -> void:
+	for slot: int in data:
+		if not signals.has(slot) or data[slot][1]!=signals[slot][1]:
+			Audio.play("tick")
+			break
+	signals = data
+
 func command(action: String,value:=-1) -> void:
 	if me==null or story.opening>0: return
+	if action in ["power","cast"]: me.view.focus_power = true
+	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":
 		request.rpc_id(1,action,value,me.rotation.y,me.pitch)
 	else:
@@ -385,7 +403,7 @@ func broadcast() -> void:
 	for b: RigidBody3D in level.crates: boxes.append(b.transform)
 	sent_frames += 1
 	# A complete checkpoint per packet also serves late joiners. Discard old ticks on receipt.
-	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken])
+	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken,signals])
 	for dest: int in players:
 		if dest==uid: continue
 		for i in packets.size():
@@ -395,26 +413,24 @@ func broadcast() -> void:
 func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 	if mode!="client": return
 	var rows := stream.accept(frame,index,count,packet)
-	if rows.is_empty(): return
+	if rows.size()!=7: return
+	sync_signals(rows[6])
 	latest = frame
 	var residents: Dictionary = rows[0]
 	var enemies: Dictionary = rows[1]
 	var boxes: Array = rows[2]
 	var chapter: Array = rows[3]
 	var doors: Array = rows[4]
-	var taken: int = rows[5]
-	var previous := story.zone
+	var taken: Dictionary = rows[5]
 	story.unpack(chapter)
-	if previous!=story.zone: load_district()
 	level.opened = doors
 	level.taken = taken
-	level.exploded = doors[0]
 	for id: int in players.keys():
 		if not residents.has(id): depart(id)
 	for id: int in residents:
 		var first := not players.has(id)
 		if first: join_player(id,residents[id][0])
-		players[id].receive(residents[id],first or previous!=story.zone)
+		players[id].receive(residents[id],first)
 	for id: int in foes.keys():
 		if not enemies.has(id):
 			foes[id].queue_free()
@@ -443,7 +459,7 @@ func _physics_process(dt: float) -> void:
 			if not opening_seen: Audio.play("pressure")
 			opening_seen = true
 			var pan := 1.-story.opening/INTRO_SECONDS
-			me.aim(1.43*(1.-smoothstep(.41,1.,pan)),.096*cos(pan*PI))
+			me.aim(1.1*(1.-smoothstep(.27,.98,pan)),-.04-.077*sin(pan*PI))
 			me.camera.rotation.x = me.pitch
 			me.view.visible = false
 		if mode=="host" and players.size()>1:
@@ -462,6 +478,9 @@ func _physics_process(dt: float) -> void:
 		ambience_timer = randf_range(24.,41.)
 		Audio.play(["pressure","tug","breach"][randi()%3])
 	if me and not automated: inputs()
+	if mode!="client":
+		for slot: int in signals.keys():
+			if signals[slot][1]<=story.alive_time: signals.erase(slot)
 	if story.stage!=Chapter.Stage.WON and mode!="client":
 		for p: Resident in players.values():
 			p.simulate(dt)
@@ -487,6 +506,21 @@ func _physics_process(dt: float) -> void:
 			var connection := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
 			if connection: ping = roundi(connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	if me:
+		danger = maxf(0.,danger-dt)
+		for hostile: Splicer in foes.values():
+			if hostile.hp>0 and hostile.focused and hostile.position.distance_to(me.position)<20.:
+				danger = 3.8
+				break
+		Audio.score(dt,danger>0,story.talk>0 or tape_time>0 or story.dispatch_timer>0,me.position.z)
+		if DisplayServer.get_name()!="headless":
+			var lower := false
+			if danger<=0 and me.delay<=0. and me.view.precision<.01:
+				for id: int in level.residents:
+					var direction: Vector3 = Chapter.TARGETS[id]+Vector3.UP*1.53-me.eye()
+					if direction.length_squared()<15.5 and me.direction().dot(direction.normalized())>.63 and level.residents[id].get_parent().visible:
+						lower = true
+						break
+			me.view.rotation.x = move_toward(me.view.rotation.x,-.74 if lower else 0.,dt*3.4)
 		if last_dialogue!=story.dialogue:
 			last_dialogue = story.dialogue
 			if story.talk>0: Audio.play("radio")
@@ -510,15 +544,37 @@ func close_panel() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	menu_index = 0
 
+var saving := false
+
+func save_shift() -> void:
+	if saving or not me or mode=="client": return
+	if paused: close_panel()
+	saving = true
+	var card: CanvasLayer
+	if DisplayServer.get_name()!="headless" and not automated:
+		card = preload("res://ui/transit.gd").open(self,FloorPlan.area(me.position),"save")
+		if mode=="solo": get_tree().paused = true
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree(): return
+	var path := RECORD.TEAM if mode=="host" else RECORD.SLOT
+	var ok := RECORD.write(self,path)
+	if card:
+		await get_tree().create_timer(.58 if mode=="solo" else .22,true).timeout
+		if not is_inside_tree(): return
+		card.queue_free()
+		if mode=="solo": get_tree().paused = false
+	saving = false
+	if ok: notify(0,"Смена сохранена хостом" if mode=="host" else "Игра сохранена")
+	else: show_info("Сохранение недоступно")
+	hud.queue_redraw()
+
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode=="solo" and not shop and story.opening<=0:
-		if paused: close_panel()
-		show_info("Игра сохранена" if RECORD.write(self) else "Сохранение недоступно")
-		hud.queue_redraw()
+	if saving: return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode!="client" and not shop and story.opening<=0:
+		save_shift()
 		return
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2:
-		Prefs.switch_language()
-		hud.queue_redraw()
+	if e is InputEventKey and e.pressed and not e.echo and story.ballot>=0 and not shop and not paused and e.keycode in [KEY_G,KEY_H]:
+		command("vote",0 if e.keycode==KEY_G else 1)
 		return
 	if story.opening>0 and not paused:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE]:
@@ -530,6 +586,8 @@ func _input(e: InputEvent) -> void:
 		hud.queue_redraw()
 		return
 	if journal:
+		if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),8+story.stage)
 		if e.is_action_pressed("ui_cancel"): journal = false
 		return
 	if e.is_action_pressed("ui_cancel"):
@@ -547,7 +605,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if not me or me.life!=Resident.Life.ALIVE: return
 	if e is InputEventMouseMotion:
-		me.aim(me.rotation.y-e.relative.x*Prefs.sensitivity,me.pitch-e.relative.y*Prefs.sensitivity)
+		me.aim(me.rotation.y-e.relative.x*Prefs.sensitivity,me.pitch-e.relative.y*Prefs.sensitivity*(-1 if Prefs.invert else 1))
 	elif e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_LEFT: command("fire")
@@ -557,6 +615,8 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		for key: String in ["use","reload","med","inject","jump"]:
 			if e.is_action_pressed(key): command(key)
+		if e.physical_keycode==KEY_T or e.keycode==KEY_T: command("treat")
+		if e.physical_keycode==KEY_B or e.keycode==KEY_B: command("signal")
 		if e.is_action_pressed("next_power"): command("power",(me.ability+1)%3)
 		for i in 5:
 			if e.is_action_pressed("weapon"+str(i+1)): command("weapon",i)

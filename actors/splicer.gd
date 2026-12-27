@@ -30,6 +30,22 @@ var speed := 0.
 var target: Vector3
 var yaw_goal := 0.
 var focused := false
+var detail := false
+var anchor := Vector3.ZERO
+var memory := Vector3.ZERO
+var sense := 0.
+var wander := 0.
+var wound := 0.
+var armour := 0.
+var pace := 0.
+var alert_sent := false
+const NOISE := ["drag","safeties","hooks","steam","wheels"]
+
+func alert(point: Vector3) -> void:
+	focused = true
+	sense = 7.
+	memory = point
+
 var effect: OmniLight3D
 var flame_mesh: Node3D
 var shove := Vector3.ZERO
@@ -42,7 +58,7 @@ func _ready() -> void:
 	shape.height = 1.74 if kind==Kind.SPIDER else 1.92
 	shape.radius = .35
 	if kind==Kind.KEEL:
-		shape.height = 2.46
+		shape.height = 2.03
 		shape.radius = .49
 	col.shape = shape
 	col.position.y = shape.height*.5
@@ -68,9 +84,12 @@ func _ready() -> void:
 func hurt(amount: int,killer: int) -> void:
 	if hp<=0 or shield: return
 	hp -= amount
+	wound = 1.
+	if kind!=4: stun = maxf(stun,.21)
 	if kind==Kind.KEEL and not ruptured and hp<=limit/2:
 		hp = limit/2
 		shield = true
+		armour = 6.
 		burn = 0.
 		stun = 0.
 	marked = 1.9
@@ -84,7 +103,16 @@ func think(dt: float,session: Node) -> void:
 	if hp<=0:
 		tomb += dt
 		return
+	wound = maxf(0.,wound-dt*3.4)
+	if armour>0.:
+		armour -= dt
+		if armour<=0:
+			shield = false
+			ruptured = true
+			session.fx("blast",position+Vector3.UP)
 	cooldown -= dt
+	sense -= dt
+	wander += dt
 	nav_delay -= dt
 	special -= dt
 	stun = maxf(0,stun-dt*(4. if kind==Kind.KEEL else 1.))
@@ -102,25 +130,40 @@ func think(dt: float,session: Node) -> void:
 	for p: Resident in session.players.values():
 		if p.life!=Resident.Life.ALIVE: continue
 		var distance := position.distance_to(p.position)
-		var seen: bool = distance<28.0 and session.ray(origin,p.eye(),1).is_empty()
+		var stealth := p.lean>.75 and not detail and kind!=Kind.KEEL and sense<=0.
+		var facing := -transform.basis.z.dot(origin.direction_to(p.eye()))
+		var vision := 28.
+		if stealth: vision = 3.6 if facing<.28 else 11.
+		elif not detail and sense<=0. and facing<-.22: vision = 9.
+		var seen: bool = distance<vision and session.ray(origin,p.eye(),1).is_empty()
 		var score := distance+(0 if seen else 32)
 		if score<best:
 			best = score
 			prey = p
 			visible_target = seen
-	if visible_target and not focused:
-		session.fx("cry",position)
-		focused = true
+	if visible_target:
+		alert(prey.position)
+		if not alert_sent:
+			session.fx(NOISE[kind],origin)
+			cooldown = maxf(.77,cooldown)
+			alert_sent = true
+	elif not detail and kind!=4 and sense<=0:
+		focused = false
+		alert_sent = false
 	var heading := Vector3.ZERO
 	mind = Mind.LISTEN
 	if stun>0:
 		mind = Mind.STUN
 	elif prey and focused:
-		var delta := prey.position-position
+		var goal: Vector3 = prey.position if visible_target or detail or kind==4 else memory
+		var delta := goal-position
 		delta.y = 0
 		var dist := delta.length()
 		if dist>.1: rotation.y = atan2(-delta.x,-delta.z)
-		if visible_target and dist<=DIST[kind]:
+		if visible_target and dist<=DIST[kind] and absf(position.y-prey.position.y)<2.8:
+			if kind in [1,3,4] and cooldown>.56:
+				var side := delta.normalized().cross(Vector3.UP)*signf(sin(wander*1.6+eid))
+				if session.ray(origin,origin+side*1.76,1).is_empty(): heading = side*.58
 			mind = Mind.STRIKE
 			if cooldown<=0:
 				cooldown = GAP[kind]*(.77 if ruptured else 1.)
@@ -129,8 +172,7 @@ func think(dt: float,session: Node) -> void:
 			mind = Mind.PURSUE
 			if nav_delay<=0:
 				nav_delay = .27
-				agent.target_position = prey.position
-			var goal := prey.position
+				agent.target_position = goal
 			if not visible_target or dist>2.7:
 				if not agent.is_navigation_finished(): goal = agent.get_next_path_position()
 			heading = goal-position
@@ -152,21 +194,35 @@ func think(dt: float,session: Node) -> void:
 				if aim.distance_to(position)<12 and session.ray(prey.eye(),aim+Vector3.UP,1).is_empty():
 					session.fx("blink",origin,aim+Vector3.UP)
 					position = aim+Vector3.UP*.1
+	elif prey and best<70:
+		var step_to := anchor+Vector3(sin(wander*.46+eid)*2.1,0,cos(wander*.39+eid)*1.6)
+		if nav_delay<=0:
+			nav_delay = .83
+			agent.target_position = step_to
+		if not agent.is_navigation_finished():
+			heading = position.direction_to(agent.get_next_path_position())*.44
+			if heading.length()>.1: rotation.y = lerp_angle(rotation.y,atan2(-heading.x,-heading.z),dt*4.)
 	velocity.x = heading.x*SPEED[kind]+shove.x
 	velocity.z = heading.z*SPEED[kind]+shove.z
 	shove = shove.move_toward(Vector3.ZERO,dt*10)
 	velocity.y -= dt*18
 	move_and_slide()
 	speed = Vector2(velocity.x,velocity.z).length()
+	pace += speed*dt
+	if pace>2.2:
+		pace = 0.
+		session.fx("step",position)
 
 func visual(dt: float,client: bool) -> void:
 	if client:
 		position = position.lerp(target,minf(1,dt*17)) if position.distance_to(target)<4 else target
 		rotation.y = lerp_angle(rotation.y,yaw_goal,minf(1,dt*18))
 	marked = maxf(0,marked-dt)
+	rig.hit = wound
 	if mind==Mind.FALL:
-		rig.rotation.x = -minf(1.51,tomb*3.6)
-		rig.position.y = minf(.22,tomb)-maxf(0,tomb-1.6)
+		rig.fall = tomb
+		rig.pose(dt,0.,false,false,-1)
+		rig.position.y = -maxf(0,tomb-2.)
 		effect.light_energy = 0
 		flame_mesh.visible = false
 		return
@@ -179,7 +235,7 @@ func visual(dt: float,client: bool) -> void:
 	rig.rotation.z = sin(stun*51)*.084 if stun>0 else 0.
 
 func report() -> Array:
-	return [kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured]
+	return [kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured,wound,focused,armour]
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
@@ -195,4 +251,7 @@ func receive(row: Array,first: bool) -> void:
 	limit = row[10]
 	shield = row[11]
 	ruptured = row[12]
+	wound = row[13]
+	focused = row[14]
+	armour = row[15]
 	if hp<=0: collision_layer = 0

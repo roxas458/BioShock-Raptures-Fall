@@ -1,140 +1,229 @@
 class_name Rig
 extends Node3D
-
+## Sixteen-bone weighted skin, with independent attachments for headwear and tools.
 const D = preload("res://world/deco.gd")
-const COATS := ["jade","blue","rose","ivory"]
-const ENEMY := ["leather","wine","jade","ink","iron"]
-var legs: Array[Node3D] = []
-var arms: Array[Node3D] = []
-var torso: Node3D
+const SUIT = preload("res://assets/people/watch.res")
+const DRESS = preload("res://assets/people/evening.res")
+const JACKET = preload("res://assets/people/street.res")
+const PARENT := [-1,0,1,2,0,4,5,0,7,8,1,10,11,1,13,14]
+const REST := [Vector3(0,.955,0),Vector3(0,1.123,0),Vector3(0,1.51,0),Vector3(0,1.63,0),
+	Vector3(-.108,.943,0),Vector3(-.108,.5,-.016),Vector3(-.108,.12,0),
+	Vector3(.108,.943,0),Vector3(.108,.5,-.016),Vector3(.108,.12,0),
+	Vector3(-.261,1.404,0),Vector3(-.261,1.1,.01),Vector3(-.261,.799,-.018),
+	Vector3(.261,1.404,0),Vector3(.261,1.1,.01),Vector3(.261,.799,-.018)]
+const SKIN := ["bd8260","976548","e1ad87","b58365","ad7658","76503e","c39675","945d45"]
+const SUITS := ["667883","465669","5a605b","4f595e","6c4a3e","61534a","4b6262","4f4647","695a4c","884942","b5b79e","50423f","97836e","595757","7f4e3e"]
+var bones := Skeleton3D.new()
+var coils: Node3D
 var gun: Node3D
-var gun_id := -1
+var grip: Node3D
+var gun_id := -2
 var step := 0.
 var kick := 0.0
-var coils: Node3D
 var hostile := false
 var kind := 0
+var civilian := false
+var breath := 0.
+var hit := 0.
+var fall := 0.
+var speaking := false
+var actor := 0
+var neck: Node3D
+var muzzle: Node3D
+var lean := 0.
+var stance := 0.
+var knee := 0.
+var swing := 0.
+var blink := 0.
+var lips: Node3D
+var eyes: Array[Node3D] = []
 
-func build(index: int, enemy: bool) -> void:
+func attach(id: int) -> Node3D:
+	var joint := BoneAttachment3D.new()
+	bones.add_child(joint)
+	joint.bone_idx = id
+	return joint
+
+func build(index: int, enemy: bool, bystander:=false) -> void:
 	hostile = enemy
-	D.contact(self,Vector3.ZERO,Vector2(1.6,1.2))
+	civilian = bystander
 	kind = index
-	var suit: String = ENEMY[index] if enemy else COATS[index]
-	var cloth := "coal" if index!=2 else "leather"
-	torso = D.pivot(self,Vector3(0,.88,0))
-	for side: int in [-1,1]:
-		var leg := D.pivot(self,Vector3(side*.125,.91,0))
-		legs.append(leg)
-		D.rod(leg,Vector3.ZERO,Vector3(0,-.43,-.025),.113,cloth)
-		D.rod(leg,Vector3(0,-.4,-.025),Vector3(0,-.82,0),.089,cloth)
-		D.ball(leg,Vector3(0,-.82,-.056),Vector3(.216,.171,.36),"hair")
-		D.box(leg,Vector3(0,-.879,-.047),Vector3(.201,.055,.327),"ink")
-		D.disc(leg,Vector3(0,-.691,0),.107,.142,"leather")
-		D.disc(leg,Vector3(0,-.64,0),.111,.029,"gilt")
-		D.ball(leg,Vector3(0,-.424,-.032),Vector3(.222,.222,.227),cloth)
-		var arm := D.pivot(torso,Vector3(side*.267,.506,0))
-		arms.append(arm)
-		D.ball(arm,Vector3.ZERO,Vector3(.222,.242,.234),suit)
-		D.rod(arm,Vector3.ZERO,Vector3(0,-.346,0),.092,suit)
-		D.disc(arm,Vector3(0,-.188,0),.102,.106,"red" if enemy else "blue")
-		for y in [-.136,-.24]:
-			D.disc(arm,Vector3(0,y,0),.103,.013,"ink" if enemy else "brass")
-		D.rod(arm,Vector3(0,-.346,0),Vector3(-side*.087,-.53,-.216),.079,suit)
-		D.ball(arm,Vector3(-side*.087,-.53,-.216),Vector3(.143,.15,.166),"glove")
-		for j in 3:
-			D.rod(arm,Vector3(-side*.066,-.493,-.151-j*.021),Vector3(-side*.066,-.51,-.17-j*.021),.082,"leather" if j!=1 else "brass")
-		D.ball(arm,Vector3(0,-.345,0),Vector3.ONE*.18,suit)
-	D.ball(torso,Vector3(0,.322,0),Vector3(.58,.866,.386),suit)
-	D.disc(torso,Vector3(0,.155,0),.234,.091,"leather")
-	D.box(torso,Vector3(0,.132,-.235),Vector3(.133,.091,.029),"gold")
-	for side: int in [-1,1]:
-		D.box(torso,Vector3(side*.078,.49,-.173),Vector3(.074,.36,.039),"ivory",Vector3(0,0,-side*.39))
-		for y in [.23,.34,.45]:
-			D.ball(torso,Vector3(side*.088,y,-.185),Vector3.ONE*.037,"gold")
-	D.ball(torso,Vector3(0,.479,0),Vector3(.58,.42,.421),suit)
-	D.box(torso,Vector3(0,.49,-.191),Vector3(.044,.276,.046),"wine" if hostile else "sea")
-	for side: int in [-1,1]:
-		D.box(torso,Vector3(side*.148,.161,-.19),Vector3(.144,.162,.083),"leather")
-		D.box(torso,Vector3(side*.148,.201,-.232),Vector3(.149,.061,.028),"brass")
-		D.box(torso,Vector3(side*.125,.54,-.185),Vector3(.105,.286,.043),suit,Vector3(0,0,-.51*side))
-		D.rod(torso,Vector3(.11*side,.601,.164),Vector3(.191*side,.182,.164),.045,"leather")
-	D.box(torso,Vector3(0,.411,.182),Vector3(.296,.321,.094),"leather")
-	D.box(torso,Vector3(0,.449,.231),Vector3(.31,.099,.037), "red" if hostile else "brass")
-	var head := D.pivot(torso,Vector3(0,.773,-.023))
-	D.disc(head,Vector3(0,-.14,0),.095,.152,"skin")
-	D.ball(head,Vector3.ZERO,Vector3(.32,.43,.36),"skin")
-	D.ball(head,Vector3(0,.09,.04),Vector3(.349,.29,.357),"hair")
-	D.ball(head,Vector3(0,-.043,-.172),Vector3(.056,.085,.064),"palm")
-	for side: int in [-1,1]:
-		D.ball(head,Vector3(side*.154,-.041,.006),Vector3(.065,.106,.066),"skin")
-		D.ball(head,Vector3(side*.122,.043,.01),Vector3(.11,.18,.216),"hair")
-		D.rod(head,Vector3(side*.035,.039,-.175),Vector3(side*.117,.059,-.15),.015,"hair")
-	D.rod(head,Vector3(-.046,-.108,-.141),Vector3(.046,-.108,-.141),.009,"wine")
-	if not enemy:
-		D.disc(head,Vector3(0,.147,.024),.204,.146,"sea")
-		D.ball(head,Vector3(0,.081,-.143),Vector3(.381,.077,.289),"ink")
-		D.box(head,Vector3(0,.148,-.197),Vector3(.085,.075,.025),"brass",Vector3(0,0,.785))
-		D.disc(torso,Vector3(.147,.451,-.211),.055,.026,"brass",Vector3(PI/2,0,0))
+	actor = 9+index%6 if civilian else (index+4 if hostile else index)
+	coils = Node3D.new()
+	if DisplayServer.get_name()=="headless" and not OS.has_environment("CHECK_SKINS"):
+		add_child(coils)
+		add_child(bones)
+		return
+	D.contact(self,Vector3.ZERO,Vector2(1.13,.91))
+	add_child(bones)
+	for i in REST.size():
+		bones.add_bone("joint_%02d"%i)
+		var parent: int = PARENT[i]
+		var offset: Vector3 = REST[i]
+		if parent>=0:
+			bones.set_bone_parent(i,parent)
+			offset -= REST[parent]
+		bones.set_bone_rest(i,Transform3D(Basis.IDENTITY,offset))
+	bones.reset_bone_poses()
+	var body := MeshInstance3D.new()
+	bones.add_child(body)
+	var formal := civilian and index in [0,4]
+	var clothes: ArrayMesh = DRESS if formal else (JACKET if civilian or (enemy and index in [1,3]) else SUIT)
+	body.mesh = clothes
+	body.skeleton = NodePath("..")
+	body.scale = Vector3.ONE
+	body.skin = bones.create_skin_from_rest_transforms()
+	var shade: String = SUITS[actor]
+	if civilian: shade = ["89424e","c7cab4","6b4f39","284051","1f6965","5b5248","736b47"][index%7]
+	var coat := D.fabric("denim_fabric_04",shade)
+	var face := StandardMaterial3D.new()
+	face.vertex_color_use_as_albedo = true
+	face.albedo_color = Color(SKIN[actor%8])
+	face.roughness = .66
+	var layers := {"face":face,"coat":coat,"pants":D.fabric("denim_fabric_04","373736"),
+		"leather":D.fabric("fabric_leather_01","512f20"),"shirt":D.material("ivory"),
+		"band":D.material("wine" if enemy else ("ivory" if civilian else "blue"))}
+	for j in clothes.get_surface_count():
+		body.set_surface_override_material(j,layers[clothes.surface_get_name(j)])
+	var chest := attach(1)
+	lips = D.ball(attach(3),Vector3(0,-.006,-.104),Vector3(.069,.011,.009),"421b18")
+	var belt := attach(0)
+	var metal := "steel" if hostile else "gilt"
+	for s in [-1,1]:
+		if formal:
+			for bead in 7:
+				var t := bead/6.
+				D.ball(chest,Vector3(s*.096*t,.219+.157*t*t,-.197+.063*t*t),Vector3.ONE*.016,"ivory")
+			continue
+		D.box(chest,Vector3(.066*s,.26,-.148),Vector3(.071,.23,.019),shade,Vector3(-.125,0,-.45*s))
+		D.box(chest,Vector3(s*.121,.186,-.134),Vector3(.097,.066,.023),shade,Vector3(0,-s*.44,0))
+		D.box(chest,Vector3(s*.121,.212,-.145),Vector3(.103,.018,.02),metal,Vector3(0,-s*.44,0))
+		D.box(belt,Vector3(s*.139,.118,-.103),Vector3(.089,.117,.052),"leather",Vector3(0,-s*.68,0))
+		for y in range(3):
+			D.ball(chest,Vector3(.047*s,.012+y*.073,-.147),Vector3.ONE*.016,metal)
+	D.box(belt,Vector3(0,.081,-.149),Vector3(.089,.058,.022),metal)
+	if formal:
+		D.disc(chest,Vector3(0,.199,-.184),.022,.012,"brass",Vector3(PI/2,0,0))
+		D.ball(chest,Vector3(.109,.246,-.15),Vector3(.083,.064,.051),"rose" if index==0 else "sea")
+		scale = Vector3(.94,.944,.94)
 	else:
-		D.ball(head,Vector3(0,.01,-.109),Vector3(.356,.247,.239),"ivory" if index!=3 else "brass")
-		D.draw(head,Vector3(0,-.058,-.225),Vector3(.101,.215,.11),"gold","cone",Vector3(-2.39,0,0))
-		for side: int in [-1,1]:
-			D.box(head,Vector3(side*.143,.12,-.141),Vector3(.084,.219,.056),"brass",Vector3(.17,0,-side*.52))
-		if index==0:
-			D.disc(head,Vector3(0,.182,.014),.215,.127,"wine")
-			for side in [-1,1]:
-				D.box(torso,Vector3(.19*side,.383,-.177),Vector3(.07,.422,.056),"leather")
-		if index==1:
-			D.disc(head,Vector3(0,.162,.042),.201,.174,"leather")
-			D.disc(head,Vector3(0,.096,.014),.262,.036,"leather")
-			D.disc(head,Vector3(0,.141,.04),.204,.038,"brass")
-			for j in 7:
-				D.disc(torso,Vector3(-.19+j*.059,.272+j*.045,-.22),.021,.12,"gold",Vector3(0,0,.59))
-		if index==4:
-			scale = Vector3.ONE*1.27
-			coils = D.pivot(torso)
-			for side in [-1,1]:
-				D.ball(arms[(side+1)/2],Vector3.ZERO,Vector3(.32,.33,.41),"brass")
-				D.disc(torso,Vector3(side*.16,.41,.26),.125,.82,"steel")
-				D.rod(torso,Vector3(side*.16,.73,.26),Vector3(side*.22,.52,-.16),.052,"gold")
-				D.disc(head,Vector3(side*.11,-.088,-.21),.08,.12,"brass",Vector3(PI/2,0,0))
-				for j in 6:
-					D.disc(coils,Vector3(side*.16,.19+j*.117,.26),.145,.044,"arc")
-					D.box(coils,Vector3(side*.13,.5-j*.051,-.201),Vector3(.19,.023,.052),"arc",Vector3(0,0,side*.4))
-			D.disc(head,Vector3(0,.17,0),.212,.077,"brass")
-			D.ball(head,Vector3(0,.17,0),Vector3(.39,.25,.42),"iron")
+		D.box(chest,Vector3(0,.272,-.163),Vector3(.035,.18,.018),"wine" if enemy else "coal",Vector3(-.12,0,0))
+	if not civilian:
+		D.rod(chest,Vector3(-.173,.324,-.105),Vector3(.108,-.028,-.149),.024,"leather")
+		D.disc(chest,Vector3(.134,.258,-.139),.033,.012,metal,Vector3(PI/2,-.37,0))
+	neck = attach(3)
+	neck.scale = Vector3(1.+.037*(actor%3),1.,1.)
+	for s in [-1,1]:
+		var eye := D.pivot(neck,Vector3(.037*s,.067,-.108))
+		eyes.append(eye)
+		D.ball(eye,Vector3.ZERO,Vector3(.033,.014,.025),"baa589")
+		D.ball(eye,Vector3(0,0,-.012),Vector3(.012,.012,.005),"25231a")
+		D.rod(neck,Vector3(s*.012,.082,-.121),Vector3(s*.061,.087,-.106),.003,"hair")
+		D.ball(neck,Vector3(.082*s,.098,-.034),Vector3(.032,.118,.128),"hair")
+	D.ball(neck,Vector3(0,.139,-.016),Vector3(.19,.132,.229),"hair")
+	D.ball(neck,Vector3(0,.079,.023),Vector3(.178,.185,.126),"hair")
+	if formal:
+		for i in 12:
+			var a := i*TAU/12
+			var h := .105+.046*cos(a)
+			D.ball(neck,Vector3(.079*sin(a),h,-.025-.066*cos(a)),Vector3(.076,.101,.084),"715039" if index==0 else "251d16")
+		for s in [-1,1]:
+			D.ball(neck,Vector3(.091*s,.021,-.021),Vector3(.016,.033,.016),"gold")
+		D.ball(neck,Vector3(.009,.058,.103),Vector3(.148,.126,.118),"623d29" if index==0 else "hair")
+	elif not civilian and not enemy:
+		D.disc(neck,Vector3(0,.159,-.026),.124,.069,"coal")
+		D.ball(neck,Vector3(0,.122,-.126),Vector3(.204,.018,.143),"ink")
+		D.disc(neck,Vector3(0,.123,-.026),.121,.012,"brass")
+		D.box(neck,Vector3(0,.155,-.15),Vector3(.027,.027,.009),"gold",Vector3(0,0,PI/4))
+	elif enemy and index in [1,3] or civilian and index in [2,3]:
+		D.disc(neck,Vector3(0,.173,-.021),.112,.117,"leather" if index!=3 else "ink")
+		D.disc(neck,Vector3(0,.126,-.021),.172,.019,"coal")
+		D.disc(neck,Vector3(0,.15,-.021),.114,.029,"wine")
+	elif civilian:
+		D.ball(neck,Vector3(0,.057,.089),Vector3(.136,.117,.121),"hair")
+		D.ball(neck,Vector3(-.035,.152,-.089),Vector3(.145,.061,.092),"hair")
+	if civilian and index==1:
+		for s in [-1,1]:
+			D.rod(chest,Vector3(.062*s,.362,-.091),Vector3(.137*s,.172,-.126),.009,"ink")
+			D.disc(chest,Vector3(.138*s,.16,-.138),.019,.018,"steel",Vector3(PI*.5,0,0))
+	if enemy:
 		if index==3:
-			D.disc(head,Vector3(0,.29,0),.167,.25,"coal")
-			D.disc(head,Vector3(0,.174,0),.27,.024,"gold")
-		if index==2: scale = Vector3(.84,.9,.84)
-	for side: int in [-1,1]:
-		D.ball(head,Vector3(side*.072,.012,-.218 if enemy else -.161),Vector3(.091,.054,.03),"ink")
-		if enemy: D.ball(head,Vector3(side*.072,.012,-.235),Vector3(.043,.024,.016),"alarm")
+			for s in [-1,1]:
+				D.disc(chest,Vector3(s*.105,.126,.185),.063,.415,"wine")
+				D.disc(chest,Vector3(s*.105,.34,.185),.045,.081,"brass")
+				D.rod(chest,Vector3(s*.11,.38,.185),Vector3(s*.229,.295,.021),.016,"iron")
+				D.rod(chest,Vector3(s*.23,.293,.022),Vector3(s*.153,.176,-.116),.015,"iron")
+			D.ball(attach(15),Vector3(0,-.104,-.041),Vector3.ONE*.076,"flame")
+		if index==0:
+			for i in 3:
+				D.rod(chest,Vector3(-.17,.23-i*.023,-.113),Vector3(.036,.087-i*.023,-.155),.012,"rose")
+		D.ball(neck,Vector3(0,.009,-.092),Vector3(.159,.102,.107),"hide")
+		D.disc(neck,Vector3(0,.001,-.15),.041,.039,"iron",Vector3(PI/2,0,0))
+		for j in 5: D.box(neck,Vector3(0,.021-.009*j,-.171),Vector3(.048,.003,.005),"steel")
+		for s in [-1,1]:
+			D.rod(neck,Vector3(s*.027,.021,-.131),Vector3(s*.091,.052,-.013),.012,"leather")
+			if index in [0,4]:
+				D.disc(neck,Vector3(.037*s,.067,-.124),.033,.021,"brass",Vector3(PI/2,0,0))
+				D.disc(neck,Vector3(.037*s,.067,-.137),.026,.009,"ink",Vector3(PI/2,0,0))
+		if index==4:
+			scale = Vector3(1.25,1.11,1.2)
+			for s in [-1,1]:
+				D.disc(chest,Vector3(s*.13,.097,.231),.092,.64,"iron")
+				for j in 5: D.disc(coils,Vector3(s*.13,.23-.071*j,.231),.098,.023,"arc")
+				D.ball(attach(10 if s<0 else 13),Vector3.ZERO,Vector3(.264,.21,.275),"iron")
+		elif index==2: scale = Vector3(.94,.952,.94)
+	chest.add_child(coils)
+	grip = attach(15)
 	if enemy and index==2:
-		for arm in arms:
-			for j in 3:
-				D.rod(arm,Vector3(-.11+.035*j,-.5,-.206),Vector3(-.114+.04*j,-.84,-.36),.022,"steel")
-			D.box(arm,Vector3(-.12,-.542,-.21),Vector3(.159,.102,.136),"brass")
+		for id in [12,15]:
+			var hand := attach(id)
+			for i in 3: D.rod(hand,Vector3(-.024+i*.023,-.1,-.07),Vector3(-.024+i*.023,-.27,-.17),.01,"steel")
+	breath = actor*.9
+
+func rotate_joint(i: int,x:=0.,y:=0.,z:=0.) -> void:
+	bones.set_bone_pose_rotation(i,Quaternion.from_euler(Vector3(x,y,z)))
 
 func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, pitch:=0.) -> void:
-	step += dt*speed*3.55
-	kick = maxf(0,kick-dt*4)
-	var stride := sin(step)*clampf(speed*.18,0,.62)
+	if not grip: return
 	if weapon!=gun_id:
 		if gun: gun.queue_free()
 		gun_id = weapon
 		if weapon>=0:
-			gun = Viewmodel.weapon_mesh(arms[1],weapon)
-			gun.position = Vector3(-.092,-.54,-.22)
-			gun.rotation.x = -1.08
-			gun.scale = Vector3.ONE*1.27
-	var crouch := crouched or injured
-	torso.position.y = (.51 if crouch else .88)+.033*absf(stride)
-	torso.rotation.x = -1.28 if injured else (-.32 if hostile or crouch else 0.)
-	legs[0].rotation.x = stride+(.89 if crouch else 0.)
-	legs[1].rotation.x = -stride+(.98 if crouch else 0.)
-	var aim := weapon>0 or hostile and kind==3
-	arms[0].rotation.x = 1.04+pitch if aim else .22-stride
-	arms[1].rotation.x = (1.13+pitch+kick*.25) if aim else (.32+stride+kick*1.86)
-	arms[0].rotation.z = .23 if aim else -.1
-	arms[1].rotation.z = -.14 if aim else .1
+			gun = Viewmodel.weapon_mesh(grip,weapon)
+			gun.position = Vector3(-.018,-.133,-.061)
+			gun.rotation.x = -1.63 if weapon else -.67
+	breath += dt
+	step += dt*minf(13.,speed*3.93)
+	kick = maxf(0,kick-dt*3.9)
+	hit = maxf(0,hit-dt*3.4)
+	swing = move_toward(swing,minf(speed*.24,.76),dt*4.)
+	knee = move_toward(knee,1. if crouched or injured else 0.,dt*6.)
+	stance = move_toward(stance,1. if weapon>0 or hostile and kind==3 else 0.,dt*4.)
+	var stride := sin(step)*swing
+	var slump := smoothstep(.02,.53,fall)
+	var roll := smoothstep(.34,1.02,fall)
+	var flinch := sin(hit*PI)
+	var cycle := sin(breath*2.9)
+	var gesture := .56+.34*cycle if speaking else 0.
+	lips.scale.y = .011+.009*absf(sin(breath*9.8)) if speaking else .008
+	var height := .955-.292*knee-.045*absf(stride)+cycle*.004-.42*slump-.36*roll
+	bones.set_bone_pose_position(0,Vector3(.027*stride,height,.24*slump+.28*roll))
+	rotate_joint(0,-1.47*roll,.16*stride,.04*stride+roll*.06)
+	rotate_joint(1,(-.20 if hostile else -.024)-.31*knee+.22*flinch-.35*slump+.41*roll+.016*cycle,-.29*stride-.04*stance,.135*flinch)
+	rotate_joint(2,.1*knee+pitch*.35+.09*gesture,-.17*stride)
+	rotate_joint(3,pitch*.45-.23*flinch+.035*cycle-.12*slump,.088*sin(breath*1.3),-.07*gesture)
+	for i in 2:
+		var s := -1. if i==0 else 1.
+		var leg := 4+i*3
+		var arm := 10+i*3
+		var swing_leg := maxf(0.,cos(step)*s)*swing
+		rotate_joint(leg,stride*s+.14*swing+.46*swing_leg+.91*knee+1.01*slump-.62*roll,0.,s*.126*slump)
+		rotate_joint(leg+1,-.073-.99*swing_leg-1.69*knee-1.94*slump+1.47*roll)
+		rotate_joint(leg+2,-.1*swing+.37*swing_leg+.79*knee+.69*slump)
+		var reach := (1.16 if i else .99)+pitch*.55+kick*.21
+		var drive := -.76*stride*s+.11+(kick*1.76 if i else 0.)+gesture*(1. if i else .24)
+		if civilian: drive += .038*cycle+.14*((actor+i)%3)
+		rotate_joint(arm,lerpf(drive,reach,stance)+slump*.48-roll*.57,-s*.07,-s*.33*stance+s*(.041+.23*slump+.12*gesture))
+		rotate_joint(arm+1,.18+.21*swing+.48*gesture+.33*stance+.31*flinch,0.,-s*.24*stance)
+		rotate_joint(arm+2,-.08*stance)
+		eyes[i].scale.y = .12 if fmod(breath,4.7)<.13 else 1.
