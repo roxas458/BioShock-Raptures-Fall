@@ -16,8 +16,8 @@ func _ready() -> void:
 		for j in 17: r.pose(.015,1.5 if i==2 else 0.,false,false,[-1,1,1,2][i])
 	for i in 5: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("CAPTURE_DIR").path_join("models.png"))
-	cam.position = Vector3(1.41,1.68,-.58)
-	cam.look_at(Vector3(1.41,1.66,0))
+	cam.position = Vector3(1.41,1.59,-.60)
+	cam.look_at(Vector3(1.41,1.59,0))
 	for i in 3: await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("CAPTURE_DIR").path_join("portrait.png"))
 	get_tree().quit()

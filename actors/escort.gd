@@ -3,7 +3,7 @@ extends Node3D
 const D = preload("res://world/deco.gd")
 var runner := Node3D.new()
 var machine := Node3D.new()
-var child := Rig.new()
+var may := Rig.new()
 var struts: Array[Node3D] = []
 var beacon: MeshInstance3D
 var phase := 0.
@@ -20,9 +20,9 @@ func _ready() -> void:
 	pilot()
 
 func courier() -> void:
-	runner.add_child(child)
-	child.build(4,false,true)
-	child.scale = Vector3(.74,.77,.74)
+	runner.add_child(may)
+	may.build(7,false,true)
+	may.scale = Vector3(.95,.92,.95)
 
 func pilot() -> void:
 	var n := machine
@@ -56,7 +56,7 @@ func pilot() -> void:
 	D.lamp(n,Vector3(0,1.83,-.93),"7af1de",1.3,3.)
 
 func idle(dt: float,helped: bool) -> void:
-	child.pose(dt,0.,false,false,-1)
+	may.pose(dt,0.,false,false,-1)
 	phase += dt
 	machine.position.y = .028*absf(cos(phase))
 	beacon.material_override = D.material("neon" if helped else "bulb")

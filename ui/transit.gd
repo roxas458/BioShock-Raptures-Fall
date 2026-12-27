@@ -1,7 +1,7 @@
 extends Brass
 
 const COVER := preload("res://assets/art/transit.png")
-const PLATES := ["foyer","bay","lyre","market","hospital","lab","hospital","tunnel","tunnel","ocean","factory","vault","flood","radio"]
+const PLATES := ["foyer","bay","lyre","market","hospital","lab","hospital","tunnel","tunnel","ocean","factory","vault","flood","radio","post","rex","baths","bell"]
 const METAL := preload("res://assets/art/metal.png")
 var place := 0
 var state := "load"
@@ -42,7 +42,7 @@ func _draw() -> void:
 	draw_texture_rect(COVER,Rect2(0,0,1600,900),false)
 	var status := "Сохранение" if state=="save" else ("Подключение" if state=="client" else "Загрузка")
 	marquee(tr(status)+".".repeat(1+floori(time*4)%3),800,125,23,GOLD)
-	marquee("ВОЗДУХ В ДОЛГ" if state=="client" else FloorPlan.PLACES[place],800,196,57,Color("f7c36e"))
+	marquee("ПО ДОВЕРЕННОСТИ" if state=="client" else FloorPlan.PLACES[place],800,196,57,Color("f7c36e"))
 	var lines: Array
 	match state:
 		"save": lines = ["Идёт запись смены на диск.","Пожалуйста, не закрывайте игру."]

@@ -25,6 +25,13 @@ void vertex() {
 		pos.x += sin(TIME*1.25+pos.y*3.0+style.z)*(.5+pos.y)*.9;
 		pos.z += cos(TIME*.76+style.z)*(.5+pos.y)*1.6;
 	}
+	// Animate the bubbles here instead of rewriting their transforms on the CPU.
+	if(style.x == 9.0) {
+		float y = MODEL_MATRIX[3].y;
+		pos += vec3(.21*sin(style.z*.88+TIME),
+			mod(y+TIME*(.65+.08*mod(style.z,7.))+8.,16.)-8.-y,
+			.28*cos(style.z+TIME))/size;
+	}
 	VERTEX = pos;
 	world = (MODEL_MATRIX*vec4(pos,1.)).xyz;
 	norm = normalize(mat3(MODEL_MATRIX)*NORMAL);

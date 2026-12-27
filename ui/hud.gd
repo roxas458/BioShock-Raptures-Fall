@@ -234,7 +234,7 @@ func _draw() -> void:
 		return
 	meter(Vector2(92,134),p.eve/100.,p.bag.supplies[1],Color("264d90"),false)
 	meter(Vector2(112,93),p.hp/100.,p.bag.supplies[0],Color("a03b24"),true)
-	if chapter.stage!=last_stage:
+	if chapter.stage!=last_stage and chapter.talk<=0:
 		goal_until = chapter.alive_time+6.
 		last_stage = chapter.stage
 	if chapter.alive_time<goal_until and chapter.talk<=0:
@@ -265,12 +265,13 @@ func _draw() -> void:
 	reticle(p)
 	for f: Splicer in game.foes.values():
 		if f.kind==4 and f.hp>0 and f.position.distance_to(p.position)<35:
-			lettering("Броня под давлением" if f.shield else "Старший взыскатель",800,56,22,LIT)
+			lettering("Броня под давлением" if f.shield else "Бен Бек",800,56,22,LIT)
 			draw_rect(Rect2(630,71,340,6),INK)
 			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
 	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
-		var action: String = {"station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
+		var action: String = {"neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
+		if item.op=="neighbour" and item.id in [2,5,13]: action = "Поговорить"
 		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
 		if item.op=="duty" and item.id%3==0: action = "Взять трубку"
 		var special: bool = item.op=="duty" and item.id in Chapter.HINT
@@ -286,13 +287,14 @@ func _draw() -> void:
 	elif game.mode!="solo" and p.bag.supplies[0]>0 and game.patient(p):
 		lettering("T    Перевязать товарища",800,564,22,GOLD)
 	if chapter.ballot>=0: ballot(chapter)
-	elif game.tape_time>0: radio("Полевой архив",Chapter.TAPES[game.tape_id])
+	elif game.tape_time>0 and chapter.talk<=0 and chapter.dispatch_timer<=0: radio(B.NAMES[0],Chapter.TAPES[game.tape_id])
 	elif chapter.talk>0:
 		var part := chapter.current()
 		radio(B.NAMES[part[0]],part[1])
 	elif chapter.dispatch_timer>0:
 		var id := chapter.dispatch
-		radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
+		if id>=12: radio(Chapter.LOCAL_CASES.speaker(id-12),Chapter.LOCAL_CASES.WORDS[id-12])
+		else: radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
 
 func pause_screen() -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.68))
@@ -309,12 +311,12 @@ func pause_screen() -> void:
 
 func finale(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.84))
-	lettering("1 ЯНВАРЯ 1959   ·   ВОСТОРГ",800,121,25,GOLD,.5,true)
-	lettering(B.PROOF[0] if ch.outcome==2 else B.ENDING[ch.outcome],800,226,60,IVORY,.5,true)
+	lettering("1960   ·   ВОСТОРГ",800,121,25,GOLD,.5,true)
+	lettering(B.ENDING[ch.outcome],800,226,60,IVORY,.5,true)
 	flourish(800,268,274)
 	var y := 334
-	for id in [ch.outcome+2,8 if ch.rescued else 4+ch.choices[0],9 if ch.hidden and ch.choices[1]==1 else 6+ch.choices[1]]:
-		var lines := wrap_words(tr(B.PROOF[1] if ch.outcome==2 and y==334 else B.ENDING[id]),1019,24)
+	for paragraph: String in ch.epilogue():
+		var lines := wrap_words(tr(paragraph),1019,24)
 		for j in lines.size(): lettering(lines[j],800,y+j*31,24)
 		y += 31*lines.size()+28
 	choice("В ГЛАВНОЕ МЕНЮ",686,true)
@@ -459,7 +461,7 @@ func prologue(remaining: float) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.001,.012,.013,.21+.79*maxf(0,1.-played*.82)))
 	draw_rect(Rect2(0,0,1600,106),Color("060d0e"))
 	draw_rect(Rect2(0,688,1600,212),Color("060d0e"))
-	lettering("31 ДЕКАБРЯ 1958   ·   ВОСТОРГ",800,68,31,IVORY,.5,true)
+	lettering("1960   ·   ВОСТОРГ   ·   КИНГ-СТРИТ",800,68,31,IVORY,.5,true)
 	flourish(800,688,364)
 	var lines := wrap_words(Prefs.subtitle(Chapter.PROLOGUE[index]),1076,28)
 	for i in lines.size(): lettering(lines[i],800,751+36*i,28,Color(MILK,alpha),.5,false,true)
@@ -469,7 +471,7 @@ func prologue(remaining: float) -> void:
 func dossier(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color("030608bb"))
 	plaque(Rect2(144,54,1312,778),Color("0b191bfa"))
-	lettering("НОЧНАЯ СМЕНА",240,132,39,LIT,0,true)
+	lettering(B.CHAPTERS[mini(ch.stage/7,7)],240,132,39,LIT,0,true)
 	lettering("Tab     /     ←   →",1366,129,20,GOLD,1)
 	draw_line(Vector2(237,159),Vector2(1363,159),BRONZE,1.)
 	if dossier_page==0:
@@ -481,8 +483,9 @@ func dossier(ch: Chapter) -> void:
 		lettering("ТЕКУЩАЯ ЗАДАЧА",241,409,23,GOLD,0,true)
 		var goals := wrap_words(tr(ch.goal()),621,23)
 		for j in goals.size(): lettering(goals[j],241,450+j*29,23,MILK,0)
-		for j in 3:
-			if ch.choices[j]>=0: lettering("✓   "+tr(B.OPTIONS[2*j+ch.choices[j]]),242,535+j*36,22,GOLD,0)
+		var start := maxi(0,ch.choices.size()-ch.choices.count(-1)-3)
+		for j in range(start,start+3):
+			if ch.choices[j]>=0: lettering("✓   "+tr(B.OPTIONS[2*j+ch.choices[j]]),242,535+(j-start)*36,22,GOLD,0)
 		lettering(tr("Тайники   %d / %d")%[ch.collected,Meridian.CACHE.size()],242,673,21,IVORY,0)
 		lettering("Дела смены и записи    →",242,766,22,GOLD,0)
 		var origin := Vector2(1153,638)
@@ -515,7 +518,11 @@ func dossier(ch: Chapter) -> void:
 			if ch.pending(i):
 				var call: Vector3 = Chapter.DUTIES[i]
 				diamond(origin+Vector2(call.x,call.z)*2.52,6,Color("79f6dc"))
-		lettering("Бирюзовые метки   ·   Личные дела",243,714,19,Color("79f6dc"),0)
+		for i in Chapter.LOCAL_CASES.POINTS.size():
+			if Chapter.LOCAL_CASES.pending(ch,i):
+				var call: Vector3 = Chapter.LOCAL_CASES.POINTS[i]
+				diamond(origin+Vector2(call.x,call.z)*2.52,6,Color("79f6dc"))
+		lettering("Бирюзовые метки   ·   Дела и просьбы",243,714,19,Color("79f6dc"),0)
 		lettering("Вы и отряд    •    Цель отмечена золотом",1150,795,18,IVORY)
 	elif dossier_page==1:
 		lettering("ЛИЧНЫЕ ДЕЛА",244,216,25,GOLD,0,true)
@@ -526,7 +533,7 @@ func dossier(ch: Chapter) -> void:
 			lettering("%d / 3"%done,1344,y,23,IVORY,1)
 			var clue: String = B.CLOSE[j] if done>=3 else B.ORDER[3*j+done]
 			lettering(clue,245,y+38,21,MILK,0)
-		lettering("Улики собраны. Сохраните книгу и прочитайте имена в эфире." if ch.jobs.count(3)==4 else "На всех четырёх делах стоит печать Бренна.",800,753,20,GOLD)
+		lettering("Сохраните ведомость. Четыре дела помогут остановить Бена." if ch.jobs.count(3)==4 else "Четыре дела связывает подпись начальника Бека.",800,753,20,GOLD)
 	elif dossier_page<=5:
 		var officer := dossier_page-2
 		lettering(tr(B.NAMES[10+officer])+"   /   "+tr(B.WORK[officer]),245,218,25,GOLD,0)
@@ -553,7 +560,7 @@ func dossier(ch: Chapter) -> void:
 		var idx := clampi(dossier_page-8,0,maxi(0,ch.stage-1))
 		lettering(B.GOALS[idx],243,231,25,GOLD,0)
 		var y := 307
-		for part: Array in B.SCENES[idx]:
+		for part: Array in ch.lines(idx):
 			lettering(Prefs.subtitle(B.NAMES[part[0]]),245,y,20,GOLD,0,false,true)
 			var rows := wrap_words(Prefs.subtitle(part[1]),894,22)
 			for j in rows.size(): lettering(rows[j],468,y+29*j,22,IVORY,0,false,true)

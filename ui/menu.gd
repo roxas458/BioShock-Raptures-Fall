@@ -105,7 +105,7 @@ func _draw() -> void:
 	if page=="main":
 		for i in MAIN.size():
 			marquee(MAIN[i],800,552+i*39,36,Color("e7b448") if selected==i else Color("fffada"))
-		marquee(tr("Версия %s")%"0.3.0",1322,775,22,MILK)
+		marquee(tr("Версия %s")%ProjectSettings.get_setting("application/config/version"),1322,775,22,MILK)
 		if note!="": lettering(note,800,875,21,LIT)
 		return
 	else:
@@ -116,7 +116,7 @@ func _draw() -> void:
 		draw_line(Vector2(142,194),Vector2(716,194),BRONZE,1.)
 		if page=="credits":
 			marquee("Rapture’s Fall",431,303,56,LIT)
-			lettering("ВОЗДУХ В ДОЛГ",431,364,27,MILK,.5,true)
+			lettering("ПО ДОВЕРЕННОСТИ",431,364,27,MILK,.5,true)
 			lettering("roxas458    /    Godot Engine 4.7.2",431,467,27,GOLD)
 			lettering("MakeHuman    •    Poly Haven",431,530,23)
 			lettering("Jost    •    Poiret One",431,573,23)

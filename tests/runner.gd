@@ -186,7 +186,9 @@ func _ready() -> void:
 		Prefs.language = "en"
 		Prefs.subs = "en"
 		TranslationServer.set_locale("en")
-	if "investigation" in args:
+	if "consequences" in args:
+		await consequences()
+	elif "investigation" in args:
 		await investigation()
 	elif "persistence" in args:
 		await persistence()
@@ -233,18 +235,23 @@ func gallery() -> void:
 	g.story.opening = 3.2
 	if not plates: await capture("opening")
 	g.story.opening = 0.
-	var at_step := {"foyer":1,"stairs":2,"bay":2,"market":6,"lyre":5,"hospital":7,"lab":10,"tunnel":11,"ocean":12,"factory":13,"vault":15,"flood":18,"radio":23}
-	for view: Array in [[0,4,36,0,-.077,"shift"],[0,4,32.1,0.,-.09,"dora"],[0,4,27.1,0.,-.14,"foyer"],
+	var at_step := {"post":6,"rex":11,"baths":21,"bell":29,"foyer":1,"stairs":2,"bay":2,"market":14,"lyre":8,"hospital":16,"lab":17,"tunnel":21,"ocean":31,"factory":35,"vault":36,"flood":44,"radio":53}
+	for view: Array in [[-68,0,20,0.,.04,"post"],[68,0,15,0.,.12,"rex"],[-42,0,-79,0.,.03,"baths"],[42,0,-66,0.,.04,"bell"],[0,4,36,0,-.077,"shift"],[0,4,32.1,0.,-.09,"dora"],[0,4,27.1,0.,-.14,"foyer"],
 		[4,0,10,PI+.44,.18,"stairs"],[-50,0,30,1.42,.13,"bay"],[-34,0,-7,-2.,0.,"market"],
 		[39,0,10,3.14,.08,"lyre"],[-31,0,-34,.59,.08,"hospital"],[31,0,-39,-2.62,.06,"lab"],
 		[-24,0,-66,0,.15,"tunnel"],[2,0,-81,-.65,.17,"ocean"],[-29,0,-112,.55,.09,"factory"],
 		[29,0,-109,.12,.19,"vault"],[-19,0,-143,.4,.06,"flood"],[30,0,-160,-.6,.02,"radio"]]:
-		if press and view[5] not in ["shift","dora","foyer","market","lyre","tunnel","flood"]: continue
+		if "postonly" in args and view[5]!="post": continue
+		if "new" in args and view[5] not in ["post","rex","baths","bell"]: continue
+		if press and view[5] not in ["post","rex","baths","bell","shift","dora","foyer","market","lyre","tunnel","flood"]: continue
 		if selects and view[5] not in ["shift","dora","tunnel","foes","stairs"]: continue
 		p.position = Vector3(view[0],view[1]+.05,view[2])
 		p.aim(view[3],view[4])
-		g.story.incursions = 65535
+		g.story.incursions = -1
 		g.story.stage = at_step.get(view[5],0)
+		g.story.choices.fill(-1)
+		for event: int in Chapter.BALLOTS:
+			if event<g.story.stage: g.story.choices[Chapter.BALLOTS[event]] = 1
 		if view[5]=="dora":
 			g.story.interact(g,p,0)
 			p.view.rotation.x = -.74
@@ -264,7 +271,8 @@ func gallery() -> void:
 		return
 	p.position = Vector3(-35.92,.1,-36.22)
 	p.aim(.32,-.085)
-	g.story.stage = 7
+	g.story.stage = 16
+	g.story.choices = [1,-1,-1,-1,-1]
 	g.command("power",0)
 	if press:
 		Prefs.guide = false
@@ -287,6 +295,16 @@ func gallery() -> void:
 		g.open_shop()
 		await capture("vendor")
 		g.close_panel()
+		g.journal = true
+		await capture("journal")
+		g.journal = false
+		p.position = Vector3(38,.1,17)
+		p.aim(PI,0.)
+		g.story.stage = 9
+		g.spawn(1,Vector3(37,.12,20))
+		g.spawn(0,Vector3(40,.12,21))
+		await ticks(5)
+		await capture("foes")
 		app.home("")
 		await ticks(3)
 		Audio.shutdown()
@@ -313,8 +331,8 @@ func gallery() -> void:
 	g.open_shop()
 	await capture("vendor")
 	g.close_panel()
-	g.story.stage = 25
-	g.story.choices = [0,1,0]
+	g.story.stage = 56
+	g.story.choices = [1,1,1,1,0]
 	g.story.outcome = 2
 	g.story.hidden = true
 	await capture("end")
@@ -360,11 +378,19 @@ func journey(g: Session=null) -> void:
 	var old := p.position
 	var option := 1 if "alternative" in args else 0
 	var proof := args.has("proof")
-	var target_votes := [0,1,0] if proof else [option,option,option]
-	var detours := [[1,0],[5,1],[5,2],[6,6],[7,3],[8,9],[11,7],[15,4],[15,5],[18,-1],[18,10],[19,11],[20,8]] if proof else []
+	var target_votes := [1,1,1,1,0] if proof else [option,option,option,option,option]
+	var detours := [[1,0],[8,1],[8,2],[9,6],[16,3],[17,9],[31,7],[35,4],[35,5],[42,-1],[42,10],[43,11],[43,8]] if proof else []
+	var expected := 2 if proof else option
+	if args.has("silence"):
+		target_votes = [0,1,0,1,1]
+		expected = 3
+	if args.has("witnesses"):
+		target_votes = [1,1,1,1,0]
+		expected = 4
+		detours = [[2,100],[6,101],[10,102],[10,103],[16,105],[21,106],[21,107],[25,109],[29,111],[35,112],[37,113],[37,114],[42,-1]]
 	var next := 0
 	await ticks(60)
-	for frame in 120000:
+	for frame in 360000:
 		await get_tree().physics_frame
 		p.buttons = 0
 		p.move = Vector2.ZERO
@@ -374,8 +400,8 @@ func journey(g: Session=null) -> void:
 			stage = story.stage
 			moment = frame
 			route.clear()
-			if stage==25: break
-		if frame-moment>(4700 if g.mode!="client" and not proof else 17500):
+			if stage==Chapter.Stage.WON: break
+		if frame-moment>(8200 if g.mode=="solo" and not proof else 28500):
 			check(false,"Timed out %d at %s goal %s next %s" % [stage,p.position,story.objective(p.position),route[idx] if idx<route.size() else null])
 			break
 		if p.position.distance_to(old)<1.: distance += p.position.distance_to(old)
@@ -413,35 +439,58 @@ func journey(g: Session=null) -> void:
 		if stage==4: dest = story.cart_position()+Vector3.UP
 		if next<detours.size() and stage==detours[next][0]:
 			var clue: int = detours[next][1]
-			var door := clue==-1
-			var complete := story.hidden if door else not story.pending(clue)
-			if complete:
-				check(door or story.jobs[clue/3]>clue%3,"Walked to optional clue %d @ %.1fs"%[clue,story.alive_time])
-				route.clear()
-				next += 1
-				continue
-			dest = Vector3(-31.47,1.4,-146) if door else Chapter.DUTIES[clue]+Vector3.UP*1.29
-			point(p,dest)
-			var active := g.focus(p)
-			if (door and active.get("op","")=="cache") or (active.get("op","")=="duty" and active.id==clue):
-				if clue in Chapter.POWERS:
-					g.command("power",Chapter.POWERS[clue])
-					g.command("cast")
-					g.command("power",0)
-				else: g.command("use")
-				continue
-		elif stage not in [4,14,21]:
-			var item_id := stage+100 if stage in Chapter.PAIR and dest.x>0 else stage
+			if clue>=100:
+				var entry := clue-100
+				if story.errands & (1<<entry):
+					check(true,"Visited neighbour %d @ %.1fs"%[entry,story.alive_time])
+					route.clear()
+					next += 1
+					continue
+				dest = Chapter.LOCAL_CASES.POINTS[entry]+Vector3.UP*1.16
+				point(p,dest)
+				var active := g.focus(p)
+				if active.get("op","")=="neighbour" and active.id==entry:
+					if entry==12: g.command("weapon",0)
+					if story.talk<=0 and story.dispatch_timer<=0: g.command("use")
+					continue
+			else:
+				var door := clue==-1
+				var complete := story.hidden if door else not story.pending(clue)
+				if complete:
+					check(door or story.jobs[clue/3]>clue%3,"Walked to optional clue %d @ %.1fs"%[clue,story.alive_time])
+					route.clear()
+					next += 1
+					continue
+				dest = Vector3(-31.47,1.4,-146) if door else Chapter.DUTIES[clue]+Vector3.UP*1.29
+				point(p,dest)
+				var active := g.focus(p)
+				if (door and active.get("op","")=="cache") or (active.get("op","")=="duty" and active.id==clue):
+					if clue in Chapter.POWERS:
+						g.command("power",Chapter.POWERS[clue])
+						g.command("cast")
+						g.command("power",0)
+					else: g.command("use")
+					continue
+		elif stage not in [26,49] and ScriptBook.KINDS[stage] not in ["escort","walk","fight","boss"]:
+			var item_id := stage
+			if stage in Chapter.PAIR and dest.distance_to(Chapter.PAIR[stage])<2.: item_id += 100
+			if stage==10: item_id += 100*Chapter.ORDER[story.puzzle]
+			if stage==29 or (stage==22 and option): item_id += 100
 			var item := g.level.things.filter(func(t:Dictionary)->bool: return t.op=="story" and t.id==item_id)
 			if item.size(): dest = item[0].p
 			point(p,dest)
-			if g.focus(p).get("op","")=="story":
+			if g.focus(p).get("id",-1)==item_id and g.focus(p).get("op","")=="story":
 				if g.mode!="solo" and stage<4 and p.slot!=stage: continue
-				if story.talk<=0 and frame%3==0:
-					g.command("use")
+				if stage in [10,22,29] and p.slot!=0: continue
+				if story.talk<=0 and frame%10==0:
+					if item_id==22:
+						g.command("power",1)
+						g.command("cast")
+						g.command("power",0)
+					else: g.command("use")
 					route.clear()
 				continue
-		if stage in [14,21] and not g.story.group_alive(g): continue
+		if stage in [14,33,50] and story.engage and not g.story.group_alive(g): continue
 		var target := Vector3(dest.x,4 if dest.y>3 else 0,dest.z)
 		if p.position.distance_to(target)<(1.82 if stage==4 else .61): continue
 		if route.is_empty() or last.distance_to(target)>1.4 or idx>=route.size() or frame%75==0:
@@ -462,8 +511,9 @@ func journey(g: Session=null) -> void:
 				if idle%44==0: g.command("jump")
 				if idle%250==0: print("Stuck ",p.position," next ",go)
 		else: idle = 0
-	check(story.stage==25 and story.choices==target_votes,"Continuous run with three votes")
-	if proof: check(next==detours.size() and story.outcome==2 and story.hidden,"Continuous witness route with all four investigations")
+	check(story.stage==Chapter.Stage.WON and story.choices==target_votes and story.thawed==(option==0),"Continuous run with five votes and selected bath route")
+	if proof: check(next==detours.size() and story.outcome==2 and story.hidden and story.disarmed,"Continuous witness route with all four investigations")
+	if not proof: check(story.outcome==expected and next==detours.size(),"Expected ending %d and all requested detours"%expected)
 	if g.mode=="host": check(story.helpers==15,"All four officers initiated story actions")
 	print("RUNTIME ",story.alive_time," distance ",distance," deaths ",deaths," roles ",story.helpers)
 	if g.mode=="host": await ticks(120)
@@ -540,8 +590,11 @@ func persistence() -> void:
 	var ch := g.story
 	var p := g.me
 	ch.stage = Chapter.Stage.COLLECTOR
-	ch.choices = [0,0,-1]
+	ch.choices = [0,0,1,0,-1]
 	ch.archives = 13
+	ch.disabled = 35
+	ch.errands = 7
+	ch.mistakes = 259
 	ch.jobs = [1,2,2,3]
 	ch.rescued = true
 	ch.hidden = true
@@ -573,7 +626,8 @@ func persistence() -> void:
 		var resumed := loaded.me
 		check(resumed.hp==63 and resumed.position==where and resumed.bag.money==31 and resumed.bag.supplies[6]==1 and resumed.weapon==4 and is_equal_approx(resumed.pitch,.18),"Player, pose and inventory restored")
 		var s := loaded.story
-		check(s.choices==[0,0,-1] and s.archives==13 and s.jobs==[1,2,2,3] and s.rescued and s.hidden and s.stage==21 and s.dialogue==20 and s.talk>1.5 and s.departure>0,"Plot, speech, optional branches and boat restored")
+		check(s.disabled==35 and s.errands==7 and s.mistakes==259,"Local decisions, post circuits and wrong calls restored")
+		check(s.choices==[0,0,1,0,-1] and s.archives==13 and s.jobs==[1,2,2,3] and s.rescued and s.hidden and s.stage==Chapter.Stage.COLLECTOR and s.dialogue==20 and s.talk>1.5 and s.departure>0,"Plot, speech, optional branches and boat restored")
 		check(loaded.level.opened[0] and loaded.level.taken.has(5) and loaded.level.crates[3].transform==t,"Opened passage, looted item and movable crate restored")
 		await ticks(5)
 		var f: Splicer = loaded.foes.values()[0]
@@ -612,10 +666,13 @@ func network() -> void:
 				member(g,i).bag.money = 12+23*i
 				member(g,i).hp = 96-i*6
 				member(g,i).weapon = i+1
-			g.story.choices = [0,-1,-1]
+			g.story.choices = [0,-1,-1,-1,-1]
 			g.story.stage = 10
 			g.story.jobs = [3,0,1,2]
 			g.story.archives = 12
+			g.story.puzzle = 2
+			g.story.errands = 7
+			g.story.disabled = 1
 			g.level.taken[6] = true
 			var key := InputEventKey.new()
 			key.pressed = true
@@ -624,7 +681,8 @@ func network() -> void:
 			check(not RECORD.read(RECORD.TEAM).is_empty(),"Host F5 wrote a separate party save")
 		await ticks(86)
 		check(p.bag.money==12+23*p.slot and p.hp==96-p.slot*6 and p.weapon==p.slot+1,"Slot inventory, health and weapon")
-		check(g.story.stage==10 and g.story.choices==[0,-1,-1] and g.story.jobs==[3,0,1,2] and g.story.archives==12 and g.level.taken.has(6),"Shared party story and loot")
+		check(g.story.stage==10 and g.story.choices==[0,-1,-1,-1,-1] and g.story.jobs==[3,0,1,2] and g.story.archives==12 and g.level.taken.has(6),"Shared party story and loot")
+		check(g.story.puzzle==2 and g.story.errands==7 and g.story.disabled==1,"Network save carries splices, residents and lens state")
 		await ticks(48 if host else 18)
 		app.home("")
 		await ticks(3)
@@ -683,26 +741,27 @@ func network() -> void:
 					break
 		if g.story.stage==1 and g.story.last_slot==1 and g.story.talk>0: said = true
 		# Isolate voting from the full route test. Four peers split 1:3, 2:2, then 3:1.
-		if host and tick in [240,328,420]:
-			var itm := [240,328,420].find(tick)
-			g.story.stage = [9,19,23][itm]
+		if host and tick in [240,328,420,514,604]:
+			var itm := [240,328,420,514,604].find(tick)
+			g.story.stage = [9,19,40,47,53][itm]
 			g.story.dialogue = g.story.stage
 			g.story.talk = 0.
 			g.story.ballot = itm
 		if g.story.ballot>=0 and g.story.votes[p.slot]==-1 and tick%4==0:
 			g.command("vote",int(p.slot>g.story.ballot))
-		if host and tick==520 and member(g,3):
+		if host and tick==709 and member(g,3):
+			g.story.stage = 55
 			g.story.talk = 0.
 			g.story.reply = -1
-			g.story.incursions = 65535
-			member(g,3).position = Chapter.TARGETS[24]+Vector3(0,.1,1.9)
-		if p.slot==3 and g.story.stage==24 and p.position.z<-160 and g.story.talk<=0:
-			point(p,Chapter.TARGETS[24]+Vector3.UP*1.19)
+			g.story.incursions = -1
+			member(g,3).position = Chapter.TARGETS[55]+Vector3(0,.1,1.9)
+		if p.slot==3 and g.story.stage==55 and p.position.z<-160 and g.story.talk<=0:
+			point(p,Chapter.TARGETS[55]+Vector3.UP*1.19)
 			g.command("use")
-		if g.story.stage==24 and g.story.dialogue==24 and g.story.talk>0:
+		if g.story.stage==55 and g.story.dialogue==55 and g.story.talk>0:
 			observed_ending = true
 			if host: g.story.talk = minf(g.story.talk,.4)
-		if g.story.stage==25: break
+		if g.story.stage==56: break
 	if not is_instance_valid(g):
 		check(false,"Host disconnected")
 	else:
@@ -712,8 +771,8 @@ func network() -> void:
 		check(signal_seen and not g.signals.has(1),"Squad marker arrived from remote slot and expired")
 		check(loadout_seen,"Remote weapon and plasmid")
 		check(seen_enemy and g.story.kills>0 and g.shots>0,"Damage, kill, replicated attack effects")
-		check(g.story.choices==[1,0,0] and g.story.departure>start,"Majority, tie and synchronized boat departure")
-		check(observed_ending and g.story.stage==25 and g.story.last_slot==3 and g.story.outcome==0,"Remote final action and common ending")
+		check(g.story.choices==[1,0,0,0,0] and g.story.departure>start,"Majority, tie and synchronized boat departure")
+		check(observed_ending and g.story.stage==56 and g.story.last_slot==3 and g.story.outcome==0,"Remote final action and common ending")
 		await ticks(48 if host else 18)
 		app.home("")
 	await ticks(3)
@@ -772,10 +831,132 @@ func investigation() -> void:
 		if i==5: check(p.bag.supplies[0]==3,"Clinic reward")
 		if i==7: check(g.foes.size()==2,"East line ambush")
 		if errors>0: break
-	story.stage = 24
-	story.choices = [0,1,0]
+	story.stage = 49
+	story.choices = [1,1,1,1,0]
+	story.advance(g)
+	check(story.disarmed,"Forgery proof prevents Ben attacking")
+	story.stage = 55
 	story.advance(g)
 	check(story.outcome==2,"All four cases unlock the witness ending")
+	app.home("")
+	await ticks(4)
+	get_tree().quit(errors)
+
+func consequences() -> void:
+	app.start("solo","")
+	var g: Session = app.screen
+	g.automated = true
+	var p := g.me
+	var story := g.story
+	var nav := g.get_world_3d().navigation_map
+	story.incursions = -1
+	await ticks(55)
+	check(g.level.pools.size()==7,"Every rendered pool has a gameplay volume")
+	for pool in g.level.pools:
+		var centre := pool.get_center()
+		centre.y = .08
+		check(g.level.underwater(centre) and not g.level.underwater(centre+Vector3.UP),"Wet floor and dry upper volume")
+	check(not g.level.underwater(Vector3(-32,.1,-86)),"Walkway remains dry in the baths")
+	var lines := 0
+	for i in Chapter.Stage.WON:
+		for part: Array in story.lines(i):
+			check(part[0] in range(ScriptBook.NAMES.size()) and not part[1].is_empty(),"Speaker & line %d"%lines)
+			lines += 1
+	for i in Chapter.TAPES.size():
+		var audio: AudioStream = load("res://assets/nina/reel%d.ogg"%i)
+		check(absf(audio.get_length()-14.)<.1,"Diary %d stream duration"%i)
+	for chain in [[0,1,2,3],[0,1,2,4],[5,6,7,9],[5,6,8,10],[11,12,13,14],[11,12,13,15]]:
+		story.errands = 0
+		story.disabled = 0
+		story.stage = 2 if chain[0]==0 else (16 if chain[0]==5 else 36)
+		for id: int in chain:
+			story.dispatch_timer = 0.
+			var at: Vector3 = Chapter.LOCAL_CASES.POINTS[id]
+			var route := NavigationServer3D.map_get_path(nav,FloorPlan.START,at,true)
+			check(route.size()>1 and route[-1].distance_to(at)<1.76,"Path to resident %d"%id)
+			var reached := false
+			for i in 12:
+				var pos := at+Vector3.BACK.rotated(Vector3.UP,i*TAU/12.)*1.7
+				if pos.distance_to(NavigationServer3D.map_get_closest_point(nav,pos))>.45: continue
+				p.position = pos+Vector3.UP*.1
+				p.velocity = Vector3.ZERO
+				await ticks(3)
+				point(p,at+Vector3.UP*1.16)
+				if g.focus(p).get("op","")=="neighbour" and g.focus(p).id==id:
+					reached = true
+					break
+			if id==12:
+				p.weapon = 1
+				g.command("use")
+				check(story.dispatch!=12+id,"Lineman requires insulated wrench")
+				p.weapon = 0
+			var money := p.bag.money
+			if id==8: p.hp = 34
+			if reached: g.command("use")
+			check(reached and story.dispatch==12+id and story.errands & (1<<id),"Reached and interacted with resident %d"%id)
+			if id in Chapter.LOCAL_CASES.EXCLUDE:
+				check(not Chapter.LOCAL_CASES.pending(story,Chapter.LOCAL_CASES.EXCLUDE[id]),"Exclude opposing action")
+			Chapter.LOCAL_CASES.use(g,p,id)
+			if id==4: check(p.bag.money-money==50,"Bounty granted once")
+			if id==8: check(p.hp==76,"Team meal")
+			if id==14: check(story.disabled==28,"Pier guns offline")
+			if id==15: check(story.disabled==35,"Radio guns offline")
+			if not reached: break
+	var restored := Chapter.new()
+	restored.unpack(story.pack().duplicate(true))
+	check(restored.errands==story.errands and restored.disabled==story.disabled,"Cases and disabled guns survive snapshots")
+	story.disabled = 0
+	story.stage = 39
+	check(g.posts.policy(story)==1,"Death of Ryan interrupts local security")
+	story.stage = 41
+	story.choices[2] = 1
+	p.hp = 100
+	p.invulnerable = 0.
+	p.position = Vector3(14,.1,-112)
+	g.posts.think(g,.5)
+	check(g.posts.aim[0]==p.uid and p.hp==100,"Warning before first shot")
+	g.posts.think(g,1.8)
+	check(p.hp<100,"Patient clearance makes officers targets")
+	story.choices[2] = 0
+	var foe := g.spawn(1,Vector3(14,.1,-113))
+	var hp := foe.hp
+	g.posts.think(g,2.)
+	g.posts.think(g,2.)
+	check(foe.hp<hp,"Badge clearance protects the officers")
+	foe.position.x += 8
+	p.weapon = 1
+	point(p,g.posts.POINTS[0])
+	g.command("fire")
+	check((story.disabled & 1)!=0,"Shooting a lens disables its gun")
+	story.stage = 10
+	story.talk = 0.
+	story.control_time = 1.
+	story.interact(g,p,10)
+	check(story.puzzle==0 and story.mistakes==1,"Reject incorrect splice")
+	for r: int in Chapter.ORDER:
+		story.control_time = .5
+		story.interact(g,p,10+r*100)
+		story.interact(g,p,10+r*100)
+	check(story.stage==11 and story.mistakes==1,"Simultaneous duplicate splices are harmless")
+	story.stage = 29
+	story.talk = 0.
+	var before := g.foes.size()
+	story.interact(g,p,29)
+	story.interact(g,p,229)
+	check(g.foes.size()==before+2 and story.stage==29,"One patrol for repeated wrong lines")
+	story.interact(g,p,129)
+	check(story.stage==30,"Breath identifies live call")
+	var endings := {}
+	for mask in 128:
+		story.hidden = bool(mask & 32)
+		story.disarmed = bool(mask & 64)
+		story.jobs.fill(3 if story.disarmed else 0)
+		for i in 5: story.choices[i] = (mask>>i)&1
+		if story.disarmed and story.choices[3]!=1: continue
+		var ending := story.ending()
+		story.outcome = ending
+		endings[ending] = story.epilogue().size()
+	check(endings.size()==5 and endings.values().count(3)==5,"Five outcomes with matching epilogues")
 	app.home("")
 	await ticks(4)
 	get_tree().quit(errors)

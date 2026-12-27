@@ -9,6 +9,7 @@ const HEADS_UP := preload("res://ui/hud.tscn")
 const OFFSET := [Vector3.ZERO,Vector3(1.13,0,0),Vector3(-1.13,0,0),Vector3(0,0,1.15)]
 var mode := "solo"
 var level: Meridian
+var posts := preload("res://game/watch_posts.gd").new()
 var players := {}
 var waiting := {}
 var foes := {}
@@ -52,6 +53,8 @@ var latest := 0
 var fx_count := 0
 var shots := 0
 var last_dialogue := -1
+var next_listen := 0.
+var heard := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -61,9 +64,11 @@ func _ready() -> void:
 	elif mode!="client":
 		story.begin()
 		story.opening = INTRO_SECONDS
+	Rig.prepare_cast()
 	level = DISTRICT.instantiate()
 	level.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(level)
+	add_child(posts)
 	level.update_location(story)
 	recorder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(recorder)
@@ -167,10 +172,11 @@ func available(i: int) -> bool:
 		"story":
 			if item.id%100!=story.stage or story.ballot>=0: return false
 			if story.stage in Chapter.PAIR: return (story.evidence & (2 if item.id>=100 else 1))==0
+		"neighbour": return Chapter.LOCAL_CASES.pending(story,item.id)
 		"duty": return story.pending(item.id)
 		"case","take": return not level.taken.has(i)
 		"cache": return not story.hidden
-		"help": return not story.rescued and story.stage<Chapter.Stage.AIR
+		"help": return not story.rescued and story.stage<Chapter.Stage.BARGE
 	return true
 
 func focus(p: Resident) -> Dictionary:
@@ -181,13 +187,14 @@ func focus(p: Resident) -> Dictionary:
 		var pt := friend.position+Vector3.UP*.74
 		if pt.distance_to(p.eye())<2.8 and ray(p.eye(),pt,1).is_empty():
 			return {"op":"revive","title":tr("Поднять бойца 0%d") % (friend.slot+1),"id":friend.uid}
-	for i in level.things.size():
-		if not available(i): continue
+	var origin := p.eye()
+	var facing := p.direction()
+	for i: int in level.nearby(origin):
 		var item: Dictionary = level.things[i]
-		var line: Vector3 = item.p-p.eye()
+		var line: Vector3 = item.p-origin
+		if line.length_squared()>3.1*3.1 or not available(i): continue
 		var dist := line.length()
-		if dist>3.1: continue
-		var score := line.normalized().dot(p.direction())+.16*(1.-dist/3.1)
+		var score := line.normalized().dot(facing)+.16*(1.-dist/3.1)
 		if score<.63 and not (item.op=="take" and dist<1.91 and p.pitch<-.29): continue
 		score = maxf(score,.26)
 		if score<=best: continue
@@ -244,6 +251,7 @@ func use(p: Resident) -> void:
 	if item.is_empty(): return
 	match item.op:
 		"station": level.register_station(p,item.id)
+		"neighbour": Chapter.LOCAL_CASES.use(self,p,item.id)
 		"duty": story.duty(self,p,item.id)
 		"case": loot(p,item)
 		"revive":
@@ -259,6 +267,9 @@ func use(p: Resident) -> void:
 			fx("coin",item.p)
 			notify(p.uid,"Собрано   •   %s",item.title)
 		"tape":
+			if story.talk>0 or story.ballot>=0 or story.dispatch_timer>0.:
+				notify(p.uid,"Дождитесь конца разговора")
+				return
 			story.archives |= 1<<item.id
 			if p.uid==uid: play_record(item.id)
 			else: play_record.rpc_id(p.uid,item.id)
@@ -275,7 +286,7 @@ func use(p: Resident) -> void:
 			p.bag.supplies[0] -= 1
 			story.rescued = true
 			fx("wheels",item.p)
-			notify(0,"Мэй нашла резервный баллон для клиники")
+			notify(0,"Мэй проведёт людей к служебному ходу")
 		"shop":
 			if p.uid==uid: open_shop()
 			else: open_shop.rpc_id(p.uid)
@@ -294,9 +305,9 @@ func buy(p: Resident,index: int) -> void:
 func play_record(index: int) -> void:
 	if index<0 or index>=Chapter.TAPES.size(): return
 	tape_id = index
-	tape_time = 9.
+	tape_time = 14.
 	if DisplayServer.get_name()!="headless":
-		recorder.stream = load("res://assets/sound/log%d.ogg" % (index%3))
+		recorder.stream = load("res://assets/nina/reel%d.ogg" % index)
 		recorder.volume_db = linear_to_db(maxf(.00001,Prefs.effects))
 		recorder.play()
 
@@ -403,7 +414,7 @@ func broadcast() -> void:
 	for b: RigidBody3D in level.crates: boxes.append(b.transform)
 	sent_frames += 1
 	# A complete checkpoint per packet also serves late joiners. Discard old ticks on receipt.
-	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken,signals])
+	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken,signals,posts.aim])
 	for dest: int in players:
 		if dest==uid: continue
 		for i in packets.size():
@@ -413,7 +424,8 @@ func broadcast() -> void:
 func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 	if mode!="client": return
 	var rows := stream.accept(frame,index,count,packet)
-	if rows.size()!=7: return
+	if rows.size()!=8: return
+	posts.aim = rows[7]
 	sync_signals(rows[6])
 	latest = frame
 	var residents: Dictionary = rows[0]
@@ -496,6 +508,7 @@ func _physics_process(dt: float) -> void:
 			if f.tomb>2.43:
 				f.queue_free()
 				foes.erase(f.eid)
+		posts.think(self,dt)
 		story.update(dt,self)
 	net_timer -= dt
 	if mode!="solo" and net_timer<=0:
@@ -521,6 +534,11 @@ func _physics_process(dt: float) -> void:
 						lower = true
 						break
 			me.view.rotation.x = move_toward(me.view.rotation.x,-.74 if lower else 0.,dt*3.4)
+		# Live traffic preempts tape without losing the recording position.
+		var interrupt := story.talk>0 or story.ballot>=0 or story.dispatch_timer>0.
+		if tape_time>0 and recorder.stream_paused!=interrupt: recorder.stream_paused = interrupt
+		if story.stage in [Chapter.Stage.MONTAGE,Chapter.Stage.PATCH] and not interrupt:
+			listen_at_desk(dt)
 		if last_dialogue!=story.dialogue:
 			last_dialogue = story.dialogue
 			if story.talk>0: Audio.play("radio")
@@ -531,10 +549,35 @@ func _physics_process(dt: float) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		for p: Resident in players.values(): p.visual(dt,mode=="client")
 		for f: Splicer in foes.values(): f.visual(dt,mode=="client")
+		posts.display(self,dt)
 	level.update_location(story)
-	tape_time = maxf(0.,tape_time-dt)
+	if story.talk<=0 and story.ballot<0 and story.dispatch_timer<=0: tape_time = maxf(0.,tape_time-dt)
 	info_time = maxf(0.,info_time-dt)
 	hud.queue_redraw()
+
+# Local preview. A partner can listen at a different receiver at the same time.
+func listen_at_desk(dt: float) -> void:
+	next_listen -= dt
+	var item := focus(me)
+	if item.get("op","")!="story":
+		heard = -1
+		return
+	if next_listen>0. and (item.id==heard or next_listen>2.65): return
+	heard = item.id
+	next_listen = 3.4
+	var index := floori(heard/100.)
+	var source: Vector3 = item.p
+	if story.stage==Chapter.Stage.MONTAGE:
+		Audio.play(["bell","step","whistle"][index],source)
+		if index==1:
+			for lag in [.32,.66]:
+				var wait := get_tree().create_timer(lag,false)
+				wait.timeout.connect(repeat_step.bind(source),CONNECT_ONE_SHOT)
+	else:
+		Audio.play("cough" if index==1 else "log0",source)
+
+func repeat_step(source: Vector3) -> void:
+	if is_inside_tree() and story.stage==Chapter.Stage.MONTAGE: Audio.play("step",source)
 
 func close_panel() -> void:
 	journal = false

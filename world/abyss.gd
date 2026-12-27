@@ -47,8 +47,7 @@ var clock := 0.
 var towers := WEST + NORTH + EAST + DISTANT
 var schools: Array[Node3D] = []
 var car: Node3D
-var air: MultiMesh
-var origins: Array[Vector3] = []
+
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -67,7 +66,13 @@ func _ready() -> void:
 			towers.append([side*far,-25-i*14,10+(i*11)%34,11,i%3,i%4])
 		for i in 4: towers.append([side*[4,11,39,50][i],-68-i%2*27,9+i*3,6,2,2])
 	towers.append([0,-34,19,10,1,1])
-	for t: Array in towers: landmark(t)
+	# Keep the enlarged eastern and western building envelopes clear of the skyline.
+	for t: Array in towers:
+		if t[1]>-39 and t[1]<56 and absi(t[0])>42 and absi(t[0])<96:
+			t[0] += 33*signi(t[0])
+		if t[1]<-60 and t[1]>-103 and absi(t[0])>30 and absi(t[0])<59:
+			t[0] += 25*signi(t[0])
+		landmark(t)
 
 	for link: Array in LINKS:
 		if at(link[0],0).distance_to(at(link[2],0))<65: arcade(at(link[0],link[1]),at(link[2],link[1]))
@@ -235,12 +240,14 @@ func bathysphere() -> void:
 	flush(car)
 
 func microbubbles() -> void:
+	var serial := 0
 	for a in [Vector3(-13,0,18),Vector3(-33,0,9),Vector3(-15,0,24),Vector3(-5,0,-6),Vector3(8,0,-4),Vector3(34,0,7)]:
 		for i in 28:
 			var p: Vector3 = a+Vector3(rng.randfn(0,.29),rng.randf_range(-8,8),rng.randfn(0,.29))
 			p.z -= 91.
-			origins.append(p)
-			piece("drop",p,Vector3.ONE*rng.randf_range(.027,.11),Finish.AIR)
+
+			piece("drop",p,Vector3.ONE*rng.randf_range(.027,.11),Finish.AIR,0,Basis.IDENTITY,float(serial))
+			serial += 1
 	flush(self)
 
 func _process(dt: float) -> void:
@@ -248,19 +255,13 @@ func _process(dt: float) -> void:
 	clock += dt
 	car.position = Vector3(-14+sin(clock*.115)*1.3,3.2+1.9*sin(clock*.17),-69-5*sin(clock*.088))
 	for i in schools.size():
-		var origin: Vector3 = [Vector3(0,4.8,49),Vector3(-60,1.3,12),Vector3(0,4,-177),Vector3(0,3,-71),
-			Vector3(-39,-1,-83),Vector3(1,2,-40),Vector3(-16,10,-72)][i]
+		var origin: Vector3 = [Vector3(0,4.8,49),Vector3(-88,1.3,12),Vector3(0,4,-177),Vector3(0,3,-71),
+			Vector3(-57,-1,-83),Vector3(1,2,-40),Vector3(-16,10,-72)][i]
 		var phase := i*2.6+clock*(.21-i*.011)
 		var rot := Basis(Vector3.UP,0 if i in [0,2,3,5] else PI*.5)
 		var velocity := rot*Vector3(9.*cos(phase),.5*cos(phase*1.35),-2.2*sin(phase))
 		schools[i].position = origin+rot*Vector3(9.*sin(phase),.82*sin(phase*1.35),2.2*cos(phase))
 		schools[i].rotation.y = atan2(-velocity.z,velocity.x)
-	for i in origins.size():
-		var p := origins[i]
-		var m := air.get_instance_transform(i)
-		m.origin = Vector3(p.x+.21*sin(i*.88+clock),wrapf(p.y+clock*(.65+.08*(i%7)),-8,8),p.z+.28*cos(i+clock))
-		air.set_instance_transform(i,m)
-
 func minnow() -> ArrayMesh:
 	# Biconvex body, tail, dorsal and ventral fins, pointing along +X.
 	var st := SurfaceTool.new()
@@ -294,21 +295,32 @@ func geometry(kind: String) -> Mesh:
 	s.rings = 11 if kind!="drop" else 3
 	return s
 
+# Exterior districts have separate bounds so unseen towers can be culled.
+# Moving shoals and vehicles stay in the coordinate system of their parent.
 func flush(root: Node3D) -> void:
 	for shape: String in parts:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = geometry(shape)
-		mm.instance_count = parts[shape].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i,parts[shape][i][0])
-			mm.set_instance_custom_data(i,parts[shape][i][1])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.extra_cull_margin = 1.
-		root.add_child(node)
-		if shape=="drop": air = mm
+		var cells := {}
+		for row: Array in parts[shape]:
+			var p: Vector3 = row[0].origin
+			var cell := Vector2i.ZERO
+			if root==self and shape!="drop":
+				cell = Vector2i(floori(p.x/33.),floori(p.z/33.))
+			if not cells.has(cell): cells[cell] = []
+			cells[cell].append(row)
+		var model := geometry(shape)
+		for group: Array in cells.values():
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = model
+			mm.instance_count = group.size()
+			for i in group.size():
+				mm.set_instance_transform(i,group[i][0])
+				mm.set_instance_custom_data(i,group[i][1])
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = mm
+			node.material_override = material
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.extra_cull_margin = 1.
+			root.add_child(node)
 	parts.clear()

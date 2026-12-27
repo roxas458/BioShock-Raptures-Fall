@@ -1,7 +1,7 @@
 extends RefCounted
-const SLOT := "user://night-03.sav"
-const TEAM := "user://night-03-team.sav"
-const FORMAT := "RF-03-2"
+const SLOT := "user://proxy-04.sav"
+const TEAM := "user://proxy-04-team.sav"
+const FORMAT := "RF-04-1"
 
 static func write(s: Node,path:=SLOT) -> bool:
 	if s.mode not in ["solo","host"] or s.story.opening>0 or s.me.life!=Resident.Life.ALIVE or s.story.stage==Chapter.Stage.WON: return false
@@ -29,7 +29,8 @@ static func read(path:=SLOT) -> Array:
 	var data: Variant = file.get_var(false)
 	file.close()
 	if not data is Array or data.size()!=8 or data[0]!=FORMAT: return []
-	if not data[1] is Array or data[1].size()!=31 or data[1][0]<0 or data[1][0]>=Chapter.Stage.WON: return []
+	if not data[1] is Array or data[1].size()!=40 or data[1][0]<0 or data[1][0]>=Chapter.Stage.WON: return []
+	if not data[1][10] is Array or data[1][10].size()!=5 or data[1][11] not in [-1,0,1,2,3,4]: return []
 	if not data[2] is Array or data[2].size()!=18 or data[2][14].size()!=8: return []
 	if not data[3] is Array or data[3].size()!=1 or not data[4] is Dictionary: return []
 	if not data[5] is Array or not data[6] is Array or data[6].size()!=Meridian.CRATES.size(): return []

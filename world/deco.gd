@@ -85,7 +85,7 @@ static func draw(root: Node3D,p: Vector3,d: Vector3,col: String,kind: String,ang
 			"tube","cone":
 				var c := CylinderMesh.new()
 				c.radial_segments = 16
-				c.rings = 1
+				c.rings = 0
 				c.height = 1
 				if kind=="cone": c.top_radius = .001
 				geo = c
@@ -156,23 +156,65 @@ static func lamp(root: Node3D,p: Vector3,c: String,energy: float,r: float,shadow
 	light.light_cull_mask = 1
 	return light
 
-# Convert decorative pieces into one draw per shared mesh. Collision lives separately.
-static func batch(root: Node3D) -> void:
+# Bound the submission footprint. A single spoon in a shadow cube should
+# never drag every table, light fitting and pipe on both floors into six passes.
+# Ordinary matte pieces differ only by tint. Godot multiplies the instance
+# colour into the vertex colour, keeping the original materials for everything
+# textured, emissive or metallic.
+static var matte := {}
+static func palette(model: PrimitiveMesh) -> PrimitiveMesh:
+	var material_3d := model.material as StandardMaterial3D
+	if not material_3d or material_3d.emission_enabled or material_3d.albedo_texture or material_3d.metallic>0. or not is_equal_approx(material_3d.roughness,.71):
+		return model
+	var key := model.get_class()
+	if model is CylinderMesh and model.top_radius<.01: key = "Cone"
+	if not matte.has(key):
+		var copy: PrimitiveMesh = model.duplicate()
+		var base: StandardMaterial3D = material_3d.duplicate()
+		base.albedo_color = Color.WHITE
+		base.vertex_color_use_as_albedo = true
+		copy.material = base
+		matte[key] = copy
+	return matte[key]
+
+static func batch(root: Node3D, cell:=0.) -> void:
 	var groups := {}
+	var inverse := root.global_transform.affine_inverse()
 	for mesh: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
-		if not groups.has(mesh.mesh): groups[mesh.mesh] = []
-		groups[mesh.mesh].append(root.global_transform.affine_inverse()*mesh.global_transform)
+		var xform := inverse*mesh.global_transform
+		var grid := Vector3i.ZERO
+		if cell>0.:
+			grid = Vector3i(floori(xform.origin.x/cell),0,floori(xform.origin.z/cell))
+		if not groups.has(grid): groups[grid] = {}
+		var local: Dictionary = groups[grid]
+		var model := mesh.mesh
+		if cell>0 and model is PrimitiveMesh: model = palette(model)
+		if not local.has(model): local[model] = []
+		local[model].append([xform, mesh.mesh])
 		mesh.free()
-	for model: Mesh in groups:
-		var list: Array = groups[model]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = model
-		mm.instance_count = list.size()
-		for i in list.size(): mm.set_instance_transform(i,list[i])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		root.add_child(node)
+	for local: Dictionary in groups.values():
+		for model: Mesh in local:
+			var list: Array = local[model]
+			if list.size()==1:
+				var single := MeshInstance3D.new()
+				single.mesh = list[0][1]
+				single.transform = list[0][0]
+				root.add_child(single)
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = model
+			var tinted: bool = list[0][1]!=model
+			mm.use_colors = tinted
+			mm.instance_count = list.size()
+			for i in list.size():
+				mm.set_instance_transform(i,list[i][0])
+				if tinted:
+					var rgb: Color = list[i][1].material.albedo_color
+					mm.set_instance_color(i,rgb.srgb_to_linear() if RenderingServer.get_current_rendering_method()!="gl_compatibility" else rgb)
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = mm
+			root.add_child(node)
 
 static func contact(root: Node3D,p: Vector3,size: Vector2) -> void:
 	var shadow := Sprite3D.new()

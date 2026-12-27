@@ -64,7 +64,7 @@ func _ready() -> void:
 	col.position.y = shape.height*.5
 	add_child(col)
 	add_child(rig)
-	rig.build(kind,true)
+	rig.build(kind,true,false,eid)
 	add_child(agent)
 	agent.path_desired_distance = .43
 	agent.target_desired_distance = .6

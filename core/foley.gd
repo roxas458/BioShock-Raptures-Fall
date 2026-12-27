@@ -44,7 +44,7 @@ func _ready() -> void:
 	add_child(bed)
 	Events.sound.connect(play)
 
-const FIELD := ["drag","safeties","hooks","steam","log0","pressure","siren","breach","latch","locker","wheels","tug"]
+const FIELD := ["bell","whistle","cough","drag","safeties","hooks","steam","log0","pressure","siren","breach","latch","locker","wheels","tug"]
 
 func clip(cue: String) -> AudioStream:
 	if not bank.has(cue):
@@ -72,6 +72,8 @@ func play(cue: String, at: Vector3 = Vector3.INF) -> void:
 		"pressure","tug","siren": db = -8.
 		"wheels","breach","latch","locker": db = -12.
 		"tick","action": db = -13.0
+		"whistle","bell": db = -11.0
+		"cough": db = -3.0
 		"cry","coin","pain": db = -9.0
 	db += linear_to_db(maxf(.0001,Prefs.effects))
 	if at == Vector3.INF:

@@ -60,7 +60,7 @@ func shoot(p: Resident) -> void:
 	var finish := start+p.direction()*length
 	for i in (8 if w==3 else 1):
 		var dir := (p.direction()+Vector3(randf_range(-cone,cone),randf_range(-cone,cone),randf_range(-cone,cone))).normalized()
-		var result: Dictionary = session.ray(start,start+dir*length,1|4|8)
+		var result: Dictionary = session.ray(start,start+dir*length,1|4|8|16)
 		if result.is_empty(): continue
 		finish = result.position
 		var victim: Node3D = result.collider
@@ -69,6 +69,9 @@ func shoot(p: Resident) -> void:
 			var mult := 2 if finish.y-victim.position.y>(1.65 if victim.kind==Splicer.Kind.KEEL else 1.5) else 1
 			victim.hurt(STATS.DAMAGE[w]*mult,p.uid)
 			victim.shove += dir*1.3
+		elif victim.has_meta("post"):
+			session.posts.break_lens(session,victim.get_meta("post"))
+			impact = true
 		elif victim is RigidBody3D:
 			victim.apply_central_impulse(dir*6.8)
 	session.fx(STATS.SFX[w],start,finish,p.uid,1 if impact else 0)
@@ -103,6 +106,9 @@ func cast(p: Resident) -> void:
 		if focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
 			end = focused.p
 			session.story.duty(session,p,focused.id,p.ability)
+		elif focused.get("op","")=="story" and focused.id==Chapter.Stage.FROST:
+			end = focused.p
+			session.story.interact(session,p,focused.id,p.ability)
 		var water: bool = p.ability==0 and session.level.underwater(end)
 		var radius := 7.8 if water else (2.96 if p.ability==1 else 1.65)
 		if water: session.fx("shock",end,end+Vector3.UP)

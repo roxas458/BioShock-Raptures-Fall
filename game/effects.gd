@@ -4,6 +4,7 @@ extends Node3D
 func show_fx(cue: String,a: Vector3,b: Vector3) -> void:
 	Events.sound.emit("lift" if cue=="blink" else cue,a)
 	if DisplayServer.get_name()=="headless": return
+	if cue not in ["shock","flame","blast","blink","smg","shotgun","rifle","revolver"]: return
 	var hub := Deco.pivot(self)
 	var life := .11
 	if cue=="shock":
@@ -33,9 +34,6 @@ func show_fx(cue: String,a: Vector3,b: Vector3) -> void:
 			var offset := Vector3(randf_range(-.22,.22),randf_range(-.22,.22),randf_range(-.22,.22))
 			Deco.rod(hub,b,b+offset,.01,"bulb")
 		life = .072
-	else:
-		hub.queue_free()
-		return
 	var end := hub.create_tween()
 	end.tween_interval(life)
 	end.tween_callback(hub.queue_free)

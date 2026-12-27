@@ -106,8 +106,9 @@ func simulate(dt: float) -> void:
 			bag.supplies[weapon+1] -= amount
 	var duck := (buttons & InputFlag.DUCK)!=0 or life!=Life.ALIVE
 	lean = move_toward(lean,1.0 if duck else 0.,dt*6.6)
-	capsule.height = 1.83-lean*.55
-	volume.position.y = capsule.height*.5
+	if not is_equal_approx(capsule.height,1.83-lean*.55):
+		capsule.height = 1.83-lean*.55
+		volume.position.y = capsule.height*.5
 	var wet: bool = get_parent().level.underwater(position)
 	var walk := 2.26 if duck else (5.65 if buttons&InputFlag.RUN else 3.47)
 	if wet: walk *= .63
