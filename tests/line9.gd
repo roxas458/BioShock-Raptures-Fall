@@ -89,8 +89,9 @@ func route_checks(g: Session) -> void:
 		for side in 2:
 			face(p,frame*Vector3(-.337+.674*side,1.31,.61))
 			var item:=g.focus(p)
+			if item.get("line9",-1)!=i or item.get("side",-1)!=side: print("SIDE ",i," ",side," ",item)
 			ok=ok and item.get("line9",-1)==i and item.get("side",-1)==side
-		if not ok: print("SITE ",i," floor ",floor," walk ",walk," path ",path.size()," sight ",g.focus(p))
+		if not ok: print("SITE ",i," floor ",floor," walk ",walk, " path ",path.size()," last ",path[-1] if path.size() else null," sight ",g.focus(p))
 		else: reachable+=1
 	expect(reachable==9,"Both ports reachable at all nine stations (%d/9)"%reachable)
 	var home: Transform3D=link.frames[0]

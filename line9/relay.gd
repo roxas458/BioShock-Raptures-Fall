@@ -6,10 +6,10 @@ const KEY:="line9:v1"
 const SITES:=[
 	[Vector3(-4.86,4,28.2),0.], # Orpheus, reception balcony
 	[Vector3(-39.38,0,15.9),PI*.5], # Mason
-	[Vector3(39,0,28.4),PI], # Lyre
+	[Vector3(36.4,0,28.4),PI], # Lyre
 	[Vector3(-8.1,0,3.4),PI], # King Street
-	[Vector3(-35,0,-59.4),0.], # St Helen
-	[Vector3(34,0,-59.4),0.], # Research
+	[Vector3(-31.5,0,-59.4),0.], # St Helen
+	[Vector3(32.4,0,-59.4),0.], # Research
 	[Vector3(-33,0,-103.6),PI], # Pumps
 	[Vector3(35,0,-103.6),PI], # Mutual
 	[Vector3(-5,0,-139.6),PI], # Quay

@@ -38,6 +38,27 @@ jobs:
           unzip -j "$template" 'templates/windows_release_x86_64.exe' -d "$dir"
       - name: Run import and game checks
         run: bash tests/verify-survival.sh
+      - name: Capture the in-game counter in OpenGL
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CAPTURE_DIR="$RUNNER_TEMP/line9-shots"
+          export XDG_DATA_HOME="$RUNNER_TEMP/line9-capture-profile"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p "$CAPTURE_DIR"
+          xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --windowed tests/line9_gallery.tscn |& tee check-logs/capture.log
+          grep -q '^PASS Line 9 in-game captures' check-logs/capture.log
+          for i in "$CAPTURE_DIR"/*.jpg; do
+            echo "FRAME $(basename "$i")"
+            base64 "$i"
+            echo "END-FRAME"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Line9-screens
+          path: ${{ runner.temp }}/line9-shots/*.jpg
+          if-no-files-found: error
       - name: Export Windows x64
         run: |
           set -euo pipefail
