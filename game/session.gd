@@ -187,6 +187,8 @@ func focus(p: Resident) -> Dictionary:
 		var pt := friend.position+Vector3.UP*.74
 		if pt.distance_to(p.eye())<2.8 and ray(p.eye(),pt,1).is_empty():
 			return {"op":"revive","title":tr("Поднять бойца 0%d") % (friend.slot+1),"id":friend.uid}
+	var parcel:=level.line9.focus(self,p)
+	if not parcel.is_empty(): return parcel
 	var origin := p.eye()
 	var facing := p.direction()
 	for i: int in level.nearby(origin):
@@ -249,6 +251,9 @@ func treat(p: Resident) -> void:
 func use(p: Resident) -> void:
 	var item := focus(p)
 	if item.is_empty(): return
+	if item.has("line9"):
+		level.line9.use(self,p,item)
+		return
 	match item.op:
 		"station": level.register_station(p,item.id)
 		"neighbour": Chapter.LOCAL_CASES.use(self,p,item.id)
@@ -292,7 +297,8 @@ func use(p: Resident) -> void:
 			else: open_shop.rpc_id(p.uid)
 
 func buy(p: Resident,index: int) -> void:
-	if focus(p).get("op","")!="shop": return
+	var target:=focus(p)
+	if target.get("op","")!="shop" or target.has("line9"): return
 	var old := p.bag.money
 	var msg := p.bag.buy(index)
 	if old!=p.bag.money:

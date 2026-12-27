@@ -72,6 +72,72 @@ func terminal_check() -> void:
 	expect(not model.carriage.visible and model.board.text.ends_with("44"),"Empty tray and cooldown")
 	model.queue_free()
 
+func route_checks(g: Session) -> void:
+	var link:=g.level.line9
+	var p:=g.me
+	var map:=p.get_world_3d().navigation_map
+	var start:=NavigationServer3D.map_get_closest_point(map,p.position)
+	var reachable:=0
+	for i in link.frames.size():
+		var frame: Transform3D=link.frames[i]
+		var floor:=frame*Vector3(0,0,2.14)
+		var walk:=NavigationServer3D.map_get_closest_point(map,floor)
+		var path:=NavigationServer3D.map_get_path(map,start,walk,true)
+		var ok:=walk.distance_to(floor)<.76 and path.size()>0 and path[-1].distance_to(walk)<.58
+		p.position=walk
+		p.velocity=Vector3.ZERO
+		for side in 2:
+			face(p,frame*Vector3(-.337+.674*side,1.31,.61))
+			var item:=g.focus(p)
+			ok=ok and item.get("line9",-1)==i and item.get("side",-1)==side
+		if not ok: print("SITE ",i," floor ",floor," walk ",walk," path ",path.size()," sight ",g.focus(p))
+		else: reachable+=1
+	expect(reachable==9,"Both ports reachable at all nine stations (%d/9)"%reachable)
+	var home: Transform3D=link.frames[0]
+	p.position=home*Vector3(0,.01,2.14)
+	p.velocity=Vector3.ZERO
+	face(p,home*Vector3(-.337,1.31,.61))
+	p.bag=Arsenal.new()
+	p.ability=0
+	p.eve=100.
+	g.command("use")
+	var record:=link.record_for(g,0)
+	expect(Stock.phase(record,g.story.alive_time)==Stock.Phase.IN_TRANSIT,"Free aid order in transit")
+	if record.is_empty(): return
+	g.command("use")
+	expect(p.bag.money==42 and p.bag.supplies[0]==2,"No second charge or early claim")
+	var foe:=g.spawn(0,home*Vector3(1.7,.1,2.7))
+	g.command("cast")
+	expect(foe.stun>=2. and record.boost==0 and p.eve==78.,"Electro Bolt charges once and steam stuns a nearby attacker")
+	foe.queue_free()
+	g.foes.erase(foe.eid)
+	const Save:=preload("res://game/record.gd")
+	expect(Save.write(g,"user://post.sav"),"Save during delivery")
+	var state:=Save.read("user://post.sav")
+	g.level.taken={}
+	if state.is_empty():
+		expect(false,"Read delivery save")
+		return
+	Save.restore(g,state)
+	record=link.record_for(g,0)
+	expect(record.get("boost",-1)==0 and record.get("eta",0.)>g.story.alive_time,"ETA and cargo survive round trip")
+	await ticks(70)
+	g.command("use")
+	expect(p.bag.supplies[0]==3 and p.bag.supplies[1]==3 and record.contents.max()==0,"Claim kit and EVE after delivery")
+	g.story.alive_time+=46.
+	face(p,home*Vector3(.337,1.31,.61))
+	p.weapon=3
+	g.command("use")
+	g.command("use")
+	expect(p.bag.money==10 and record.contents[4]==8,"Pay once for selected ammo")
+	p.weapon=1
+	g.story.alive_time+=12.1
+	g.command("use")
+	expect(p.bag.supplies[4]==8 and p.bag.money==10,"Weapon change cannot reroll the shipment")
+	TranslationServer.set_locale("en")
+	expect(g.focus(p).get("title","").begins_with("Restoring pressure"),"Localized pressure display")
+	TranslationServer.set_locale("ru")
+
 func _ready() -> void:
 	terminal_check()
 	app.immediate=true
@@ -81,6 +147,7 @@ func _ready() -> void:
 	g.automated=true
 	await ticks(30)
 	await hand_checks(g)
+	await route_checks(g)
 	app.home("")
 	await ticks(5)
 	get_tree().quit(failures)

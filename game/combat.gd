@@ -104,7 +104,9 @@ func cast(p: Resident) -> void:
 		session.notify(p.uid,"ПКМ   •   Бросить ящик")
 	else:
 		var focused: Dictionary = session.focus(p)
-		if focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
+		if p.ability==0 and session.level.line9.surge(session,p,focused):
+			end=focused.p
+		elif focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
 			end = focused.p
 			session.story.duty(session,p,focused.id,p.ability)
 		elif focused.get("op","")=="story" and focused.id==Chapter.Stage.FROST:

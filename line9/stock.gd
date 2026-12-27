@@ -7,7 +7,6 @@ const AMMO := 1
 const TRAVEL := 12.0
 const REST := 45.0
 const FEE := 32
-const CHARGE := 22.0
 const HAND := [1,1,6,15,4,4]
 const EMPTY := -1
 enum Phase { FREE, IN_TRANSIT, DELIVERED, RECHARGING, FOR_SALE }

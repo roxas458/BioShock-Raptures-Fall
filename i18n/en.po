@@ -1985,3 +1985,36 @@ msgstr "Given   •   %s"
 
 msgid "От напарника   •   %s"
 msgstr "From teammate   •   %s"
+
+msgid "Капсула в пути   •   %d с"
+msgstr "Capsule in transit   •   %d s"
+
+msgid "Набор давления   •   %d с"
+msgstr "Restoring pressure   •   %d s"
+
+msgid "Аптечки ×%d   •   ЕВА ×%d"
+msgstr "Kits ×%d   •   EVE ×%d"
+
+msgid "Аптечка и ЕВА"
+msgstr "First aid and EVE"
+
+msgid "Сначала выберите оружие"
+msgstr "Equip a firearm first"
+
+msgid "За счёт участка"
+msgstr "On the house"
+
+msgid "Ускорение   •   Электрошок по щитку"
+msgstr "Use Electro Bolt on the panel for express service"
+
+msgid "Ждите восстановления давления"
+msgstr "Wait for pressure to build up"
+
+msgid "Припасы получены"
+msgstr "Supplies collected"
+
+msgid "Подача через 12 с   •   Ускорить электрошоком"
+msgstr "Delivery in 12 s   •   Use Electro Bolt to speed it up"
+
+msgid "Сброс пара   •   Заберите капсулу"
+msgstr "Steam released   •   Collect your capsule"

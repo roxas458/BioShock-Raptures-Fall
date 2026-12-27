@@ -16,6 +16,7 @@ var things: Array[Dictionary] = []
 var crates: Array[RigidBody3D] = []
 var opened := [false]
 var taken := {}
+var line9:=preload("res://line9/relay.gd").new()
 var rng := RandomNumberGenerator.new()
 var lamps: Array[OmniLight3D] = []
 var clock := 0.
@@ -59,6 +60,7 @@ func _ready() -> void:
 	actors()
 	Chapter.LOCAL_CASES.dress(self)
 	boxes(CRATES)
+	line9.install(self)
 	FloorPlan.navigation(self,shell)
 	if not sim:
 		train = preload("res://world/freight.gd").new()
@@ -1176,11 +1178,13 @@ func _physics_process(dt: float) -> void:
 		var inside := n==scenery or observer.distance_squared_to(centre)<5929.
 		if n.visible!=inside: n.visible = inside
 	for i in taken:
-		var item := things[int(i)]
+		if not i is int or i<0 or i>=things.size(): continue
+		var item := things[i]
 		if item.has("hinge"):
 			var lid: Node3D = item.hinge
 			lid.rotation.x = move_toward(lid.rotation.x,-1.83,dt*4.6)
 	var story: Chapter = get_parent().story
+	line9.render(self,observer,story.alive_time)
 	move_companion(4,Chapter.PATIENT_ROUTE,story.swimmer,stage==26,dt)
 	move_companion(0,Chapter.NINA_ROUTE,story.team_route,stage==49,dt)
 	for id: int in contacts:
