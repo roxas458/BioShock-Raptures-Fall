@@ -37,7 +37,9 @@ func _ready() -> void:
 	g.story.alive_time=record.eta-4.
 	g.info_time=0.
 	await shot("03-travel")
+	g.command("cast")
+	await shot("04-steam")
 	g.story.alive_time=record.eta+1.
-	await shot("04-arrival")
+	await shot("05-arrival")
 	print("PASS Line 9 in-game captures")
 	get_tree().quit()

@@ -2018,3 +2018,6 @@ msgstr "Delivery in 12 s   •   Use Electro Bolt to speed it up"
 
 msgid "Сброс пара   •   Заберите капсулу"
 msgstr "Steam released   •   Collect your capsule"
+
+msgid "Состояние аппарата изменилось"
+msgstr "The station status has changed"

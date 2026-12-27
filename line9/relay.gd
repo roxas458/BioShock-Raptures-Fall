@@ -4,7 +4,7 @@ const Terminal:=preload("res://line9/terminal.gd")
 const Stock:=preload("res://line9/stock.gd")
 const KEY:="line9:v1"
 const SITES:=[
-	[Vector3(-4.86,4,28.2),0.], # Orpheus, reception balcony
+	[Vector3(-6.14,4,28.2),0.], # Orpheus, reception balcony
 	[Vector3(-39.38,0,15.9),PI*.5], # Mason
 	[Vector3(36.4,0,28.4),PI], # Lyre
 	[Vector3(-8.1,0,3.4),PI], # King Street
@@ -37,7 +37,7 @@ func render(level: Node3D,observer: Vector3,now: float) -> void:
 	for i in devices.size():
 		var n:=devices[i]
 		var distance:=observer.distance_squared_to(n.position)
-		n.visible=distance<1600.
+		if n.visible!=(distance<1600.): n.visible=distance<1600.
 		if n.visible: n.refresh(all.get(i,{}),now,distance<400.)
 
 func record_for(s: Node,index: int) -> Dictionary:
@@ -84,8 +84,20 @@ func prompt(record: Dictionary,now: float,weapon: int,side: int) -> Dictionary:
 	var free:=status==Stock.Phase.FREE
 	return {"op":"take" if free else "shop","title":offer+("   •   "+tr("За счёт участка") if free else "   •   $%d"%Stock.FEE)}
 
-func use(s: Node,p: Resident,item: Dictionary) -> void:
+# A delayed inspection must not become a purchase after the dial changes.
+# Include the displayed tariff, terminal and requested goods in the use command.
+func intent(s: Node,p: Resident,item: Dictionary) -> int:
+	var status:=Stock.phase(record_for(s,item.line9),s.story.alive_time)
+	var product:=0
+	if status in [Stock.Phase.FREE,Stock.Phase.FOR_SALE] and item.side==Stock.AMMO:
+		product=p.weapon+1
+	return (int(item.line9)+1)*100+int(status)*10+product
+
+func use(s: Node,p: Resident,item: Dictionary,order: int) -> void:
 	if s.mode=="client" or p.life!=Resident.Life.ALIVE or s.story.ballot>=0: return
+	if order!=intent(s,p,item):
+		s.notify(p.uid,"Состояние аппарата изменилось")
+		return
 	var index: int=item.line9
 	var record:=record_for(s,index)
 	var now: float=s.story.alive_time

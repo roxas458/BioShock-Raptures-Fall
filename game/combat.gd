@@ -37,7 +37,7 @@ func act(p: Resident,action: String,value: int) -> void:
 		"cast": cast(p)
 		"fire": shoot(p)
 		"treat": session.treat(p)
-		"use": session.use(p)
+		"use": session.use(p,value)
 		"buy": session.buy(p,value)
 
 func shoot(p: Resident) -> void:

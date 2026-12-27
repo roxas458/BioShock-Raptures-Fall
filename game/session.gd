@@ -248,11 +248,11 @@ func treat(p: Resident) -> void:
 	notify(recipient.uid,"Товарищ перевязал вас")
 	notify(p.uid,"Вы перевязали товарища")
 
-func use(p: Resident) -> void:
+func use(p: Resident,order:=-1) -> void:
 	var item := focus(p)
-	if item.is_empty(): return
+	if item.is_empty() or (order>=0 and not item.has("line9")): return
 	if item.has("line9"):
-		level.line9.use(self,p,item)
+		level.line9.use(self,p,item,order)
 		return
 	match item.op:
 		"station": level.register_station(p,item.id)
@@ -386,6 +386,9 @@ func sync_signals(data: Dictionary) -> void:
 
 func command(action: String,value:=-1) -> void:
 	if me==null or story.opening>0: return
+	if action=="use":
+		var target:=focus(me)
+		if target.has("line9"): value=level.line9.intent(self,me,target)
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":

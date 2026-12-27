@@ -125,7 +125,10 @@ func route_checks(g: Session) -> void:
 	await ticks(70)
 	g.command("use")
 	expect(p.bag.supplies[0]==3 and p.bag.supplies[1]==3 and record.contents.max()==0,"Claim kit and EVE after delivery")
+	var inspection:=link.intent(g,p,g.focus(p))
 	g.story.alive_time+=46.
+	g.combat.act(p,"use",inspection)
+	expect(p.bag.money==42 and record.contents.max()==0,"Late inspection never spends money")
 	face(p,home*Vector3(.337,1.31,.61))
 	p.weapon=3
 	g.command("use")
