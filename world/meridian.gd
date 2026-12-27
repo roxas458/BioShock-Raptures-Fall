@@ -75,7 +75,7 @@ func _ready() -> void:
 
 func section(centre: Vector3,indices: Array) -> void:
 	if not sections.is_empty(): D.batch(scenery,22. if not sim else 0.)
-	scenery = Node3D.new()
+	scenery = D.Layout.new()
 	add_child(scenery)
 	props.scene = scenery
 	sections.append(scenery)
