@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Keep test accounts separate from the player's save files.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+logs="$PWD/check-logs"
+mkdir -p "$logs"
+touch "$logs/.gdignore"
+export XDG_DATA_HOME="$logs/profile"
+run() {
+  local name="$1"
+  shift
+  timeout 300 "$@" 2>&1 | tee "$logs/$name.log"
+  if grep -qE 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$logs/$name.log"; then return 1; fi
+  if [[ "$name" != import ]]; then grep -q '^PASS' "$logs/$name.log"; fi
+}
+run import godot --headless --import
+run catalog python3 tests/catalog.py
+for test in mechanics persistence trial; do
+  run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
+done
+if [[ -f tests/survival.tscn ]]; then
+  for test in features patrol; do
+    run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
+  done
+  if [[ -f tests/party.sh ]]; then run party bash tests/party.sh loss; fi
+fi
