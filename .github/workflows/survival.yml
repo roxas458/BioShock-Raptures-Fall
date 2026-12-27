@@ -1,8 +1,8 @@
-name: Godot survival checks
+name: Line 9 · cooperative supply tests and Windows build
 on:
   workflow_dispatch:
   push:
-    branches: [survival-04, line9-supplies]
+    branches: [line9-supplies]
 permissions:
   contents: read
 concurrency:
@@ -13,9 +13,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify reversible gameplay patch on both preserved commits
+        run: bash tests/line9_patch.sh "$RUNNER_TEMP/line9-patch"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Line9-portable-patch
+          path: ${{ runner.temp }}/line9-patch/
+          if-no-files-found: error
       - name: Install official Godot 4.7.2 and matching Windows export template
         shell: bash
         run: |
@@ -49,12 +57,9 @@ jobs:
           mkdir -p "$CAPTURE_DIR"
           xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --windowed tests/line9_gallery.tscn |& tee check-logs/capture.log
           grep -q '^PASS Line 9 in-game captures' check-logs/capture.log
-          for i in "$CAPTURE_DIR"/*.jpg; do
-            echo "FRAME $(basename "$i")"
-            base64 "$i"
-            echo "END-FRAME"
-          done
-      - uses: actions/upload-artifact@v4
+          if grep -qE 'SCRIPT ERROR:|^ERROR:' check-logs/capture.log; then exit 1; fi
+          test "$(find "$CAPTURE_DIR" -name '*.jpg' | wc -l)" = 5
+      - uses: actions/upload-artifact@v6
         with:
           name: Line9-screens
           path: ${{ runner.temp }}/line9-shots/*.jpg
@@ -62,18 +67,21 @@ jobs:
       - name: Export Windows x64
         run: |
           set -euo pipefail
-          bash tests/package.sh split |& tee build.log
+          bash tests/package.sh |& tee build.log
           if grep -qE 'SCRIPT ERROR:|^ERROR:' build.log; then exit 1; fi
-          sha256sum build/*-win64.zip > build/CHECKSUMS.txt
-      - uses: actions/upload-artifact@v4
+          dest="$RUNNER_TEMP/line9-win64"
+          unzip -q build/*-win64.zip -d "$dest"
+          git rev-parse HEAD > "$dest/source-commit.txt"
+          cd "$dest"
+          sha256sum RapturesFall.exe RapturesFall.pck > CHECKSUMS.txt
+          sha256sum -c CHECKSUMS.txt
+      - uses: actions/upload-artifact@v6
         with:
           name: RapturesFall-Line9-Windows
-          path: |
-            build/*-win64.zip
-            build/CHECKSUMS.txt
-          compression-level: 0
+          path: ${{ runner.temp }}/line9-win64/
+          compression-level: 5
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: test-logs

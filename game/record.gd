@@ -1,6 +1,6 @@
 extends RefCounted
-const SLOT := "user://proxy-04.sav"
-const TEAM := "user://proxy-04-team.sav"
+const SLOT := "user://line9-preview-04.sav"
+const TEAM := "user://line9-preview-04-team.sav"
 const FORMAT := "RF-04-1"
 
 static func write(s: Node,path:=SLOT) -> bool:

@@ -2,8 +2,8 @@
 # Package the exact EXE and data file that were smoke tested.
 set -eu
 cd "$(dirname "$0")/.."
-prefix=RapturesFall-0.4.0
-extras=(LICENSE README.md ENGLISH.md CHANGELOG.md ROADMAP.md THIRD_PARTY.md assets/fonts/*-OFL.txt docs/screens/*.png)
+prefix=RapturesFall-0.4.0-Line9
+extras=(LICENSE LINE9.md README.md ENGLISH.md CHANGELOG.md ROADMAP.md THIRD_PARTY.md assets/fonts/*-OFL.txt docs/screens/*.png)
 base=(RapturesFall.exe Compatibility.bat Godot-Licenses.txt)
 # Keep fresh archives so a renamed screenshot or an old PCK cannot survive an update.
 temp=$(mktemp -d "$PWD/build/bundle.XXXXXX")

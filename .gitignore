@@ -25,6 +25,7 @@ mono_crash.*.json
 # *.pck
 
 build/
+/check-logs/
 *.pck
 *.zip
 .DS_Store
