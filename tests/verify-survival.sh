@@ -15,6 +15,7 @@ run() {
 }
 run import godot --headless --import
 run catalog python3 tests/catalog.py
+run line9-stock godot --headless --script tests/line9_stock.gd
 for test in mechanics persistence trial; do
   run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
 done
