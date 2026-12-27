@@ -7,7 +7,7 @@ mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 base=88cd3915136a9d874a5fde062b73887b879fac05
 campaign=8422f672424bf3adad0f2532349fd6773050bee1
-paths=(line9 game/combat.gd game/session.gd world/meridian.gd i18n/en.po 'tests/line9*.gd' 'tests/line9*.tscn' tests/line9_party.sh tests/line9_loopback.py)
+paths=(line9 game/combat.gd game/effects.gd game/session.gd world/meridian.gd i18n/en.po 'tests/line9*.gd' 'tests/line9*.tscn' tests/line9_party.sh tests/line9_loopback.py)
 git diff --full-index --binary "$base" HEAD -- "${paths[@]}" > "$dest/Line9.patch"
 test -s "$dest/Line9.patch"
 temp=$(mktemp -d)

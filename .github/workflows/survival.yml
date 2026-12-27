@@ -59,6 +59,11 @@ jobs:
           grep -q '^PASS Line 9 in-game captures' check-logs/capture.log
           if grep -qE 'SCRIPT ERROR:|^ERROR:' check-logs/capture.log; then exit 1; fi
           test "$(find "$CAPTURE_DIR" -name '*.jpg' | wc -l)" = 5
+          for i in "$CAPTURE_DIR"/0[45]-*.jpg; do
+            echo "FRAME $(basename "$i")"
+            base64 "$i"
+            echo "END-FRAME"
+          done
       - uses: actions/upload-artifact@v6
         with:
           name: Line9-screens

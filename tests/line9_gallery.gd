@@ -38,8 +38,11 @@ func _ready() -> void:
 	g.info_time=0.
 	await shot("03-travel")
 	g.command("cast")
+	for frame_id in 5: await RenderingServer.frame_post_draw
 	await shot("04-steam")
 	g.story.alive_time=record.eta+1.
+	for frame_id in 13: await RenderingServer.frame_post_draw
+	g.info_time=0.
 	await shot("05-arrival")
 	print("PASS Line 9 in-game captures")
 	get_tree().quit()

@@ -350,7 +350,8 @@ func fx(cue: String,a: Vector3,b:=Vector3.ZERO,actor:=0,hit:=0) -> void:
 @rpc("authority","call_remote","unreliable",1)
 func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
 	fx_count += 1
-	effects.show_fx(cue,a,b)
+	var hand: Node3D=me.view.left if cue=="shock" and actor==uid and me and me.view else null
+	effects.show_fx(cue,a,b,hand)
 	if actor<0 and foes.has(-actor): foes[-actor].rig.kick = 1.
 	if players.has(actor):
 		var p: Resident = players[actor]

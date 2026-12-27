@@ -1,19 +1,17 @@
 class_name Effects
 extends Node3D
 
-func show_fx(cue: String,a: Vector3,b: Vector3) -> void:
+func show_fx(cue: String,a: Vector3,b: Vector3,hand: Node3D=null) -> void:
 	Events.sound.emit("lift" if cue=="blink" else cue,a)
 	if DisplayServer.get_name()=="headless": return
 	if cue not in ["shock","flame","blast","blink","smg","shotgun","rifle","revolver"]: return
 	var hub := Deco.pivot(self)
 	var life := .11
 	if cue=="shock":
-		var old := a+Vector3.DOWN*.18
-		for i in range(1,11):
-			var dest := a.lerp(b,i*.1)+Vector3(randf_range(-.16,.16),randf_range(-.21,.21),0)
-			Deco.rod(hub,old,dest,.022,"arc")
-			old = dest
-		Deco.lamp(hub,b,"5cadff",4.,4.)
+		var discharge:=preload("res://line9/current.gd").new()
+		hub.add_child(discharge)
+		discharge.start(a,b,hand)
+		Deco.lamp(hub,b,"5cadff",3.,3.8)
 		life = .24
 	elif cue in ["flame","blast","blink"]:
 		var origin := a if cue=="blast" else b
