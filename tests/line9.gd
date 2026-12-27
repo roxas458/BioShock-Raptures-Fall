@@ -56,7 +56,24 @@ func hand_checks(g: Session) -> void:
 	g.depart(312)
 	await ticks(2)
 
+func terminal_check() -> void:
+	var model:=preload("res://line9/terminal.gd").new()
+	add_child(model)
+	model.build()
+	var record:={}
+	var bag:=Arsenal.new()
+	Stock.order(record,0.,bag,0,1,1,0)
+	model.refresh(record,5.,false)
+	expect(not model.carriage.visible and model.board.text.ends_with("07"),"In-transit pressure dial and closed tray")
+	model.refresh(record,13.,false)
+	expect(model.carriage.visible and model.hatch.rotation.x< -1.45,"Canister and open catch")
+	Stock.collect(record,13.,bag)
+	model.refresh(record,14.,false)
+	expect(not model.carriage.visible and model.board.text.ends_with("44"),"Empty tray and cooldown")
+	model.queue_free()
+
 func _ready() -> void:
+	terminal_check()
 	app.immediate=true
 	await ticks(1)
 	app.start("solo","")
