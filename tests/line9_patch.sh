@@ -22,6 +22,6 @@ for rev in "$base" "$campaign"; do
   test "$(git write-tree)" = "$(git rev-parse "$rev^{tree}")"
   echo "PASS Line 9 applies and reverses exactly on $rev"
 done
-cp LINE9.md "$dest/"
+cp LINE9.md tooling/preserve_workspace.py "$dest/"
 git rev-parse HEAD > "$dest/source-commit.txt"
-(cd "$dest" && sha256sum Line9.patch LINE9.md source-commit.txt > CHECKSUMS.txt)
+(cd "$dest" && sha256sum Line9.patch LINE9.md preserve_workspace.py source-commit.txt > CHECKSUMS.txt)
