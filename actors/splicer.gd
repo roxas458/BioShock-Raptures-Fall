@@ -18,6 +18,8 @@ var swarm := 0.
 var vulnerable := 0.
 var seek_id := 0
 var brain := preload("res://actors/tactics.gd").new()
+const Sidearm=preload("res://actors/revolver.gd")
+var revolver: Sidearm
 var special_model: Node3D
 var survivor := false
 var outfit: RefCounted
@@ -98,6 +100,7 @@ func _ready() -> void:
 	survivor=get_parent().watch!=null
 	collision_mask = 1|2|4|(32 if survivor else 0)
 	if survivor:
+		if kind==Kind.LEADHEAD: revolver=Sidearm.new()
 		if heavy():
 			team=MatchRules.Team.SALVAGE
 			guarding=true
@@ -307,7 +310,8 @@ func visual(dt: float,client: bool) -> void:
 		effect.light_energy = 0
 		flame_mesh.visible = false
 		return
-	rig.pose(dt,speed,false,false,[0,1,-1,-1,-1 if survivor else 2,-1,0,-1,-1,0,-1,-1][kind],0.,mind==Mind.STRIKE)
+	if revolver: revolver.pose(self,dt)
+	else: rig.pose(dt,speed,false,false,[0,1,-1,-1,-1 if survivor else 2,-1,0,-1,-1,0,-1,-1][kind],0.,mind==Mind.STRIKE)
 	if stroke>0.: rig.melee(stroke,kind)
 	if special_model and heavy(): special_model.brace(self)
 	if outfit: outfit.animate(self,dt)
@@ -320,8 +324,9 @@ func visual(dt: float,client: bool) -> void:
 
 func report() -> Array:
 	var row: Array=[kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured,wound,focused,armour,guarding,freezing,swarm,vulnerable]
-	if warning>0. or stroke>0.: row.append(warning)
-	if stroke>0.: row.append(stroke)
+	if warning>0. or stroke>0. or revolver: row.append(warning)
+	if stroke>0. or revolver: row.append(stroke)
+	if revolver: row.append(revolver.pack())
 	return row
 
 func receive(row: Array,first: bool) -> void:
@@ -343,6 +348,7 @@ func receive(row: Array,first: bool) -> void:
 	armour = row[15]
 	warning=row[20] if row.size()>20 else 0.
 	stroke=row[21] if row.size()>21 else 0.
+	if revolver and row.size()>22: revolver.receive(row[22])
 	if row.size()>=20:
 		guarding=row[16]
 		freezing=row[17]

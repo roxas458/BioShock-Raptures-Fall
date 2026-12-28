@@ -217,7 +217,10 @@ func attack(foe: Splicer,p: Resident,from: Vector3) -> void:
 			fx("latch",from)
 			return
 	fx(cue,from,p.eye(),-foe.eid)
-	if p.invulnerable<=0:
+	enemy_hit(foe,p,harm)
+
+func enemy_hit(foe: Splicer,p: Resident,harm: int) -> void:
+	if p.life==Resident.Life.ALIVE and p.invulnerable<=0:
 		deal_damage(p,harm,foe.team,-foe.eid)
 		fx("pain",p.position+Vector3.UP)
 

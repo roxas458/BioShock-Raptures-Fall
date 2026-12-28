@@ -59,6 +59,7 @@ func _ready() -> void:
 	elif "upgrades" in args: await upgrades(g)
 	elif "timing" in args: await timing(g)
 	elif "reloads" in args: await reloads(g)
+	elif "gunner" in args: await gunner(g)
 	elif "squad" in args: await squad(g)
 	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
@@ -1115,6 +1116,68 @@ func upgrades(g: Session) -> void:
 		officer.damage(500,false)
 	await ticks(3)
 	check(g.watch.phase==Survival.Phase.REPORT and not g.watch.win,"Defeat after all lives are spent")
+
+func gunner(g: Session) -> void:
+	g.set_physics_process(false)
+	var p:=g.me
+	var pos:=Vector3(-29,.04,-16.)
+	p.position=pos
+	p.invulnerable=0.
+	var f:=g.spawn(Splicer.Kind.LEADHEAD,Vector3(-29,.04,-20.4))
+	f.rotation.y=PI
+	f.cooldown=0.
+	var gun:=f.revolver
+	await ticks(3)
+	f.brain.step(f,g,.016)
+	check(gun.aim_time>0. and p.hp==100 and gun.rounds==6,"Drawing a bead is audible before damage")
+	gun.advance(f,g,.35)
+	var second:=g.spawn(Splicer.Kind.LEADHEAD,Vector3(-23,.04,-16.))
+	second.receive(f.report(),true)
+	second.visual(.016,true)
+	check(second.revolver.aim_time==gun.aim_time and second.revolver.point==gun.point and second.revolver.sight_bead.visible,"Late join sees who the marksman is tracking")
+	p.position.x+=1.2
+	await ticks(2)
+	gun.advance(f,g,.34)
+	check(p.hp==100 and gun.rounds==5,"Sidestepping after commitment beats the shot")
+	p.position=pos
+	await ticks(2)
+	gun.sight_in(f,g,p)
+	gun.advance(f,g,.29)
+	f.stun=.12
+	gun.advance(f,g,.42)
+	check(p.hp==100 and gun.rounds==5 and gun.aim_time==0.,"Stunning cancels the draw without wasting a round")
+	f.stun=0.
+	gun.sight_in(f,g,p)
+	gun.advance(f,g,.35)
+	var wall:=StaticBody3D.new()
+	g.add_child(wall)
+	Deco.collider(wall,pos+Vector3(0,1.25,-2.),Vector3(1.,2.5,.1))
+	await ticks(2)
+	gun.advance(f,g,.35)
+	check(p.hp==100 and gun.rounds==4,"A barricade raised after commitment takes the impact")
+	wall.queue_free()
+	await ticks(2)
+	gun.sight_in(f,g,p)
+	gun.advance(f,g,.35)
+	p.buttons=Resident.InputFlag.DUCK
+	p.last_input=0
+	for i in 12:
+		p.simulate(1./60.)
+		await ticks(1)
+	gun.advance(f,g,.35)
+	check(p.hp==100 and gun.rounds==3 and p.lean==1.,"Crouching lets a high shot pass overhead")
+	for i in 3:
+		gun.sight_in(f,g,p)
+		gun.advance(f,g,.7)
+	var health:=p.hp
+	check(health<100 and gun.rounds==0 and gun.ready_in>2.,"A stationary crouching target can be acquired on the next draw")
+	gun.sight_in(f,g,p)
+	gun.advance(f,g,1.24)
+	second.receive(f.report(),false)
+	second.visual(.1,true)
+	check(second.revolver.ready_in>1. and second.rig.field.drum.position.x<-.09 and p.hp==health,"Reload and open cylinder visible to a partner, no seventh shot")
+	gun.advance(f,g,1.3)
+	check(gun.rounds==6 and gun.ready_in==0. and p.hp==health,"The six-shot drum is available after the opening")
 
 func reloads(g: Session) -> void:
 	g.set_physics_process(false)

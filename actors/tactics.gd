@@ -216,6 +216,7 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 	var p: Resident=s.players.get(target)
 	charge(f,s,p)
 	advance_melee(f,s,dt)
+	if f.revolver: f.revolver.advance(f,s,dt)
 	var heading:=Vector3.ZERO
 	f.mind=Splicer.Mind.LISTEN
 	if f.guarding: protect(f,s,p,dt)
@@ -250,6 +251,11 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 				return
 	elif f.stun>0 or f.freezing>0:
 		f.mind=Splicer.Mind.STUN
+	elif f.revolver and f.revolver.aim_time>0.:
+		f.mind=Splicer.Mind.STRIKE
+		var aim: Vector3=f.revolver.point-f.position
+		f.rotation.y=lerp_angle(f.rotation.y,atan2(-aim.x,-aim.z),minf(1.,dt*16.))
+		drive=Vector3.ZERO
 	elif f.stroke>.11:
 		f.mind=Splicer.Mind.STRIKE
 		f.rotation.y=lerp_angle(f.rotation.y,atan2(-strike_axis.x,-strike_axis.z),minf(1.,dt*13.))
@@ -286,7 +292,10 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 		elif sight and f.swarm<=0. and hide<=0. and dist<=Splicer.DIST[f.kind] and absf(f.position.y-p.position.y)<2.65:
 			f.mind=Splicer.Mind.STRIKE
 			if f.cooldown<=0. and charging_target==0:
-				if f.kind==Splicer.Kind.WELDER:
+				if f.revolver:
+					f.revolver.sight_in(f,s,p)
+					heading=Vector3.ZERO
+				elif f.kind==Splicer.Kind.WELDER:
 					charging_target=p.uid
 					f.vulnerable=1.28
 					s.fx("whine",f.position+Vector3.UP*1.34)
