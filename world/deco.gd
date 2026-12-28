@@ -102,6 +102,9 @@ static func draw(root: Node3D,p: Vector3,d: Vector3,col: String,kind: String,ang
 				s.rings = 8
 				geo = s
 		geo.material = material(col)
+		# Only our normalized shapes can share a mesh across materials. Custom
+		# props (especially cylinders and spheres) can have a different topology.
+		geo.set_meta(&"deco_shape",kind)
 		models[key] = geo
 	var basis := Basis.from_euler(ang) if orient==Quaternion.IDENTITY else Basis(orient)
 	var placement := Transform3D(basis.scaled_local(d),p)
@@ -169,24 +172,29 @@ static func lamp(root: Node3D,p: Vector3,c: String,energy: float,r: float,shadow
 
 # Bound the submission footprint. A single spoon in a shadow cube should
 # never drag every table, light fitting and pipe on both floors into six passes.
-# Ordinary matte pieces differ only by tint. Godot multiplies the instance
-# colour into the vertex colour, keeping the original materials for everything
-# textured, emissive or metallic.
-static var matte := {}
+# Normalized fittings with the same finish differ only by tint. Batch within
+# one spatial cell or animated pivot, never across independently moving bones.
+static var finishes := {}
 static func palette(model: PrimitiveMesh) -> PrimitiveMesh:
+	if not model.has_meta(&"deco_shape"): return model
 	var material_3d := model.material as StandardMaterial3D
-	if not material_3d or material_3d.emission_enabled or material_3d.albedo_texture or material_3d.metallic>0. or not is_equal_approx(material_3d.roughness,.71):
+	if not material_3d or material_3d.emission_enabled: return model
+	var key: String=model.get_meta(&"deco_shape")
+	if material_3d.metallic>0.:
+		if not is_equal_approx(material_3d.metallic,.57) or not is_equal_approx(material_3d.roughness,.32): return model
+		key+="-metal"
+		if material_3d.albedo_texture:
+			key+=str(material_3d.albedo_texture.get_instance_id())
+	elif material_3d.albedo_texture or not is_equal_approx(material_3d.roughness,.71):
 		return model
-	var key := model.get_class()
-	if model is CylinderMesh and model.top_radius<.01: key = "Cone"
-	if not matte.has(key):
+	if not finishes.has(key):
 		var copy: PrimitiveMesh = model.duplicate()
 		var base: StandardMaterial3D = material_3d.duplicate()
 		base.albedo_color = Color.WHITE
 		base.vertex_color_use_as_albedo = true
 		copy.material = base
-		matte[key] = copy
-	return matte[key]
+		finishes[key] = copy
+	return finishes[key]
 
 static func collect(groups: Dictionary,cell: float,xform: Transform3D,source: Mesh) -> void:
 	var grid := Vector3i.ZERO
@@ -194,7 +202,7 @@ static func collect(groups: Dictionary,cell: float,xform: Transform3D,source: Me
 		grid = Vector3i(floori(xform.origin.x/cell),0,floori(xform.origin.z/cell))
 	if not groups.has(grid): groups[grid] = {}
 	var local: Dictionary = groups[grid]
-	var model := palette(source) if cell>0 and source is PrimitiveMesh else source
+	var model := palette(source) if source is PrimitiveMesh else source
 	if not local.has(model): local[model] = []
 	local[model].append([xform,source])
 
