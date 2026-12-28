@@ -11,6 +11,7 @@ const HARM := [12,7,10,14,25,15,19,6,16]
 var kind := 0
 var team := MatchRules.Team.MOB
 var guarding := false
+var warning := 0.
 var freezing := 0.
 var swarm := 0.
 var vulnerable := 0.
@@ -25,6 +26,7 @@ func heavy() -> bool:
 func angered(s: Node) -> void:
 	if not guarding: return
 	guarding=false
+	warning=0.
 	cooldown=1.42
 	s.fx("steamcry",position)
 	s.notify(0,"Защитник заметил угрозу")
@@ -289,7 +291,9 @@ func visual(dt: float,client: bool) -> void:
 	rig.rotation.z = sin(stun*51)*.084 if stun>0 else 0.
 
 func report() -> Array:
-	return [kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured,wound,focused,armour,guarding,freezing,swarm,vulnerable]
+	var row: Array=[kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured,wound,focused,armour,guarding,freezing,swarm,vulnerable]
+	if warning>0.: row.append(warning)
+	return row
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
@@ -308,7 +312,8 @@ func receive(row: Array,first: bool) -> void:
 	wound = row[13]
 	focused = row[14]
 	armour = row[15]
-	if row.size()==20:
+	warning=row[20] if row.size()>20 else 0.
+	if row.size()>=20:
 		guarding=row[16]
 		freezing=row[17]
 		swarm=row[18]

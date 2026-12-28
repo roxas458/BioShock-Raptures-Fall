@@ -37,26 +37,85 @@ func build(l: Node) -> void:
 	D.box(notice,Vector3.ZERO,Vector3(1.43,.57,.047),"wood")
 	D.sign_text(notice,Vector3(0,.0,.04),"CLOSED",.193,"ivory")
 	inside=D.pivot(self)
+	# Revolved glass with flared lips, printed bands, bevelled heels and
+	# corks. Three shared rest meshes, grouped by the batch at the end.
+	var flasks:=[bottle("163b35"),bottle("57331a"),bottle("33222b")]
 	for j in 3:
 		var y:=1.61+j*.49
 		D.box(inside,Vector3(0,y,.31),Vector3(3.57,.047,.397),"wood")
-		for i in 15:
+		D.box(inside,Vector3(0,y-.017,.52),Vector3(3.54,.013,.024),"brass")
+		for i in 16:
 			if (i+3*j)%7==0 or (i>9 and j==2): continue
-			var x: float=(i-7)*.22
-			var h:=.22+.07*sin(8.7*i+2.6*j)
-			D.disc(inside,Vector3(x,y+.026+h*.5,.34),.081,h,["sea","wine","jade","leather"][(i+j*2)%4])
-			D.disc(inside,Vector3(x,y+.065+h,.34),.041,.079,"brass")
-			D.disc(inside,Vector3(x,y+.027+h*.5,.34),.083,.097,"ivory")
-	for i in 3:
-		var pack:=D.pivot(inside,Vector3(-.62+i*.41,1.223,.657),.08-.14*i)
-		D.box(pack,Vector3.ZERO,Vector3(.34,.27,.39),"white")
-		for size in [Vector3(.16,.047,.01),Vector3(.047,.16,.01)]:
-			D.box(pack,Vector3(0,0,.2),size,"rose")
-	D.box(inside,Vector3(1,1.34,.724),Vector3(1.1,.42,.072),"ink")
-	D.sign_text(inside,Vector3(1,1.36,.77),"FIRST AID",.154,"neon")
-	D.lamp(inside,Vector3(-.26,2.4,1.03),"ffbd72",2.69,3.69)
+			var n:=MeshInstance3D.new()
+			inside.add_child(n)
+			n.mesh=flasks[(i/4+j)%3]
+			n.position=Vector3((i-7.5)*.212,y+.024,.348+.042*sin(i*3.+j))
+			var width:=.91+.14*sin(i*.49+j)
+			n.scale=Vector3(width,.91+.19*sin(8.7*i+2.6*j),width)
+		for k in 3:
+			var ix:=1.12*(k-1)
+			D.box(inside,Vector3(ix,y,.531),Vector3(.53,.095,.032),"brass")
+			D.box(inside,Vector3(ix,y,.55),Vector3(.507,.078,.01),"ink")
+			D.sign_text(inside,Vector3(ix,y,.56),["GAUZE","SPIRITS","TONIC","CAMPHOR","IODINE","ETHER","QUININE","ALUM","RETURNS"][j*3+k],.046,"ivory")
+	for i in 2:
+		var pack:=D.pivot(inside,Vector3(-.84+i*.59,1.205,.606),.12-.25*i)
+		D.box(pack,Vector3.ZERO,Vector3(.51,.227,.385),"hide")
+		D.box(pack,Vector3.UP*.096,Vector3(.523,.055,.403),"iron")
+		D.box(pack,Vector3(0,0,.196),Vector3(.189,.119,.012),"ivory")
+		for size in [Vector3(.101,.033,.01),Vector3(.033,.101,.01)]:
+			D.box(pack,Vector3(0,0,.204),size,"rose")
+		for side in [-1,1]:
+			D.box(pack,Vector3(.197*side,0,0),Vector3(.027,.237,.398),"gilt")
+			D.box(pack,Vector3(.197*side,.043,.206),Vector3(.06,.076,.014),"brass")
+			D.box(pack,Vector3(.197*side,.038,.216),Vector3(.035,.021,.012),"ink")
+			D.rod(pack,Vector3(.095*side,.11,0),Vector3(.095*side,.18,0),.012,"steel")
+		D.rod(pack,Vector3(-.1,.18,0),Vector3(.1,.18,0),.018,"leather")
+	var bell:=D.pivot(inside,Vector3(.214,1.092,.81))
+	D.disc(bell,Vector3.ZERO,.121,.023,"iron")
+	D.ball(bell,Vector3.UP*.047,Vector3(.217,.168,.217),"brass")
+	D.disc(bell,Vector3.UP*.136,.008,.057,"steel")
+	D.disc(bell,Vector3.UP*.16,.043,.009,"gilt")
+	D.box(inside,Vector3(1,1.32,.724),Vector3(1.11,.42,.072),"brass")
+	D.box(inside,Vector3(1,1.32,.768),Vector3(1.056,.375,.026),"patina")
+	D.sign_text(inside,Vector3(1,1.365,.786),"FIRST AID",.14,"neon")
+	D.sign_text(inside,Vector3(1,1.206,.786),"ON DUTY",.061,"ivory")
+	D.lamp(inside,Vector3(-.42,2.52,1.05),"ffd391",1.58,3.54)
 	D.batch(inside)
 	inside.visible=false
+
+static func bottle(hex: String) -> ArrayMesh:
+	# Profile entries give the height, radius and finish of the next strip.
+	var rings:=[
+		[0.,.061,0],[.008,.076,0],[.019,.08,0],[.033,.079,0],[.056,.079,1],
+		[.061,.079,2],[.071,.079,1],[.123,.079,2],[.129,.079,1],[.138,.079,2],
+		[.143,.079,1],[.171,.079,0],[.21,.079,0],[.226,.075,0],[.247,.057,0],
+		[.264,.033,0],[.271,.029,0],[.305,.029,0],[.31,.036,0],[.322,.036,0],
+		[.326,.024,3],[.349,.026,3],[.349,0.,3]]
+	var colours:=[Color(hex),Color("e0c59d"),Color("802713"),Color("90603d")]
+	var tool:=SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat:=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.roughness=.235
+	mat.metallic=.16
+	tool.set_material(mat)
+	for j in rings.size()-1:
+		var a: Array=rings[j]
+		var b: Array=rings[j+1]
+		var lift: float=a[1]-b[1]
+		var rise: float=b[0]-a[0]
+		for k in 17:
+			var t:=k*TAU/16.
+			var out:=Vector3(sin(t),0,cos(t))
+			var norm: Vector3=(out*rise+Vector3.UP*lift).normalized()
+			for ring: Array in [a,b]:
+				tool.set_normal(norm)
+				tool.set_color(colours[a[2]].srgb_to_linear())
+				tool.add_vertex(out*ring[1]+Vector3.UP*ring[0])
+			if k:
+				var v:=j*34+(k-1)*2
+				for ix in [v,v+1,v+2,v+2,v+1,v+3]: tool.add_index(ix)
+	return tool.commit()
 
 func refresh(w: Survival,eye: Camera3D) -> void:
 	if not eye: return

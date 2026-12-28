@@ -1,52 +1,56 @@
-# Rapture’s Fall · By Proxy
+# Rapture’s Fall · King Street
 
-**0.4.0 Alpha · Windows x64 · Single player and up to four people in co-op**
+**0.4.0-S1 Alpha · Survival for 1–4 players · Windows x64**
 
-Rapture, 1960. Three officers have disappeared from King Street. Every seven minutes one of them calls in. “Rain’s stopped,” says Harry Hall. His wife made that recording a year ago, in their kitchen, the day someone finally fixed the pipes.
+[Russian guide](README.md) · [Credits and licences](THIRD_PARTY.md)
 
-Four rank-and-file Ryan Security officers get orders to bring their colleagues back. The hospital has an admission form signed by four witnesses. Each print on the page belongs to a member of your patrol.
+March 1959. The line to headquarters has gone dead. Your shift at the Orpheus has forty tenants to account for and a boat to catch. Someone at the Evening Courier has already printed their names in the obituaries.
 
-Eight chapters take place in one continuous district. Investigate the cinema reels, decide who gets access to the security network and choose what goes on air. Dispatch reports and intercepted calls tell you what is happening outside the district. You never meet Jack.
+![The St. Helen outpatient entrance](docs/screens/S1-Clinic.png)
 
-## Start the game
+## Your first shift
 
-Unzip the entire Windows package. If you have the two smaller archives labelled 1-Game and 2-Data, extract both into the same folder. Keep RapturesFall.exe and RapturesFall.pck together. Run the EXE for Vulkan or Compatibility.bat for OpenGL. The executable is unsigned. Allow time for the driver to prepare shaders on first launch.
+1. Extract the entire archive to a fresh folder. Keep **RapturesFall.exe** and **RapturesFall.pck** together. Start the EXE for Vulkan or use **Compatibility.bat** for OpenGL.
+2. Choose English or Russian for the interface and subtitles separately under **Settings**. Nina Hall's recordings are in Russian. Signs in the city are in English.
+3. Choose **New game** for solo play or **Host game** for a group. Choose three, six, ten or endless waves, a difficulty level and friendly fire. Select **Start shift**.
+4. You can explore the district before the first attack. The bench on the hotel balcony sells weapons, ammunition and upgrades for cash. Spend ADAM at the gene station.
+5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
+6. In a finite shift, reach the green lights at Pier 9 within three minutes of the final wave. All survivors must stay on the platform together for three seconds.
 
-To switch languages from the Russian menu, go to **Настройки → Язык и субтитры**. Change the first row for the interface and the second for dialogue. Keep captions on to read conversations. Nina’s eight diaries have Russian voice recordings with optional English captions. Other conversations are subtitled. In-world signs stay in English.
+## Field notes
 
-Choose New Game to play alone. Press Space to skip the opening. Talk to Nina at the desk. Hold Tab to see the route in gold and optional cases in teal. Use the arrow keys while holding Tab to read case notes, recordings and past conversations. Follow the sound of the phone in the west suite. You can finish all four cases before going on air, even if you are playing alone.
+- **St. Helen.** After the first wave, retrieve the medical parcel and deliver it to the hotel desk. Look for PHARMACY between the two brass arches. Each guard can now receive up to 35 health and 40 EVE per wave. Using it during preparation spends the dose for the coming fight. The flooded tiles under the leak conduct electricity.
+- **Finch’s Winter Garden.** Look behind the Mason laundry or enter from the post office. Use the gramophone beneath the clock, wait for the recording to end, then turn the record over. Two staircases lead to the gallery. You can take turns guarding the live microphone or pay for passage off the books. Read the last page of the journal for a clue.
+- **The precinct and printworks.** Open a pressure door west of the pumps or docks. Compare the upstairs record with the letter behind the press before choosing a printing plate.
+- **Diving suits.** Yellow means the guardian is peaceful. Pulsing amber is your chance to step back. Staying too close or hitting the guardian starts a fight. Blue marks a brief weak point.
+- **AIR POST.** Aim at the left tray for medical supplies, right for ammunition for your current gun. Use **E** to order and to collect. A delivery takes 12 seconds. Shock the panel to cut the remaining time to one second. Excess stock stays on the tray. Each of the nine machines offers one free order to the squad. Once empty, it recharges in 45 seconds. Reorders cost $32. Paid orders stop during a power or trading outage.
+- **Defences.** Board a marked entrance, set an electric trap or convert the camera network. The hotel generator restores power. Repair a trading fault at the front desk.
 
-Listen to the sound fragments by aiming at the reels in the Rex. In the Bell Exchange listen for someone breathing. Three extra cases start with a letter near Mason House, an orderly in St Helen’s, and a call on line nine. Their outcomes change the ambush, supplies and the circuits protecting the pier or the studio. The first officer to act decides these smaller cases. Major decisions use five votes.
+![The Winter Garden clock](docs/screens/S1-Garden.png)
 
-Watch the gun housings after dispatch goes silent. Green lamps mean friendly fire support. Red lamps mean the guns have orders to stop you. Keep low at a distance, use cover or shoot out the lens. Completing all four personal files and keeping the ledger opens a peaceful path through the studio.
+## Playing together
 
-The shotgun and rifle start empty. Supplies arrive during the shift. Explore for extra cash and ammunition. Crouch to slip behind enemies. Water slows you down and spreads electricity.
+Use the same build on all computers. The host chooses the number of seats in **Settings → Co-op**, including the host. Guests use **Join game**, enter the host's address and press Enter. ENet uses UDP port 24558. For remote play the host must be reachable directly or via a shared virtual LAN. The address 127.0.0.1 points to your own computer.
 
-The two gauges show your health and EVE. Numbers beside them count first aid kits and injections. Pick a power with Z/X/C to raise your left hand. Press a weapon number to switch back without firing. Cash appears when the balance changes, in the journal and at vending machines.
-
-## Co-op
-
-Use matching builds. The host can set a total of two to four players in Settings. Start a hosted session. The three guests can join by entering the host’s IP address. ENet uses UDP 24558 and needs a reachable address, such as a LAN or a shared virtual network. There is no matchmaking or host migration.
-
-Press **B** to mark a spot for eight seconds. Look for your patrol number on the map and in the world. The red cross shows a wounded officer and a countdown. Get close and press E to help.
-
-Any officer can interact with the cast or complete an objective. Looted containers, evidence, and decisions are shared. Inventories are individual. Vote using G or H. The first vote starts a 30-second timer. If everyone votes, the outcome is immediate. Ties favour G. The game continues while the network menu is open.
-
-Press E at a Vita-Chamber in the hospital or old port to set the patrol’s respawn position until the next story checkpoint. Press F5 to save in single player or as host. The two modes use separate slots. Use F9 from the main menu to resume single player. To resume co-op the host selects **Load Game → Resume co-op** and guests reconnect **in the original order**. Positions and inventories belong to slots. A pending vote restarts. The new slots are proxy-04.sav and proxy-04-team.sav. Earlier saves stay with their original campaigns.
+Late joins are supported. A returning player can reclaim a reserved seat and equipment. Help a downed officer before their timer runs out. Fallen officers return after a successful defence. The game continues while a network player opens a menu. The session ends if the host leaves.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | WASD, Shift, Ctrl, Space | Move, sprint, crouch, jump |
-| Mouse, left click, middle button | Look, attack, aim |
-| 1–5, wheel, R | Switch weapons, reload |
-| Right click, Q, Z/X/C | Use, cycle, select shock, fire or telekinesis |
-| E, T | Interact or revive, bandage a teammate with your kit |
+| Left click, middle click, R | Attack, aim, reload |
+| 1–5, wheel | Select a weapon |
+| Right click, Q, Z / X / C | Cast, cycle, select electricity / fire / telekinesis |
 | F, V | First aid, EVE |
-| Tab and arrows | Map, personal cases, recordings and dialogue |
-| B | Mark a location for the squad |
-| G, H | Vote |
-| Esc | Back or pause in solo |
+| E, T | Use or revive, spend a kit on a teammate |
+| J, K, L | Pass reserve ammunition, a kit or EVE to the teammate in your sights |
+| G, B | Toggle ready, mark a position for eight seconds |
+| Hold Tab, left / right | Read and turn journal pages |
+| F5, Esc | Save during preparation, open the menu |
 
-This unofficial alpha has 56 story events, 18 connected map areas and five endings. A bot following a direct route takes about 18 minutes of simulated time. Human play time has yet to be measured. The campaign is considerably shorter than the 12–16 hour target. Most exterior towers are scenery. Character animation and facial movement are stylised. Four-process loopback tests do not establish internet performance. See [the build guide](README.md) and [credits](THIRD_PARTY.md).
+## Save files and verification
+
+A living host or solo player can press **F5** during preparation once explosive hazards have cleared. **Load Game → Continue** resumes a solo shift. **Resume co-op** starts a host session for guests to rejoin. The two saves are survival-04.sav and survival-04-team.sav under %APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall. Earlier campaign saves stay separate.
+
+The project uses Godot 4.7.2. Run **bash tests/verify-survival.sh** from the project directory for local game and network checks, **bash tests/package.sh** with matching export templates for a Windows archive. The tests use separate profiles and local UDP ports 24558 through 24561. They do not measure performance on physical gaming hardware. There is no public matchmaker, relay service or host migration.

@@ -21,6 +21,8 @@ var search:=0.
 var reach:=0.
 var winding:=0.
 var faceglass:=ShaderMaterial.new()
+var warding:=0.
+var caution:=false
 
 func track_child(f: Splicer,dt: float) -> void:
 	var game:=f.get_parent()
@@ -28,10 +30,15 @@ func track_child(f: Splicer,dt: float) -> void:
 		var rest:=child.global_transform
 		child.top_level=true
 		child.global_transform=rest
+	if caution!=(f.warning>0.):
+		caution=f.warning>0.
+		sample_at=0.
 	if time>=sample_at or side_goal==Vector3.INF:
 		sample_at=time+.125
 		var waist:=f.global_position+Vector3.UP*.8
-		for offset: Vector3 in [Vector3(1.34,0,-.58),Vector3(-1.28,0,-.34),Vector3(.32,0,1.26),Vector3(.72,0,-.07)]:
+		var choices:=[Vector3(1.34,0,-.58),Vector3(-1.28,0,-.34),Vector3(.32,0,1.26),Vector3(.72,0,-.07)]
+		if caution: choices.push_front(Vector3(.99,0,1.12))
+		for offset: Vector3 in choices:
 			var dest:=f.to_global(offset)
 			var ground: Dictionary=game.ray(dest+Vector3.UP*.76,dest-Vector3.UP*.87,1)
 			if ground.is_empty() or ground.normal.y<.64: continue
@@ -52,7 +59,7 @@ func track_child(f: Splicer,dt: float) -> void:
 	var speed:=minf(2.85,previous.distance_to(child.global_position)/maxf(dt,.001))
 	var stop:=speed<.13 and f.speed<.18
 	var settle:=smoothstep(1.72,2.38,fmod(time,9.3))*(1.-smoothstep(4.3,4.87,fmod(time,9.3)))
-	search=move_toward(search,settle if stop else 0.,dt*2.31)
+	search=move_toward(search,settle if stop and not caution else 0.,dt*2.31)
 	var face:=atan2(-delta.x,-delta.z) if speed>.13 else f.rotation.y+.18*sin(time*1.41)
 	child.rotation.y=lerp_angle(child.rotation.y,face,minf(1.,dt*7.))
 	child.pose(dt,speed*1.41,search>.52,false,-1,-.15-.36*search)
@@ -315,13 +322,15 @@ func animate(f: Splicer,dt: float) -> void:
 		rotor.position.y=1.34+.096*sin(time*4.)-minf(1.19,f.tomb*3.4)
 		rotor.rotation.z=.13*sin(time*2.7)+minf(f.tomb,1.65)
 	if not child: return
-	var state:=0 if f.guarding else (2 if f.vulnerable>0. else 1)
+	var state:=(3 if f.warning>0. else 0) if f.guarding else (2 if f.vulnerable>0. else 1)
 	if last_state!=state:
 		last_state=state
-		visor.light_color=Color(["ffe62f","ff3219","70dbff"][state])
+		visor.light_color=Color(["ffe62f","ff3219","70dbff","ff800d"][state])
 		faceglass.set_shader_parameter("tint",visor.light_color)
+		faceglass.set_shader_parameter("caution",state==3)
 		faceglass.set_shader_parameter("surge",1. if state==2 else .0)
 		for lens in ports: lens.material_override=faceglass
+	warding=move_toward(warding,1. if f.warning>0. else 0.,dt*3.4)
 	if f.kind==4:
 		winding=move_toward(winding,1.8 if f.guarding else (31. if f.vulnerable>1.82 else 14.),dt*47.)
 		bit.rotation.y+=dt*winding
@@ -371,5 +380,5 @@ func brace(f: Splicer) -> void:
 		r.rotate_joint(leg,swing*side*.78+.23,0.,.104*side)
 		r.rotate_joint(leg+1,-.38-maxf(0.,cos(r.step)*side)*r.swing*.62)
 		r.rotate_joint(leg+2,.16,side*.11,-.1*side)
-		r.rotate_joint(arm,.22+(.56*reach if j else -.14*reach)-swing*side*.36+.34*recoil,0.,(.44-.17*reach)*side)
+		r.rotate_joint(arm,.22+(.98*warding if not j else 0.)+(.56*reach if j else -.14*reach)-swing*side*.36+.34*recoil,0.,(.44-.17*reach)*side)
 		r.rotate_joint(arm+1,(.91 if j else .38)+r.kick*.24-.29*winding_back,0.,-.54*side)

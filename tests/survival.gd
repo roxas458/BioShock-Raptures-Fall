@@ -53,6 +53,7 @@ func _ready() -> void:
 		await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 		await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
 	elif "suits" in args: await guardian_frames(g)
+	elif "guarding" in args: await guarding(g)
 	elif "grounding" in args: await grounding(g)
 	elif "tour" in args: await tour(g)
 	elif "patrol" in args: await patrol(g)
@@ -477,8 +478,10 @@ func tour(g: Session) -> void:
 	await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 	await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
 	check(g.level.dressing_layer.is_visible_in_tree() and not g.level.scenery.is_visible_in_tree(),"Supplies still visible from the press, distant garden culled")
-	g.watch.packages=3
+	g.watch.air=0.
 	await frame_at(g,Vector3(-40.66,0,-19.05),Vector3(-40.84,1.92,-23.28),"shutter")
+	g.watch.packages=1
+	check(await access(g,"parcel",0) and await access(g,"desk",-1) and g.watch.packages==3,"Pharmacy opened by handing over supplies")
 	g.watch.time+=2.
 	await frame_at(g,Vector3(-41.69,0,-20.71),Vector3(-41.26,1.54,-23.31),"pharmacy")
 	check(g.level.post.pharmacy.inside.visible and g.level.post.pharmacy.grille.scale.y<.14,"Counter opens in the rendered scene")
@@ -570,6 +573,10 @@ func guardian_frames(g: Session) -> void:
 	f.special_model.time=2.62
 	await ticks(16)
 	await capture("kneel")
+	f.brain.decision=0.
+	await ticks(13)
+	check(f.guarding and f.warning>0. and f.special_model.last_state==3,"Visual warning before charge")
+	await capture("warning")
 	f.angered(g)
 	await ticks(6)
 	await capture("defend")
@@ -623,3 +630,29 @@ func grounding(g: Session) -> void:
 	suit.animate(f,1./60.)
 	check(suit.last_state==2 and suit.faceglass.get_shader_parameter("surge")==1.,"Exposed visor feedback")
 	OS.unset_environment("CHECK_SKINS")
+
+func guarding(g: Session) -> void:
+	var p:=g.me
+	var b:=g.spawn(4,Vector3(-29.21,.08,-20.4))
+	var other:=g.join_player(197,1)
+	p.position=Vector3(-29,.04,-14.5)
+	b.seek_id=p.uid
+	other.position=Vector3(-29.38,.04,-16.39)
+	await ticks(29)
+	check(b.guarding and b.warning>0. and b.brain.target==197,"Closest player gets a warning instead of the old target")
+	var copy:=g.spawn(4,Vector3(-52,.06,47))
+	var msg:=b.report()
+	copy.receive(msg,true)
+	check(copy.guarding and copy.warning==b.warning,"Guard warning reaches remote copy")
+	copy.receive(msg.slice(0,20),true)
+	check(copy.guarding and copy.warning==0.,"Older snapshots clear an active warning")
+	g.foes.erase(copy.eid)
+	copy.queue_free()
+	other.position=Vector3(-31,.05,-14.3)
+	await ticks(27)
+	check(b.guarding and b.warning==0.,"Backing out prevents an attack")
+	other.position=Vector3(-29.38,.04,-16.39)
+	await ticks(81)
+	check(b.guarding and b.warning>0.,"A new approach has its full grace period")
+	await ticks(42)
+	check(not b.guarding and b.warning==0.,"Ignoring the warning triggers defence")

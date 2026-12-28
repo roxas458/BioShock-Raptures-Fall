@@ -2615,3 +2615,6 @@ msgstr "You've already received treatment this wave"
 
 msgid "Здоровье и ЕВА уже полны"
 msgstr "Health and EVE are full"
+
+msgid "Отступите от Сестрички"
+msgstr "Step away from the little girl"

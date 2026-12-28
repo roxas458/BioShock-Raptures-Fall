@@ -9,6 +9,8 @@ var dodge := 0.
 var hide := 0.
 var cover := Vector3.INF
 var guard_time := 0.
+const WARNING_SECONDS:=1.75
+var warn_cooldown:=0.
 var board := -1
 var target := 0
 var sight := false
@@ -19,6 +21,7 @@ func scan(f: Splicer,s: Node) -> void:
 	var selected: Resident
 	var had_sight:=sight
 	sight=false
+	f.focused=false
 	for p: Resident in s.players.values():
 		if p.life!=Resident.Life.ALIVE: continue
 		var distance:=p.position.distance_to(f.position)
@@ -26,19 +29,20 @@ func scan(f: Splicer,s: Node) -> void:
 		var weight:=distance+(.0 if visible else 26.)- (3.3 if p.uid==target else 0.)
 		if p.uid==f.seek_id: weight-=2.2
 		if f.kind in [2,3] and p.hp<40: weight-=4.
+		# A neutral suit protects the passage. Don't let an old chase target
+		# distract it from a different officer standing right in front of it.
+		if f.guarding: weight=distance if visible else distance+40.
 		if weight<priority:
 			priority=weight
 			selected=p
 			sight=visible
-		f.focused=not f.guarding and (visible or distance<12.)
+		if not f.guarding and (visible or distance<12.): f.focused=true
 	if not selected:
 		target=0
 		return
 	target=selected.uid
 	if sight:
 		f.alert(selected.position)
-		if f.guarding and selected.position.distance_to(f.position)<4.8:
-			f.angered(s)
 		if not had_sight and not f.guarding:
 			for ally: Splicer in s.foes.values():
 				if ally!=f and ally.hp>0 and not ally.guarding and ally.position.distance_squared_to(f.position)<64.:
@@ -49,6 +53,20 @@ func scan(f: Splicer,s: Node) -> void:
 		dodge=.39
 	if f.kind in [1,3,5] and f.hp*2<f.limit and hide< -2. and f.cooldown>.4:
 		find_cover(f,selected,s)
+
+func protect(f: Splicer,s: Node,p: Resident,dt: float) -> void:
+	warn_cooldown=maxf(0.,warn_cooldown-dt)
+	# Briefly crossing the line gives a warning. Stepping back cancels
+	# the countdown. A direct hit still provokes an immediate response.
+	if not p or not sight or p.life!=Resident.Life.ALIVE or f.position.distance_squared_to(p.position)>=23.04:
+		f.warning=0.
+		return
+	if f.warning<=0. and warn_cooldown<=0.:
+		s.fx("bellows",f.position+Vector3.UP)
+		s.notify(p.uid,"Отступите от Сестрички")
+		warn_cooldown=3.5
+	f.warning+=dt
+	if f.warning>=WARNING_SECONDS: f.angered(s)
 
 func find_cover(f: Splicer,p: Resident,s: Node) -> void:
 	var nav=s.get_world_3d().navigation_map
@@ -121,6 +139,7 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 	var p: Resident=s.players.get(target)
 	var heading:=Vector3.ZERO
 	f.mind=Splicer.Mind.LISTEN
+	if f.guarding: protect(f,s,p,dt)
 	if f.guarding:
 		guard_time+=dt
 		if p:
@@ -138,7 +157,7 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 			drive=heading
 			f.rotation.y=lerp_angle(f.rotation.y,atan2(-gaze.x,-gaze.z),minf(1.,dt*5.))
 		# A pair left in peace can withdraw once the rest of the raid is over.
-		if guard_time>10. and s.watch.roster.is_empty():
+		if guard_time>10. and f.warning<=0. and s.watch.roster.is_empty():
 			var safe:=true
 			for other: Splicer in s.foes.values():
 				if other.hp>0 and not other.guarding: safe=false

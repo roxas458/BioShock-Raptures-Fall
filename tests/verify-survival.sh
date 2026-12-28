@@ -22,7 +22,7 @@ for test in mechanics persistence trial; do
   run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
 done
 if [[ -f tests/survival.tscn ]]; then
-  for test in features garden grounding patrol; do
+  for test in features garden grounding guarding patrol; do
     run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
   done
   if [[ -f tests/party.sh ]]; then run party bash tests/party.sh loss; fi
