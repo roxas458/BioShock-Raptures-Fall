@@ -14,6 +14,42 @@ var warn_cooldown:=0.
 var board := -1
 var target := 0
 var sight := false
+var charging_target := 0
+var doses := 2
+
+func aid(f: Splicer,s: Node) -> void:
+	if f.kind!=Splicer.Kind.ORDERLY or doses<=0 or f.special>0. or f.stun>0. or f.swarm>0. or f.freezing>0.: return
+	var patient: Splicer
+	var deficit:=0
+	var from:=f.position+Vector3.UP*1.25
+	for ally: Splicer in s.foes.values():
+		if ally==f or ally.team!=f.team or ally.hp<=0 or ally.heavy() or ally.kind in [Splicer.Kind.ORDERLY,Splicer.Kind.DRONE]: continue
+		if ally.hp*4>=ally.limit*3 or ally.limit-ally.hp<=deficit or ally.position.distance_squared_to(f.position)>56.25: continue
+		if not s.ray(from,ally.position+Vector3.UP*1.1,1|8|32).is_empty(): continue
+		deficit=ally.limit-ally.hp
+		patient=ally
+	if patient:
+		doses-=1
+		patient.hp=mini(patient.limit,patient.hp+46)
+		f.special=7.1
+		f.cooldown=maxf(.96,f.cooldown)
+		f.vulnerable=.92
+		s.fx("suture",from,patient.position+Vector3.UP*1.1,-f.eid)
+
+# A welder must keep the original target in range for the whole wind-up.
+# Breaking line of sight, freezing or stunning it wastes the charge.
+func charge(f: Splicer,s: Node,p: Resident) -> void:
+	if charging_target==0: return
+	var from:=f.position+Vector3.UP*1.35
+	if not p or p.uid!=charging_target or p.life!=Resident.Life.ALIVE or f.stun>0. or f.freezing>0. or f.swarm>0. or p.position.distance_squared_to(f.position)>144. or not s.ray(from,p.eye(),1|8|32).is_empty():
+		f.vulnerable=0.
+		f.cooldown=1.86
+		charging_target=0
+	elif f.vulnerable<=0.:
+		s.attack(f,p,from)
+		f.cooldown=Splicer.GAP[f.kind]
+		charging_target=0
+
 
 func scan(f: Splicer,s: Node) -> void:
 	var origin:=f.position+Vector3.UP*1.35
@@ -44,6 +80,11 @@ func scan(f: Splicer,s: Node) -> void:
 	if sight:
 		f.alert(selected.position)
 		if not had_sight and not f.guarding:
+			if selected.position.distance_squared_to(f.position)<289.:
+				if f.kind in [0,6]: f.call_out(s,"rasp")
+				elif f.kind in [1,11]: f.call_out(s,"cough")
+				elif f.kind in [3,10]: f.call_out(s,"sputter")
+				elif f.kind==2: f.call_out(s,"shriek")
 			for ally: Splicer in s.foes.values():
 				if ally!=f and ally.hp>0 and not ally.guarding and ally.position.distance_squared_to(f.position)<64.:
 					ally.alert(selected.position)
@@ -82,7 +123,7 @@ func find_cover(f: Splicer,p: Resident,s: Node) -> void:
 	hide=0.
 
 func steer(f: Splicer,s: Node,p: Resident,dist: float,line: Vector3) -> Vector3:
-	var ranged:=f.kind in [1,3,5,7,8]
+	var ranged:=f.kind in [1,3,5,7,8,Splicer.Kind.WELDER]
 	var origin:=f.position+Vector3.UP*1.29
 	var side:=line.cross(Vector3.UP).normalized()*(1. if f.eid%2 else -1.)
 	var destination:=f.memory
@@ -121,6 +162,8 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 	f.special-=dt
 	f.nav_delay-=dt
 	f.vulnerable=maxf(0.,f.vulnerable-dt)
+	f.deflect_until-=dt
+	f.voice_rest-=dt
 	if f.burn>0 or f.swarm>0:
 		f.tick-=dt
 		f.burn=maxf(0.,f.burn-dt)
@@ -131,12 +174,14 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 	var consider:=decision<=0.
 	if consider:
 		scan(f,s)
+		aid(f,s)
 		decision=.123+.018*(f.eid%5)
 		if last!=Vector3.INF and drive.length_squared()>.08 and f.position.distance_squared_to(last)<.015 and f.stun<=0. and f.freezing<=0.:
 			stuck+=decision
 		else: stuck=maxf(0.,stuck-decision*1.6)
 		last=f.position
 	var p: Resident=s.players.get(target)
+	charge(f,s,p)
 	var heading:=Vector3.ZERO
 	f.mind=Splicer.Mind.LISTEN
 	if f.guarding: protect(f,s,p,dt)
@@ -203,9 +248,17 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 			stuck=0.
 		elif sight and f.swarm<=0. and hide<=0. and dist<=Splicer.DIST[f.kind] and absf(f.position.y-p.position.y)<2.65:
 			f.mind=Splicer.Mind.STRIKE
-			if f.cooldown<=0:
-				s.attack(f,p,f.position+Vector3.UP*1.35)
-				f.cooldown=Splicer.GAP[f.kind]*(.78 if f.hp*2<f.limit and f.heavy() else 1.)
+			if f.cooldown<=0. and charging_target==0:
+				if f.kind==Splicer.Kind.WELDER:
+					charging_target=p.uid
+					f.vulnerable=1.28
+					s.fx("whine",f.position+Vector3.UP*1.34)
+				else:
+					s.attack(f,p,f.position+Vector3.UP*1.35)
+					f.cooldown=Splicer.GAP[f.kind]*(.78 if f.hp*2<f.limit and f.heavy() else 1.)
+					if f.kind==Splicer.Kind.BULWARK: f.vulnerable=1.16
+					if f.kind in [0,6]: f.call_out(s,"rasp")
+			if charging_target!=0 or (f.kind==Splicer.Kind.ORDERLY and f.vulnerable>0.): heading=Vector3.ZERO
 		if sight and f.special<=0 and f.swarm<=0.:
 			if f.kind==4 and dist>2.6 and dist<14:
 				f.shove=line*11.3
@@ -213,6 +266,7 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 				f.vulnerable=2.48
 				s.fx("wheels",f.position)
 			elif f.kind==2 and dist>2.3 and dist<8 and f.is_on_floor():
+				f.call_out(s,"shriek")
 				f.velocity.y=5.1
 				f.shove=line*5.61
 				f.special=3.41

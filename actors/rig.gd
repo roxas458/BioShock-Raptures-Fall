@@ -36,6 +36,7 @@ var identity := 0
 var actor := 0
 var neck: Node3D
 var muzzle: Node3D
+var field:=preload("res://actors/field_pose.gd").new()
 var lean := 0.
 var stance := 0.
 var knee := 0.
@@ -187,6 +188,7 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 				for j in 5: D.disc(coils,Vector3(s*.13,.23-.071*j,.231),.098,.023,"arc")
 				D.ball(attach(10 if s<0 else 13),Vector3.ZERO,Vector3(.264,.21,.275),"iron")
 		elif index==2: scale = Vector3(.94,.952,.94)
+	if not enemy and not civilian: field.uniform(neck,chest,belt,index)
 	D.batch(chest)
 	D.batch(belt)
 	chest.add_child(coils)
@@ -200,15 +202,9 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 func rotate_joint(i: int,x:=0.,y:=0.,z:=0.) -> void:
 	bones.set_bone_pose_rotation(i,Quaternion.from_euler(Vector3(x,y,z)))
 
-func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, pitch:=0.) -> void:
+func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, pitch:=0.,aim:=false,loading:=0.) -> void:
 	if not grip: return
-	if weapon!=gun_id:
-		if gun: gun.queue_free()
-		gun_id = weapon
-		if weapon>=0:
-			gun = Viewmodel.weapon_mesh(grip,weapon)
-			gun.position = Vector3(-.018,-.133,-.061)
-			gun.rotation.x = -1.63 if weapon else -.67
+	if weapon!=gun_id: field.equip(self,weapon)
 	breath += dt
 	step += dt*minf(13.,speed*3.93)
 	kick = maxf(0,kick-dt*3.9)
@@ -228,20 +224,21 @@ func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, p
 	var syllable := absf(sin(breath*12.7)*cos(breath*3.14))*pointing
 	lips.scale.y = .0024+.007*syllable
 	lips.position.y = -.002-.002*syllable
-	var height := .955-.292*knee-.045*absf(stride)+cycle*.004-.42*slump-.36*roll
+	var plant:=smoothstep(.0,.44,stance)*(1.-swing)*(1.-slump)
+	var height := .955-.019*plant-.292*knee-.045*absf(stride)+cycle*.004-.42*slump-.36*roll
 	bones.set_bone_pose_position(0,Vector3(.032*weight,height-.027*flinch,.24*slump+.28*roll))
 	rotate_joint(0,-1.47*roll,.16*stride,.063*weight+roll*(.09+.13*(identity%3)))
-	rotate_joint(1,(-.28 if hostile and kind==2 else (-.17 if hostile else -.024))-.115*age-.31*knee+.22*flinch-.35*slump+.41*roll+.016*cycle,-.29*stride-.04*stance+.33*flinch-.24*gesture,.15*flinch+.04*weight)
-	rotate_joint(2,.1*knee+pitch*.35+.09*gesture,-.17*stride)
-	rotate_joint(3,pitch*.45-.23*flinch+.035*cycle-.12*slump,.16*turn*(1.-stance)-.19*flinch+.12*gesture,-.102*gesture+.039*turn)
+	rotate_joint(1,(-.28 if hostile and kind==2 else (-.17 if hostile else -.024))-.115*age-.31*knee-.094*plant+.22*flinch-.35*slump+.41*roll+.016*cycle,-.29*stride-.04*stance+.33*flinch-.24*gesture,.15*flinch+.04*weight)
+	rotate_joint(2,.1*knee+pitch*.35+.09*gesture,-.17*stride-.18*plant)
+	rotate_joint(3,.096*plant+pitch*.45-.23*flinch+.035*cycle-.12*slump,.16*turn*(1.-stance)-.19*flinch+.12*gesture,-.102*gesture+.039*turn-.097*plant)
 	for i in 2:
 		var s := -1. if i==0 else 1.
 		var leg := 4+i*3
 		var arm := 10+i*3
 		var swing_leg := maxf(0.,cos(step)*s)*swing
-		rotate_joint(leg,stride*s+.14*swing+.46*swing_leg+.91*knee+1.01*slump-.62*roll,0.,s*.126*slump)
-		rotate_joint(leg+1,-.073-.99*swing_leg-1.69*knee-1.94*slump+1.47*roll)
-		rotate_joint(leg+2,-.18*stride*s-.09*swing+.39*swing_leg+.79*knee+.69*slump)
+		rotate_joint(leg,stride*s+.14*swing+.46*swing_leg+.91*knee+1.01*slump-.62*roll+plant*(.183-.125*s),s*.13*plant,s*(.126*slump+.121*plant))
+		rotate_joint(leg+1,-.073-.99*swing_leg-1.69*knee-1.94*slump+1.47*roll-.33*plant)
+		rotate_joint(leg+2,-.18*stride*s-.09*swing+.39*swing_leg+.79*knee+.69*slump+plant*(.147+.125*s),0.,-.12*s*plant)
 		var reach := (1.16 if i else .99)+pitch*.55+kick*.21
 		var drive := -.76*stride*s+.11+(kick*1.76 if i else 0.)+gesture*(1. if i else .24)
 		if civilian: drive += .038*cycle+.065*((actor+i)%3)
@@ -250,6 +247,7 @@ func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, p
 		rotate_joint(arm+1,.18+.21*swing+.48*gesture+.33*stance+.31*flinch,0.,-s*.24*stance)
 		rotate_joint(arm+2,-.08*stance-.39*gesture,.23*gesture*s,.38*gesture)
 		eyes[i].scale.y = .04+.96*smoothstep(.018,.087,absf(fmod(breath,3.8+.21*(identity%5))-.115))*(1.-.91*slump)*(1.-flinch*.62)
+	field.pose(self,dt,pitch,aim,loading,injured or fall>.02)
 
 func respirator(index: int) -> void:
 	D.ball(neck,Vector3(0,.009,-.092),Vector3(.159,.102,.107),"hide")

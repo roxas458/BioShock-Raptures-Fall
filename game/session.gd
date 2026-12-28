@@ -205,7 +205,7 @@ func deal_damage(target: Node,amount: int,attacker: int,drop_id: int) -> void:
 
 func attack(foe: Splicer,p: Resident,from: Vector3) -> void:
 	if not ray(from,p.eye(),1|8|32).is_empty(): return
-	var cue: String = ["pipe","revolver","pipe","flame","blast","gate","pipe","smg","rifle"][foe.kind]
+	var cue: String = ["pipe","revolver","pipe","flame","blast","gate","pipe","smg","rifle","clank","shock","pipe"][foe.kind]
 	var harm: int=Splicer.HARM[foe.kind]
 	if watch:
 		harm=roundi(harm*watch.rules.threat(watch.wave))
@@ -422,20 +422,25 @@ func notify(id: int,msg: String,arg: Variant=null) -> void:
 func remote_notice(msg: String,arg: Variant) -> void:
 	Events.notice.emit(msg,arg)
 
-func fx(cue: String,a: Vector3,b:=Vector3.ZERO,actor:=0,hit:=0) -> void:
-	play_fx(cue,a,b,actor,hit)
-	if mode=="host": play_fx.rpc(cue,a,b,actor,hit)
+func fx(cue: String,a: Vector3,b:=Vector3.ZERO,actor:=0,hit:=0,serial:=0) -> void:
+	play_fx(cue,a,b,actor,hit,serial)
+	if mode=="host": play_fx.rpc(cue,a,b,actor,hit,serial)
 
 @rpc("authority","call_remote","unreliable",1)
-func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
+func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int,serial: int) -> void:
 	fx_count += 1
 	var hand: Node3D=me.view.left if cue=="shock" and actor==uid and me and me.view else null
-	effects.show_fx(cue,a,b,hand)
-	if actor<0 and foes.has(-actor): foes[-actor].rig.kick = 1.
+	var barrel: Node3D
+	if actor<0 and foes.has(-actor):
+		var body: Rig=foes[-actor].rig
+		body.kick=1.
+		body.field.fire()
+		barrel=body.muzzle
 	if players.has(actor):
 		var p: Resident = players[actor]
-		if p.rig: p.rig.kick = 1.
 		if cue in Arsenal.SFX:
+			p.show_shot(serial)
+			if p.rig and p.rig.visible and p.rig.gun_id==Arsenal.SFX.find(cue): barrel=p.rig.muzzle
 			shots += 1
 			var kick: float=Arsenal.KICK[p.weapon]
 			if watch:
@@ -446,7 +451,10 @@ func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
 			if p.local:
 				p.view.recoil = 1.
 				if hit: p.hit_mark = .2
-		elif p.local: p.view.casting = 1.
+		else:
+			if p.local: p.view.casting=1.
+			if p.rig: p.rig.field.casting=1.
+	effects.show_fx(cue,a,b,hand,barrel)
 
 # One short-lived signal per patrol member, in host simulation time.
 const SIGNAL_SECONDS := 8.
@@ -507,7 +515,7 @@ func broadcast() -> void:
 	var residents := {}
 	var enemies := {}
 	var boxes := []
-	for p: Resident in players.values(): residents[p.uid] = p.report()
+	for p: Resident in players.values(): residents[p.uid] = p.report(true)
 	for f: Splicer in foes.values(): enemies[f.eid] = f.report()
 	for b: RigidBody3D in level.crates: boxes.append(b.transform)
 	sent_frames += 1
@@ -589,6 +597,8 @@ func _physics_process(dt: float) -> void:
 	if ambience_timer<=0.:
 		ambience_timer = randf_range(24.,41.)
 		Audio.play(["pressure","tug","breach"][randi()%3])
+	if me and me.inspection and (paused or shop or journal or watch.phase!=Survival.Phase.PREP or not Input.is_key_pressed(KEY_F6)):
+		me.inspect_body(false)
 	if me and not automated: inputs()
 	if mode!="client":
 		for slot: int in signals.keys():
@@ -728,6 +738,9 @@ func save_shift() -> void:
 
 func _input(e: InputEvent) -> void:
 	if saving: return
+	if e is InputEventKey and not e.echo and e.keycode==KEY_F6 and me and watch:
+		me.inspect_body(e.pressed and not paused and not shop and not journal and watch.phase==Survival.Phase.PREP)
+		return
 	if watch and not paused and not shop and not journal and e is InputEventKey and e.pressed and not e.echo and (e.keycode==KEY_G or e.physical_keycode==KEY_G):
 		command("ready")
 		return

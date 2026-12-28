@@ -17,7 +17,8 @@ var gear := Depot.new()
 var store := 0
 var team := MatchRules.Team.WATCH
 var drift := 0.
-var muzzle := 0.
+var inspection := false
+var shown_shot := 0
 var backoff := 0.
 var shot_count := 0
 var weapon := 1
@@ -155,6 +156,24 @@ func revive(respawn: bool,at:=Vector3.ZERO) -> void:
 	life = Life.ALIVE
 	timer = 0
 
+func inspect_body(enabled: bool) -> void:
+	if not local or enabled==inspection: return
+	inspection=enabled
+	if inspection and not rig:
+		rig=Rig.new()
+		add_child(rig)
+		rig.build(slot,false)
+	if rig: rig.visible=inspection
+	camera.position=Vector3.UP*(1.63-lean*.55)
+	view.visible=not inspection and life==Life.ALIVE
+
+func show_shot(serial: int) -> void:
+	if serial<=shown_shot: return
+	shown_shot=serial
+	if rig:
+		rig.kick=1.
+		rig.field.fire()
+
 func visual(dt: float,client: bool) -> void:
 	if client:
 		position = position.lerp(target,minf(1,dt*18)) if position.distance_to(target)<3 else target
@@ -165,8 +184,11 @@ func visual(dt: float,client: bool) -> void:
 	if stride>2.21:
 		stride = 0
 		Events.sound.emit("step",position)
-	if rig:
-		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch-.69*minf(1,reload_time))
+	if rig and rig.visible:
+		var duration: float=Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
+		var remaining:=reload_time/duration if duration>0. else 0.
+		rig.hit=clampf(flash*1.72,0.,1.)
+		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch,bool(buttons&InputFlag.AIM),remaining)
 	if camera:
 		var target_zoom := weapon>0 and reload_time<=0 and life==Life.ALIVE and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 		view.precision = move_toward(view.precision,1. if target_zoom else 0.,dt*5.8)
@@ -176,6 +198,17 @@ func visual(dt: float,client: bool) -> void:
 		camera.position.y = lerpf(camera.position.y,.47 if life!=Life.ALIVE else y,minf(1,16*dt))
 		camera.rotation.x = pitch+recoil
 		camera.rotation.z = lerpf(camera.rotation.z,.26 if life!=Life.ALIVE else 0.,minf(1,dt*6))
+		if inspection:
+			var offset:=Vector3(.68,.27,2.44)
+			var to:=eye()+global_basis*offset
+			var obstruction: Dictionary=get_parent().ray(eye(),to,1|8|32)
+			var room:=1. if obstruction.is_empty() else clampf((eye().distance_to(obstruction.position)-.21)/offset.length(),0.,1.)
+			rig.visible=room>.29
+			camera.position=Vector3.UP*y+(offset*room if rig.visible else Vector3.ZERO)
+			if rig.visible:
+				camera.look_at(eye()+direction()*8.)
+				view.visible=false
+				return
 		view.visible = life==Life.ALIVE
 		var wall: Dictionary=get_parent().ray(eye(),eye()+direction()*1.04,1|8)
 		var lower: float=1.-clampf(eye().distance_to(wall.position)-.05,0.,1.) if not wall.is_empty() else 0.
@@ -189,8 +222,11 @@ func visual(dt: float,client: bool) -> void:
 			view.right.rotation.x-=backoff*1.12
 			view.right.position.y-=backoff*.13
 
-func report() -> Array:
-	return [slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay,gear.pack(),power_delay]
+func report(network:=false) -> Array:
+	var row: Array=[slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay,gear.pack(),power_delay]
+	# Only snapshots carry these transient fields. Checkpoints retain their 20 entries.
+	if network: row.append_array([buttons&InputFlag.AIM,shot_count])
+	return row
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
@@ -217,3 +253,8 @@ func receive(row: Array,first: bool) -> void:
 	if row.size()>=20:
 		gear.unpack(row[18])
 		power_delay=row[19]
+	if row.size()>=22:
+		if not local: buttons=row[20]
+		shot_count=row[21]
+		if first: shown_shot=shot_count
+		elif not local: show_shot(shot_count)

@@ -130,13 +130,15 @@ static func weapon_mesh(root: Node3D,id: int) -> Node3D:
 		for z in [-.055,.052]: D.disc(cylinder,Vector3(0,0,z),.066,.006,trim,AXIS)
 		D.disc(g,Vector3(0,.045,-.265),.016,.181,"iron",AXIS)
 	elif id==2:
-		D.disc(g,Vector3(0,.019,-.24),.146,.108,"iron",AXIS)
-		D.disc(g,Vector3(0,.019,-.231),.117,.132,"brass",AXIS)
-		D.disc(g,Vector3(0,.019,-.231),.098,.136,"coal",AXIS)
+		var magazine:=D.pivot(g)
+		magazine.name="Cylinder"
+		D.disc(magazine,Vector3(0,.019,-.24),.146,.108,"iron",AXIS)
+		D.disc(magazine,Vector3(0,.019,-.231),.117,.132,"brass",AXIS)
+		D.disc(magazine,Vector3(0,.019,-.231),.098,.136,"coal",AXIS)
 		for i in 10: D.disc(g,Vector3(0,.083,-.32-.02*i),.044,.009,"iron",AXIS)
 		for i in 18:
 			var a := TAU*i/18
-			D.disc(g,Vector3(.112*cos(a),.019+.112*sin(a),-.161),.006,.012,"steel",AXIS)
+			D.disc(magazine,Vector3(.112*cos(a),.019+.112*sin(a),-.161),.006,.012,"steel",AXIS)
 		D.rod(g,Vector3(-.034,.095,.006),Vector3(-.103,.104,.006),.008,"steel")
 		D.ball(g,Vector3(-.107,.104,.006),Vector3.ONE*.024,"brass")
 	else:
@@ -201,7 +203,7 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		for part: MeshInstance3D in gun.find_children("*","MeshInstance3D",true,false):
 			part.layers = 5
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		drum = gun.get_node_or_null("Cylinder")
+		drum = gun.get_node_or_null("Cylinder") if selected==1 else null
 		swap = .38
 	if power!=ability:
 		power = ability

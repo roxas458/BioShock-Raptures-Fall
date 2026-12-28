@@ -146,6 +146,13 @@ func start_wave(s: Node) -> void:
 	for i in count:
 		var kinds: Array = [0,0,1,2] if wave==1 else POOLS[kind]
 		roster.append(kinds[roll.randi_range(0,kinds.size()-1)])
+	# Bring specialists in behind scouts, not all at the end of the queue.
+	if wave>=2:
+		roster.insert(2,Splicer.Kind.BULWARK if wave%2==0 else Splicer.Kind.WELDER)
+	if wave>=3:
+		roster.insert(4,Splicer.Kind.ORDERLY)
+	if wave>=4 or (wave>=2 and n>=3):
+		roster.insert(6,Splicer.Kind.WELDER if wave%2==0 else Splicer.Kind.BULWARK)
 	if wave>=4 and wave%2==0: roster.append_array([6,6])
 	event = 0
 	if not boss and wave>=2:
@@ -206,10 +213,10 @@ func payment(s: Node,uid: int,role: int) -> void:
 	if role in [4,8]: bosses+=1
 	for p: Resident in s.players.values():
 		if p.uid==uid: stats[p.slot][0] += 1
-		var pay := 52 if role in [4,8] else (5 if p.uid==uid else 2)
+		var pay := 52 if role in [4,8] else ((9 if role>=9 else 5) if p.uid==uid else 2)
 		stats[p.slot][2] += pay
 		p.bag.money += pay
-		p.gear.adam += 22 if role in [4,8] else (2 if role in [3,6,7] else 1)
+		p.gear.adam += 22 if role in [4,8] else (2 if role in [3,6,7,9,10,11] else 1)
 		if p.uid==uid and p.gear.perks & 2: p.eve = minf(p.eve+6.,100.)
 
 func clear_wave(s: Node) -> void:

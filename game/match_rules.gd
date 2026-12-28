@@ -23,13 +23,13 @@ func unpack(data: Array) -> void:
 	friendly = data[2]
 
 func wave_size(wave: int, n: int) -> int:
-	return mini(60,4+wave*2+difficulty*2+(n-1)*(3+wave/3))
+	return mini(68,5+wave*2+difficulty*3+(n-1)*(4+wave/3))
 
 func threat(wave: int) -> float:
 	return [.72,1.,1.26][difficulty]*(1.+minf(.48,(wave-1)*.028))
 
 func vitality(kind: int,wave: int,n: int) -> int:
-	var armour: int = [110,95,88,124,610,108,193,78,540][kind]
+	var armour: int = [118,103,94,133,654,117,209,85,579,189,145,111][kind]
 	var boss := kind in [4,8]
 	return roundi(armour*[.89,1.,1.1][difficulty]*(1.+minf(.38,wave*.022))*(1.+(n-1)*(.49 if boss else .055)))
 

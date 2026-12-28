@@ -52,6 +52,9 @@ func _ready() -> void:
 		await frame_at(g,Vector3(-48.4,0,45.98),Vector3(-56,2.43,53.35),"finch")
 		await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 		await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
+	elif "adversaries" in args: await adversaries(g)
+	elif "squad" in args: await squad(g)
+	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
 	elif "guarding" in args: await guarding(g)
 	elif "grounding" in args: await grounding(g)
@@ -357,12 +360,18 @@ func party(id: int) -> void:
 	var server_id:=0
 	var early:=false
 	var other:=0
+	var saw_fire:=false
+	var saw_special:=false
 	for frame in 20000:
 		await ticks(1)
 		if Time.get_ticks_msec()>start+200000 or not is_instance_valid(g): break
 		var p:=g.me
 		var w:=g.watch
 		var n:=g.players.size()
+		for remote: Resident in g.players.values():
+			if remote!=p and remote.shown_shot>0 and remote.rig.kick>0.: saw_fire=true
+		for f: Splicer in g.foes.values():
+			if f.kind>=Splicer.Kind.BULWARK: saw_special=true
 		max_foes=maxi(max_foes,g.foes.size())
 		max_roster=maxi(max_roster,n)
 		if frame%60==0 and g.ping>0:
@@ -457,6 +466,7 @@ func party(id: int) -> void:
 		if p.life==Resident.Life.ALIVE and g.patient(p) and frame%20==0: g.command("use")
 	if id==0: check(recovered,"Host observed disconnect and resume after late join")
 	if id==2: check(rejoined,"Rejoin occurred")
+	check(saw_fire and saw_special,"Remote shot animation and specialist enemy replicated")
 	check(seen and max_roster==4 and max_foes>0,"Roster, live combat and final report")
 	if id==0: await ticks(120)
 
@@ -656,3 +666,143 @@ func guarding(g: Session) -> void:
 	check(b.guarding and b.warning>0.,"A new approach has its full grace period")
 	await ticks(42)
 	check(not b.guarding and b.warning==0.,"Ignoring the warning triggers defence")
+
+func model_frames(g: Session) -> void:
+	g.watch.air=0.
+	var p:=g.me
+	var crew: Array[Resident]=[]
+	for i in 3:
+		var mate:=g.join_player(192+i,i+1)
+		crew.append(mate)
+		mate.position=Vector3(-30.8+1.12*i,.05,-20.4)
+		mate.weapon=[2,1,3][i]
+		mate.bag.ammo[mate.weapon]=4
+		mate.bag.supplies[mate.weapon+1]=12
+		point(mate,Vector3(-24,1.48,-11))
+		mate.buttons=Resident.InputFlag.AIM
+		mate.last_input=0.
+	await frame_at(g,Vector3(-29.5,0,-16.46),Vector3(-29.6,1.12,-20.4),"officers")
+	g.combat.act(crew[1],"fire",-1)
+	g.combat.act(crew[0],"fire",-1)
+	await capture("fire")
+	check(crew[1].shot_count==1 and crew[1].rig.muzzle!=null,"Firing animations from both barrels")
+	crew[1].start_reload()
+	crew[0].start_reload()
+	crew[2].buttons=Resident.InputFlag.DUCK
+	await ticks(17)
+	await frame_at(g,Vector3(-28.13,0,-18.72),Vector3(-29.59,1.29,-20.4),"reload")
+	await frame_at(g,Vector3(-29.1,0,-23.9),Vector3(-29.54,1.36,-20.4),"uniform")
+	var key:=InputEventKey.new()
+	key.keycode=KEY_F6
+	key.pressed=true
+	Input.parse_input_event(key)
+	await frame_at(g,Vector3(-29.5,0,-15.16),Vector3(-30,1.24,-20.1),"third")
+	check(p.inspection and p.rig.visible and not p.view.visible,"F6 body view")
+	key.pressed=false
+	Input.parse_input_event(key)
+	await ticks(3)
+	check(not p.inspection and p.view.visible,"Release restores first person")
+
+func adversaries(g: Session) -> void:
+	g.watch.air=0.
+	var enemies: Array[Splicer]=[]
+	for i in 3:
+		var f:=g.spawn(9+i,Vector3(-30.8+1.26*i,.05,-20.4))
+		f.brain.decision=10.
+		f.rotation.y=PI+.14*(i-1)
+		f.cooldown=10.
+		enemies.append(f)
+	await ticks(6)
+	await frame_at(g,Vector3(-29.5,0,-16.46),Vector3(-29.6,1.12,-20.4),"raiders")
+	enemies[1].vulnerable=1.28
+	enemies[2].vulnerable=.96
+	await ticks(6)
+	await frame_at(g,Vector3(-28.45,0,-17.4),Vector3(-29.78,1.22,-20.4),"spark")
+	check(enemies[1].outfit.glow.visible and enemies[0].outfit.raise>.98,"Welder telegraph, guard up")
+	enemies[0].vulnerable=1.1
+	await ticks(9)
+	await frame_at(g,Vector3(-31.5,0,-18.54),Vector3(-30.26,1.11,-20.4),"open")
+	check(enemies[0].outfit.raise<.1,"Dropped shield after bash")
+	print("PASS  Encounter captures")
+
+func squad(g: Session) -> void:
+	g.set_physics_process(false)
+	var p:=g.me
+	var w:=g.watch
+	var clips_ok:=true
+	for cue in ["clank","rasp","shriek","sputter","whine","hullcreak","station","valve","porcelain"]:
+		clips_ok=clips_ok and Audio.clip(cue) is AudioStreamOggVorbis and Audio.clip(cue).get_length()>1.
+	check(clips_ok and Audio.clip("hull") is AudioStreamWAV,"Independent combat, ambience and base hull recordings")
+	var mate:=g.join_player(192,2)
+	p.buttons=Resident.InputFlag.AIM
+	p.shot_count=10
+	mate.receive(p.report(true),true)
+	check(mate.shown_shot==10 and mate.rig.kick==0. and mate.buttons&Resident.InputFlag.AIM and p.report().size()==20,"Late join snapshots don't replay old shots or extend saves")
+	p.shot_count+=1
+	mate.receive(p.report(true),false)
+	check(mate.rig.kick>0. and mate.shown_shot==11,"Lost unreliable fire event recovered from snapshot")
+	mate.rig.kick=.2
+	mate.show_shot(11)
+	check(is_equal_approx(mate.rig.kick,.2),"Duplicate fire event doesn't restart recoil")
+	for v in 12:
+		check(w.rules.vitality(v,3,4)>w.rules.vitality(v,3,1) and Splicer.NOISE[v]!="","Enemy %d scales with squad and has a cue"%v)
+	for wave in 4:
+		w.roster.clear()
+		w.start_wave(g)
+		var present:=w.roster.has(Splicer.Kind.BULWARK)
+		var arc:=w.roster.has(Splicer.Kind.WELDER)
+		var nurse:=w.roster.has(Splicer.Kind.ORDERLY)
+		check([w.left>=11,present,arc and nurse,arc and nurse and present][wave],"Wave %d composition"%(wave+1))
+	var guard:=g.spawn(Splicer.Kind.BULWARK,Vector3(-29,.04,-20.4))
+	guard.rotation.y=PI
+	p.position=Vector3(-29,.04,-16.)
+	p.invulnerable=0.
+	mate.position=Vector3(-21,.04,-16.)
+	await ticks(3)
+	point(p,guard.position+Vector3.UP)
+	p.weapon=1
+	p.delay=0.
+	g.combat.act(p,"fire",-1)
+	check(guard.hp==guard.limit and guard.deflect_until>0. and p.shot_count==12,"Steel deflects a frontal shot, still spends a round")
+	g.combat.act(p,"fire",-1)
+	check(p.shot_count==12,"Cooldown cannot produce a phantom muzzle flash")
+	check(not guard.deflects(Vector3.RIGHT,guard.position+Vector3.UP,false) and not guard.deflects(Vector3.FORWARD,guard.position+Vector3.UP*1.63,false),"Flanks and head bypass shield")
+	p.delay=0.
+	p.gear.ammo_kind=1
+	p.gear.charges=1
+	g.combat.act(p,"fire",-1)
+	check(guard.hp<guard.limit,"AP ammunition penetrates plate")
+	guard.stun=0.
+	guard.vulnerable=1.
+	check(not guard.braced(),"Shield opens after a bash")
+	var arc:=g.spawn(Splicer.Kind.WELDER,Vector3(-30.4,.04,-20.4))
+	arc.cooldown=0.
+	arc.brain.step(arc,g,.016)
+	check(arc.brain.charging_target==p.uid and arc.vulnerable>1. and p.hp==100,"Arc gives warning before damage")
+	arc.freezing=.5
+	arc.brain.step(arc,g,.016)
+	check(arc.brain.charging_target==0 and p.hp==100,"Freeze cancels charge")
+	arc.freezing=0.
+	arc.cooldown=0.
+	arc.brain.step(arc,g,.016)
+	p.position=Vector3(-29,.04,1.)
+	arc.brain.step(arc,g,.016)
+	check(arc.brain.charging_target==0 and p.hp==100,"Breaking range cancels charge")
+	p.position=Vector3(-29,.04,-16.)
+	arc.cooldown=0.
+	arc.brain.step(arc,g,.016)
+	for i in 83: arc.brain.step(arc,g,.016)
+	check(p.hp<100 and arc.brain.charging_target==0 and arc.cooldown>2.,"Continuous exposure discharges once")
+	var aid:=g.spawn(Splicer.Kind.ORDERLY,Vector3(-28,.04,-20.4))
+	var hp:=guard.hp
+	aid.special=0.
+	aid.brain.aid(aid,g)
+	check(guard.hp==hp+46 and aid.brain.doses==1,"Orderly heals a wounded ally within sight")
+	guard.hp=60
+	aid.brain.aid(aid,g)
+	check(guard.hp==60,"Healing has a cooldown")
+	aid.special=0.
+	aid.brain.aid(aid,g)
+	aid.special=0.
+	aid.brain.aid(aid,g)
+	check(guard.hp==106 and aid.brain.doses==0,"Only two doses per orderly")

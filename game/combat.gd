@@ -87,11 +87,16 @@ func shoot(p: Resident) -> void:
 		finish = result.position
 		var victim: Node3D = result.collider
 		if victim is Splicer:
+			if victim.deflects(dir,finish,ammo==1):
+				if victim.deflect_until<=0.:
+					session.fx("clank",finish)
+					victim.deflect_until=.41
+				continue
 			impact = true
 			var head:=1.68 if victim.heavy() else (1.41 if victim.kind==7 else 1.5)
 			var mult:=2. if finish.y-victim.position.y>head else 1.
 			mult*=1.+.18*(tune & 3)
-			if ammo==1 and (victim.heavy() or victim.kind in [6,7]): mult*=1.72
+			if ammo==1 and (victim.heavy() or victim.kind in [6,7,Splicer.Kind.BULWARK]): mult*=1.72
 			if ammo==2 and victim.kind!=7:
 				victim.freezing=0.
 				victim.burn=2.5
@@ -115,7 +120,8 @@ func shoot(p: Resident) -> void:
 		elif not mark and session.watch and w>0 and victim is StaticBody3D:
 			session.fx("dent",finish,result.normal)
 			mark=true
-	session.fx(STATS.SFX[w],start,finish,p.uid,1 if impact else 0)
+	p.shot_count+=1
+	session.fx(STATS.SFX[w],start,finish,p.uid,1 if impact else 0,p.shot_count)
 
 func cast(p: Resident) -> void:
 	if p.holding>=0:

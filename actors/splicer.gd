@@ -2,12 +2,12 @@ class_name Splicer
 extends CharacterBody3D
 
 enum Mind { LISTEN, PURSUE, STRIKE, STUN, FALL }
-enum Kind { THUGGISH, LEADHEAD, SPIDER, HOUDINI, KEEL, NITRO, BRUISER, DRONE, RIGGER }
-const HEALTH := [81,70,62,104,880,100,176,77,650]
-const SPEED := [2.26,1.95,3.8,2.4,2.68,2.32,2.88,4.2,2.04]
-const DIST := [1.73,14.,1.98,10.5,2.36,17.,1.98,12.5,22.]
-const GAP := [1.55,1.61,1.28,2.16,1.46,3.8,1.72,1.25,1.84]
-const HARM := [12,7,10,14,25,15,19,6,16]
+enum Kind { THUGGISH, LEADHEAD, SPIDER, HOUDINI, KEEL, NITRO, BRUISER, DRONE, RIGGER, BULWARK, WELDER, ORDERLY }
+const HEALTH := [81,70,62,104,880,100,176,77,650,189,145,111]
+const SPEED := [2.26,1.95,3.8,2.4,2.68,2.32,2.88,4.2,2.04,2.54,2.28,3.01]
+const DIST := [1.73,14.,1.98,10.5,2.36,17.,1.98,12.5,22.,2.15,12.,1.8]
+const GAP := [1.55,1.61,1.28,2.16,1.46,3.8,1.72,1.25,1.84,2.21,2.64,1.41]
+const HARM := [12,7,10,14,25,15,19,6,16,21,24,12]
 var kind := 0
 var team := MatchRules.Team.MOB
 var guarding := false
@@ -19,6 +19,23 @@ var seek_id := 0
 var brain := preload("res://actors/tactics.gd").new()
 var special_model: Node3D
 var survivor := false
+var outfit: RefCounted
+var deflect_until := 0.
+var voice_rest := 0.
+
+func braced() -> bool:
+	return kind==Kind.BULWARK and hp>0 and vulnerable<=0. and stun<=.10 and freezing<=0. and swarm<=0.
+
+func deflects(dir: Vector3,point: Vector3,ap: bool) -> bool:
+	if not braced() or ap: return false
+	var above:=point.y-position.y
+	return above>.45 and above<1.50 and dir.dot(global_basis.z)>.53
+
+func call_out(s: Node,cue: String) -> void:
+	if voice_rest>0.: return
+	s.fx(cue,position+Vector3.UP*1.41)
+	voice_rest=3.2+.63*(eid%6)
+
 
 func heavy() -> bool:
 	return kind in [Kind.KEEL,Kind.RIGGER]
@@ -64,7 +81,7 @@ var wound := 0.
 var armour := 0.
 var pace := 0.
 var alert_sent := false
-const NOISE := ["drag","safeties","hooks","steam","wheels","latch","cry","siren","pressure"]
+const NOISE := ["drag","safeties","hooks","steam","wheels","latch","cry","siren","pressure","clank","sputter","locker"]
 
 func alert(point: Vector3) -> void:
 	focused = true
@@ -98,11 +115,14 @@ func _ready() -> void:
 	col.position.y = shape.height*.5
 	add_child(col)
 	add_child(rig)
-	rig.build([0,1,2,3,4,1,0,1,4][kind],true,false,eid)
+	rig.build([0,1,2,3,4,1,0,1,4,0,0,1][kind],true,false,eid)
 	if survivor and DisplayServer.get_name()!="headless":
 		special_model=preload("res://actors/diving.gd").new()
 		add_child(special_model)
 		special_model.build(self)
+		if not heavy() and kind!=Kind.DRONE:
+			outfit=preload("res://actors/raider.gd").new()
+			outfit.build(self)
 	add_child(agent)
 	agent.path_desired_distance = .43
 	agent.target_desired_distance = .6
@@ -277,12 +297,14 @@ func visual(dt: float,client: bool) -> void:
 	if mind==Mind.FALL:
 		rig.fall = tomb
 		rig.pose(dt,0.,false,false,-1)
+		if outfit: outfit.animate(self,dt)
 		rig.position.y = -maxf(0,tomb-2.)
 		effect.light_energy = 0
 		flame_mesh.visible = false
 		return
-	rig.pose(dt,speed,false,false,[0,1,-1,-1,-1 if survivor else 2,-1,0,-1,-1][kind])
+	rig.pose(dt,speed,false,false,[0,1,-1,-1,-1 if survivor else 2,-1,0,-1,-1,0,-1,-1][kind],0.,mind==Mind.STRIKE)
 	if special_model and heavy(): special_model.brace(self)
+	if outfit: outfit.animate(self,dt)
 	effect.light_energy = 2.7 if shield or burn>0 or stun>0 or freezing>0 or swarm>0 else 0.
 	effect.light_color = Color("69caff") if shield or stun>0 or freezing>0 else Color("ecc433" if swarm>0 else "ff6514")
 	flame_mesh.visible = burn>0

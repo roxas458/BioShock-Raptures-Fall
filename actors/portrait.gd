@@ -16,14 +16,14 @@ static func character(source: ArrayMesh, id: int, shape: int, beard: bool, makeu
 	for i in source.get_surface_count():
 		var a := source.surface_get_arrays(i)
 		var surface := source.surface_get_name(i)
-		if surface=="face": sculpt(a,SHAPES[shape],beard,makeup)
+		if surface=="face": sculpt(a,SHAPES[shape],beard or id in [1,3],makeup,id)
 		if id==28: hem(a,surface)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 		mesh.surface_set_name(i,surface)
 	skins[id] = mesh
 	return mesh
 
-static func sculpt(a: Array,c: Vector4,beard: bool,makeup: bool) -> void:
+static func sculpt(a: Array,c: Vector4,beard: bool,makeup: bool,id: int) -> void:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
@@ -39,6 +39,10 @@ static func sculpt(a: Array,c: Vector4,beard: bool,makeup: bool) -> void:
 		var bridge := exp(-pow(x*64.,2)-pow((h-.038)*37.,2))*front
 		var lip := exp(-pow(h*116.,2)-pow(x*39.,4))*front
 		var temple := exp(-pow((h-.066)*50.,2)-pow((x-.039)*40.,2))*front
+		var socket:=exp(-pow((h-.052)*69.,2)-pow((x-.04)*41.,2))*front
+		var brow:=exp(-pow((h-.086)*98.,2)-pow((x-.043)*37.,2))*front
+		var fold:=exp(-pow((x-.021+.48*(h-.039))*225.,2))*cheek
+		p.z+=.002*socket-.004*brow-.0014*lip+.0013*fold
 		p.x *= 1.+jaw*c.x
 		p.z -= c.w*cheek+c.z*bridge
 		p.y += c.y*jaw*(1.-smoothstep(-.026,.007,h))*front
@@ -48,7 +52,14 @@ static func sculpt(a: Array,c: Vector4,beard: bool,makeup: bool) -> void:
 			var whisker := (1.-smoothstep(-.016,.005,h-.50*x))*front*(1.-lip)
 			col = col.lerp(Color(.23,.24,.25),.57*whisker)
 		if makeup: col = col.lerp(Color(.71,.086,.093),lip*.91)
-		col = col.lightened(temple*.29)
+		if id<19:
+			# Bruised eye sockets, weathering and a healed diagonal cut.
+			col=col.darkened(.29*socket+.21*fold+.13*temple)
+			col=col.lerp(Color(.75,.29,.21),.14*cheek)
+			if id in [0,3,7,10,14,18] and p.x<0.:
+				var cut:=exp(-pow((x-.039-.44*(h-.067))*312.,2)-pow((h-.067)*22.,2))*front
+				col=col.lerp(Color(.62,.19,.12),.76*cut)
+		else: col=col.lightened(temple*.29)
 		colors[i] = col
 		normals[i] = Vector3.ZERO
 	for i in range(0,indices.size(),3):
