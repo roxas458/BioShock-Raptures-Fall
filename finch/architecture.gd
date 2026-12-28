@@ -96,6 +96,8 @@ static func ward(l: Node) -> void:
 	l.leak(Vector3(-33.7,0,-18.42))
 	box_garden(l,Vector3(-33.83,0,-22.67))
 	box_garden(l,Vector3(-39.25,0,-22.67))
+	var hit:=D.collider(l.shell,Vector3(-39.9,.46,-19.94),Vector3(2.33,.91,.94))
+	hit.rotation.y=-.47
 	if l.sim: return
 	arch(room,Vector3(-28,0,-23.32),6.36,3.14)
 	arch(room,Vector3(-46,0,-23.32),5.31,3.14)
@@ -149,3 +151,35 @@ static func ward(l: Node) -> void:
 	l.props.scatter(Vector3(-28,0,-17.24),19)
 	l.poster(Vector3(-38.42,3.1,-23.64),0,1.8,7)
 	D.lamp(room,Vector3(-36.5,2.62,-17.25),"538a82",1.3,9.)
+	# The shuttered pharmacy is set into the wall between the two arches.
+	var shop:=D.pivot(room,Vector3(-40.81,0,-23.53))
+	D.box(shop,Vector3(0,1.97,0),Vector3(3.84,3.94,.37),"iron")
+	for j in 17:
+		D.box(shop,Vector3(0,.27+j*.181,.237),Vector3(3.55,.139,.064),"patina",Vector3(.32,0,0))
+	for sign_x in [-1,1]:
+		D.rod(shop,Vector3(1.81*sign_x,.1,.33),Vector3(1.81*sign_x,3.48,.33),.064,"brass")
+	D.box(shop,Vector3(0,3.66,.25),Vector3(3.61,.62,.13),"ink")
+	D.sign_text(shop,Vector3(0,3.69,.34),"P H A R M A C Y",.273,"neon")
+	D.box(shop,Vector3(0,1.53,.34),Vector3(1.43,.57,.047),"wood",Vector3(0,0,-.17))
+	D.sign_text(shop,Vector3(0,1.53,.38),"CLOSED",.193,"ivory").rotation.z=-.17
+	for j in 3:
+		var y:=4.91+j*.13
+		D.box(room,Vector3(-33.8,y,-23.26),Vector3(34.15,.095,.15),"gilt" if j==1 else "patina")
+	D.lamp(room,Vector3(-42.,2.52,-21.95),"48978c",3.42,7.88)
+	# A broken gurney under the old dispensary window. Bent front struts
+	# leave an open lane between the wheels and the triage entrance.
+	var gurney:=D.pivot(room,Vector3(-39.9,0,-19.94),-.47)
+	D.contact(room,gurney.position,Vector2(3.1,1.91))
+	for side in [-1,1]:
+		for j in [-1,1]:
+			var end:=Vector3(.93*j,.158,.36*side)
+			D.rod(gurney,end,Vector3(-.84*j,.82,.36*side),.034,"steel")
+			D.disc(gurney,end,.153,.104,"iron",Vector3(PI/2.,0,0))
+			D.disc(gurney,end,.089,.129,"steel",Vector3(PI/2.,0,0))
+		D.rod(gurney,Vector3(-1.11,.84,.42*side),Vector3(1.11,.84,.42*side),.049,"steel")
+		D.rod(gurney,Vector3(-1.08,.88,.42*side),Vector3(-1.11,1.26,.42*side),.041,"steel")
+	D.rod(gurney,Vector3(-1.11,1.26,-.42),Vector3(-1.11,1.26,.42),.041,"steel")
+	D.box(gurney,Vector3.UP*.9,Vector3(2.12,.126,.84),"hide")
+	D.box(gurney,Vector3(.25,.993,.074),Vector3(1.18,.081,.92),"cloth",Vector3(0,.23,0))
+	D.box(gurney,Vector3(.178,.74,.518),Vector3(1.04,.55,.067),"cloth",Vector3(-.13,.14,0))
+	D.ball(gurney,Vector3(-.74,1.05,0),Vector3(.58,.235,.73),"ivory")

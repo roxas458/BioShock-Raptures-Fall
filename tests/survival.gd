@@ -45,12 +45,22 @@ func _ready() -> void:
 	g.automated=true
 	await ticks(5)
 	if "capture" in args: await pictures(g)
+	elif "plates" in args:
+		g.hud.visible=false
+		g.me.view.process_mode=Node.PROCESS_MODE_DISABLED
+		g.me.view.scale=Vector3.ONE*.0001
+		await frame_at(g,Vector3(-48.4,0,45.98),Vector3(-56,2.43,53.35),"finch")
+		await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
+		await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
 	elif "tour" in args: await tour(g)
 	elif "patrol" in args: await patrol(g)
 	elif "garden" in args: await garden_checks(g)
 	elif "features" in args: await features(g)
 	if errors>0: get_tree().quit(1)
-	else: await Audio.shutdown()
+	else:
+		app.home("")
+		await ticks(3)
+		await Audio.shutdown()
 
 func pictures(g: Session) -> void:
 	var p:=g.me
@@ -123,7 +133,29 @@ func defend(g: Session,frame: int) -> void:
 func patrol(g: Session) -> void:
 	var p:=g.me
 	var w:=g.watch
+	# Fix both the director and weapon spread, which use different RNGs.
+	seed(831043)
 	w.roll.seed=831043
+	# Walk from reception to the nearest workbench and spend the starting wage.
+	for k in 150:
+		point(p,Defence.FORGES[0]+Vector3.UP*1.35)
+		if g.focus(p).get("op")=="forge": break
+		p.last_input=0
+		p.move=Vector2.UP
+		await ticks(1)
+	p.move=Vector2.ZERO
+	g.command("use")
+	g.command("buy",3)
+	check(g.shop and p.gear.upgrades[1]==1 and p.bag.money==34,"Patrol buys a barrel upgrade before defending")
+	g.close_panel()
+	# The desk is cover. Return to the entrance for a clear lane of fire.
+	for k in 80:
+		if p.position.distance_to(FloorPlan.START)<.31: break
+		p.last_input=0
+		point(p,FloorPlan.START+Vector3.UP*1.6)
+		p.move=Vector2.UP
+		await ticks(1)
+	p.move=Vector2.ZERO
 	var stage:=-1
 	var frame_exit:=0
 	for frame in 24000:
@@ -416,8 +448,8 @@ func tour(g: Session) -> void:
 	g.command("use")
 	await frame_at(g,Vector3(-67.4,4,62.24),Vector3(-56,3.8,53.9),"bridge")
 	await frame_at(g,Vector3(-65.04,4,61.91),Vector3(-62.85,5.1,64.22),"mike")
-	await frame_at(g,Vector3(-72,0,-115),Vector3(-72,3.45,-134.1),"precinct")
-	await frame_at(g,Vector3(-72,0,-155),Vector3(-72,3.45,-169.),"press")
+	await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
+	await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
 	print("PASS  District captures")
 
 func garden_checks(g: Session) -> void:

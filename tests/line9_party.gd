@@ -6,6 +6,10 @@ const SPOTS:=[Vector3(-1.26,.05,2.81),Vector3(-.48,.05,2.07),Vector3(.48,.05,2.0
 var role:=OS.get_cmdline_user_args()[0]
 var host:=role=="host"
 var answers:={}
+var endings:={}
+var sent_order:=-1
+var ended:=false
+var in_garden:=false
 var done:=false
 var deadline:=0
 var issued:=false
@@ -20,6 +24,10 @@ var late_requested:=false
 func receipt() -> void:
 	if host: answers[multiplayer.get_remote_sender_id()]=true
 
+@rpc("any_peer","call_remote","reliable")
+func heard_ending() -> void:
+	if host: endings[multiplayer.get_remote_sender_id()]=true
+
 @rpc("authority","call_remote","reliable")
 func complete() -> void:
 	done=true
@@ -33,9 +41,37 @@ func aim(p: Resident,to: Vector3) -> void:
 	var direction:=p.eye().direction_to(to)
 	p.aim(atan2(-direction.x,-direction.z),asin(direction.y))
 
+func garden(g: Session) -> void:
+	var me:=g.me
+	var job:=g.watch.site.finch
+	# Different remote clients operate the gramophone and the freight desk.
+	# Wait for the authoritative movement and broadcast before pressing E.
+	if me.slot in [1,2] and job.stage<=2 and job.stage!=sent_order:
+		var side:=job.stage<2
+		var point:=Defence.Finch.DISC if side else Defence.Finch.CARRIER
+		if me.slot==(1 if side else 2) and me.position.distance_to(point)<2.6 and g.watch.time>=job.waiting_until+.18:
+			aim(me,point+Vector3(0,1.24,-.25))
+			if g.focus(me).get("op")!="finch": return
+			g.command("use")
+			g.command("use")
+			sent_order=job.stage
+	if job.stage!=Defence.Finch.Stage.HIDDEN or job.heard!=11 or g.watch.radio!=29: return
+	if find_slot(g,2).bag.money!=42 or find_slot(g,1).bag.money!=82: return
+	if not ended:
+		ended=true
+		print("FINCH slot=",me.slot," voices=",job.heard," paid by slot 2")
+		if not host: heard_ending.rpc_id(1)
+	if host and endings.size()==3 and not done:
+		complete.rpc()
+		done=true
+
 func tick(g: Session) -> void:
 	var me:=g.me
 	if not me: return
+	if in_garden or (confirmed and me.position.z>44.):
+		in_garden=true
+		garden(g)
+		return
 	var link:=g.level.line9
 	var frame: Transform3D=link.frames[0]
 	var record:=link.record_for(g,0)
@@ -87,9 +123,11 @@ func tick(g: Session) -> void:
 		confirmed=true
 		print("CONFIRMED slot=",me.slot," stock=",total," kit=1/3, ENet RTT=",g.ping,"ms")
 		if not host: receipt.rpc_id(1)
-	if host and ok and answers.size()==3 and not done:
-		complete.rpc()
-		done=true
+	if host and ok and answers.size()==3 and not in_garden:
+		in_garden=true
+		for p: Resident in g.players.values():
+			p.position=[Vector3(-52,.05,47),Vector3(-56,.05,48.34),Vector3(-49,4.05,62.12),Vector3(-51,4.05,63.14)][p.slot]
+			p.velocity=Vector3.ZERO
 
 func _ready() -> void:
 	app.immediate=true
@@ -106,21 +144,21 @@ func _ready() -> void:
 		# The relay lives entirely on loopback. The release executable keeps its normal port.
 		app.connect_port=24559
 		app.start("client","127.0.0.1")
-	deadline=Time.get_ticks_msec()+47000
+	deadline=Time.get_ticks_msec()+72000
 	while Time.get_ticks_msec()<deadline and not done:
 		await get_tree().physics_frame
 		if app.screen is Session:
 			app.screen.automated=true
 			tick(app.screen)
-	if not done or not confirmed:
+	if not done or not confirmed or not ended:
 		print("FAIL ",role," orders ",issued," boost ",assisted," collected ",collected," handoff ",handed," receipts ",answers.size())
 		if app.screen is Session:
 			var g: Session=app.screen
-			print("ORDER ",g.level.line9.record_for(g,0))
+			print("ORDER ",g.level.line9.record_for(g,0)," FINCH ",g.watch.site.finch.pack()," ",sent_order," ",endings)
 			for p: Resident in g.players.values(): print(p.slot," ",p.position," ",p.bag.supplies)
 		get_tree().quit(1)
 		return
-	print("PASS ",role," observed in-flight shipment, remote boost, competing claims and medical handoff")
+	print("PASS ",role," observed in-flight shipment, remote boost, competing claims, medical handoff and a single shared Finch ending")
 	await get_tree().create_timer(1.3 if host else .45).timeout
 	app.home("")
 	await get_tree().process_frame

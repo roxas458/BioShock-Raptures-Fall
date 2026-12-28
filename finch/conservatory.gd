@@ -31,10 +31,17 @@ func build(l: Node) -> void:
 		l.column(l.scenery,Vector3(x,0,61.4),3.61,1.26)
 		l.block(Vector3(x,1.82,61.4),Vector3(.88,3.6,.88),"")
 	l.partition(-75,-37,61.4,false,[[-71,3.8,""],[-63,6,"FILTERS"],[-48,6,"SERVICE"],[-41,3.8,""]],"patina",0.,3.59)
+	l.wet(-61.,52.,3.7,4.3,.028)
 	l.wet(-56,64.72,22.,5.42,.156)
 	l.leak(Vector3(-60,0,65.38))
 	l.block(Vector3(-56,1.02,65.41),Vector3(4.54,2.1,2.43),"patina")
-	l.block(Vector3(-56,2.45,54.32),Vector3(3.66,4.9,3.97),"")
+	var volume:=CollisionShape3D.new()
+	var shell:=CylinderShape3D.new()
+	shell.radius=2.84
+	shell.height=5.44
+	volume.shape=shell
+	l.shell.add_child(volume)
+	volume.position=Vector3(-56,2.72,54.32)
 	for x in [-65.8,-46.2]:
 		A.box_garden(l,Vector3(x,0,54.3),PI/2.,5.)
 		A.box_garden(l,Vector3(x,0,45.57))
@@ -52,6 +59,21 @@ func build(l: Node) -> void:
 	l.props.case_at(Vector3(-35.6,0,61.35),3)
 	if l.sim: return
 	var n: Node3D=l.scenery
+	for x in [-73,-63,-49,-39]:
+		var upper:=D.pivot(n,Vector3(x,0,44.43))
+		for y in [1.4,4.11,4.32,7.61,7.89]:
+			D.box(upper,Vector3.UP*y,Vector3(6.14,.087,.15),"gilt")
+		for i in range(-2,3):
+			var base:=Vector3(i*1.14,4.38,.13)
+			D.box(upper,base+Vector3.UP*1.55,Vector3(1.04,3.1,.122),"patina")
+			for side in [-1,1]:
+				D.rod(upper,base+Vector3(.45*side,.17,.1),base+Vector3(.45*side,2.61,.1),.027,"brass")
+				D.rod(upper,base+Vector3(.45*side,2.61,.1),base+Vector3(0,3.01,.1),.027,"brass")
+	l.props.scatter(Vector3(-60,0,49),16)
+	l.props.scatter(Vector3(-45,0,54),14)
+	l.props.chair(Vector3(-50,0,45.91),.22,true)
+	l.props.baggage(Vector3(-48.72,0,45.41),.17)
+	l.leak(Vector3(-61.1,0,51.58))
 	for x in [-71,-41]:
 		A.arch(n,Vector3(x,0,50.35),6.3,4.,PI)
 		l.props.marquee(Vector3(x,4.66,49.94),PI,"BROADCAST" if x==-71 else "PRIVATE FREIGHT",5.2,"neon")
@@ -166,7 +188,13 @@ func gramophone(n: Node3D) -> void:
 		var point:=Vector3(-.498-a*.262,.29+.57*sin(a*1.51),.23-a*a*.571)
 		D.rod(head,neck,point,r,"brass" if i%3 else "gilt")
 		neck=point
-	D.disc(head,neck+Vector3.FORWARD*.031,.26,.092,"ink",Vector3(PI/2,0,0))
+	for j in 22:
+		var start:=TAU*j/22.
+		var end:=TAU*(j+1)/22.
+		D.rod(head,neck+Vector3(.282*sin(start),.282*cos(start),-.071),neck+Vector3(.282*sin(end),.282*cos(end),-.071),.017,"gold")
+	for j in 5:
+		D.disc(head,neck+Vector3.FORWARD*(.035+.007*j),.264-.045*j,.054,"leather" if j==0 else "coal" if j==1 else "ink",Vector3(PI/2,0,0))
+	D.lamp(head,Vector3(-.91,.73,-.81),"ffc381",.48,2.43)
 	D.sign_text(head,Vector3(0,-.39,-.534),"MRS.  DEAN   •   17",.131,"ivory",PI)
 	player=AudioStreamPlayer3D.new()
 	add_child(player)
