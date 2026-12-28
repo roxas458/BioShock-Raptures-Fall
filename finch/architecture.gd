@@ -12,6 +12,7 @@ static func tile(l: Node,at: Vector3,size: Vector2) -> void:
 	mat.shader=preload("res://finch/terrazzo.gdshader")
 	mat.set_shader_parameter("stone",preload("res://assets/surfaces/dirty_tiles_color.jpg"))
 	mat.set_shader_parameter("cracks",preload("res://assets/surfaces/damaged_plaster_rough.jpg"))
+	mat.set_shader_parameter("patina",preload("res://assets/surfaces/damaged_plaster_color.jpg"))
 	mat.set_shader_parameter("grain",preload("res://assets/surfaces/dirty_tiles_normal.jpg"))
 	plane.material=mat
 	sheet.mesh=plane
@@ -95,7 +96,7 @@ static func ward(l: Node) -> void:
 	l.wet(-31.8,-18.1,5.9,3.8,.031)
 	l.leak(Vector3(-33.7,0,-18.42))
 	box_garden(l,Vector3(-33.83,0,-22.67))
-	box_garden(l,Vector3(-39.25,0,-22.67))
+	box_garden(l,Vector3(-37.61,0,-22.67),0.,2.26)
 	var hit:=D.collider(l.shell,Vector3(-39.9,.46,-19.94),Vector3(2.33,.91,.94))
 	hit.rotation.y=-.47
 	if l.sim: return
@@ -148,20 +149,26 @@ static func ward(l: Node) -> void:
 		for i in 11:
 			var pos: Vector3=v+Vector3(.08*i,.026+i*.009,.43*sin(i*2.7))
 			D.box(room,pos,Vector3(.47+sin(i)*.27,.042,.133),"ruin" if i%2 else "wood",Vector3(.026*i,sin(i*3.48),.013*i))
+	# Torn runner, broken strips of lath and ward slips lead away from the crash.
+	# Local RNG keeps supply IDs and the rest of the map unchanged.
+	var debris:=RandomNumberGenerator.new()
+	debris.seed=903
+	for i in 42:
+		var t:=debris.randf()
+		var at:=Vector3(-39.39+4.18*t+debris.randf_range(-.66,.66),.029+i*.00048,-19.74+3.99*t+debris.randf_range(-.74,.74))
+		if i<8:
+			D.box(room,at+Vector3.UP*.036,Vector3(debris.randf_range(.68,1.64),.047,.096),"wood",Vector3(.06,-.79+debris.randf_range(-.47,.47),.023))
+		elif i<18:
+			var slip:=D.pivot(room,at,debris.randf_range(-PI,PI))
+			D.box(slip,Vector3.ZERO,Vector3(.221,.005,.299),"ivory")
+			for j in 6:
+				D.box(slip,Vector3(0,.004,.031*j-.082),Vector3(.164,.003,.021 if not j else .004),"wine" if not j else "leather")
+		else:
+			D.box(room,at,Vector3(debris.randf_range(.043,.31),.047,debris.randf_range(.05,.17)),"ruin",Vector3(.17*t,6.1*t,.14))
+	D.lamp(room,Vector3(-37.96,2.77,-17.68),"85c7ad",1.24,5.47)
 	l.props.scatter(Vector3(-28,0,-17.24),19)
 	l.poster(Vector3(-38.42,3.1,-23.64),0,1.8,7)
 	D.lamp(room,Vector3(-36.5,2.62,-17.25),"538a82",1.3,9.)
-	# The shuttered pharmacy is set into the wall between the two arches.
-	var shop:=D.pivot(room,Vector3(-40.81,0,-23.53))
-	D.box(shop,Vector3(0,1.97,0),Vector3(3.84,3.94,.37),"iron")
-	for j in 17:
-		D.box(shop,Vector3(0,.27+j*.181,.237),Vector3(3.55,.139,.064),"patina",Vector3(.32,0,0))
-	for sign_x in [-1,1]:
-		D.rod(shop,Vector3(1.81*sign_x,.1,.33),Vector3(1.81*sign_x,3.48,.33),.064,"brass")
-	D.box(shop,Vector3(0,3.66,.25),Vector3(3.61,.62,.13),"ink")
-	D.sign_text(shop,Vector3(0,3.69,.34),"P H A R M A C Y",.273,"neon")
-	D.box(shop,Vector3(0,1.53,.34),Vector3(1.43,.57,.047),"wood",Vector3(0,0,-.17))
-	D.sign_text(shop,Vector3(0,1.53,.38),"CLOSED",.193,"ivory").rotation.z=-.17
 	for j in 3:
 		var y:=4.91+j*.13
 		D.box(room,Vector3(-33.8,y,-23.26),Vector3(34.15,.095,.15),"gilt" if j==1 else "patina")

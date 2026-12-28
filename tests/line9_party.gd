@@ -7,6 +7,10 @@ var role:=OS.get_cmdline_user_args()[0]
 var host:=role=="host"
 var answers:={}
 var endings:={}
+var reports:={}
+var sent_treatment:=false
+var treated:=false
+const PHARMACY:=preload("res://finch/dispensary.gd").PICKUP
 var sent_order:=-1
 var ended:=false
 var in_garden:=false
@@ -27,6 +31,10 @@ func receipt() -> void:
 @rpc("any_peer","call_remote","reliable")
 func heard_ending() -> void:
 	if host: endings[multiplayer.get_remote_sender_id()]=true
+
+@rpc("any_peer","call_remote","reliable")
+func saw_treatment() -> void:
+	if host: reports[multiplayer.get_remote_sender_id()]=true
 
 @rpc("authority","call_remote","reliable")
 func complete() -> void:
@@ -61,13 +69,40 @@ func garden(g: Session) -> void:
 		ended=true
 		print("FINCH slot=",me.slot," voices=",job.heard," paid by slot 2")
 		if not host: heard_ending.rpc_id(1)
-	if host and endings.size()==3 and not done:
+	if host and endings.size()==3:
+		# Delivery itself is covered in features(). Here four clients compete
+		# for the same counter. A repeated use must not drain a second ration.
+		g.watch.packages=3
+		for p: Resident in g.players.values():
+			p.position=Vector3(PHARMACY.x+(p.slot-1.5)*.84,.05,PHARMACY.z+1.6)
+			p.velocity=Vector3.ZERO
+			p.hp=30
+
+func pharmacy(g: Session) -> void:
+	var p:=g.me
+	if not sent_treatment and p.position.distance_to(PHARMACY)<2.9:
+		aim(p,PHARMACY)
+		if g.focus(p).get("op")!="pharmacy": return
+		g.command("use")
+		g.command("use")
+		sent_treatment=true
+	if g.watch.site.treated!=15: return
+	for member: Resident in g.players.values():
+		if member.hp!=65: return
+	if not treated:
+		treated=true
+		print("PHARMACY slot=",p.slot," four independent doses, HP 65")
+		if not host: saw_treatment.rpc_id(1)
+	if host and reports.size()==3 and not done:
 		complete.rpc()
 		done=true
 
 func tick(g: Session) -> void:
 	var me:=g.me
 	if not me: return
+	if g.watch.packages==3:
+		pharmacy(g)
+		return
 	if in_garden or (confirmed and me.position.z>44.):
 		in_garden=true
 		garden(g)
@@ -150,7 +185,7 @@ func _ready() -> void:
 		if app.screen is Session:
 			app.screen.automated=true
 			tick(app.screen)
-	if not done or not confirmed or not ended:
+	if not done or not confirmed or not ended or not treated:
 		print("FAIL ",role," orders ",issued," boost ",assisted," collected ",collected," handoff ",handed," receipts ",answers.size())
 		if app.screen is Session:
 			var g: Session=app.screen
@@ -158,7 +193,7 @@ func _ready() -> void:
 			for p: Resident in g.players.values(): print(p.slot," ",p.position," ",p.bag.supplies)
 		get_tree().quit(1)
 		return
-	print("PASS ",role," observed in-flight shipment, remote boost, competing claims, medical handoff and a single shared Finch ending")
+	print("PASS ",role," observed in-flight shipment, remote boost, competing claims, medical handoff, a single shared Finch ending and pharmacy treatment")
 	await get_tree().create_timer(1.3 if host else .45).timeout
 	app.home("")
 	await get_tree().process_frame

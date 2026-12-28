@@ -16,10 +16,12 @@ var water: MeshInstance3D
 var motor: AudioStreamPlayer3D
 var emergency: Node3D
 var prev := -1
+var pharmacy:=preload("res://finch/dispensary.gd").new()
 var garden:=preload("res://finch/conservatory.gd").new()
 
 func build(l: Node) -> void:
 	add_child(garden)
+	add_child(pharmacy)
 	l.section(Vector3(-73,0,-121),[18])
 	l.window(Vector3(-90,0,-121),PI/2,36.,10.)
 	l.window(Vector3(-72,0,-103),PI,36.,10.)
@@ -280,7 +282,9 @@ func sync(l: Node,w: Survival) -> void:
 			drums[j].visible=present
 			drums[j].collision_layer=32 if present else 0
 	if l.sim: return
-	garden.refresh(w,l.get_viewport().get_camera_3d())
+	var eye: Camera3D=l.get_viewport().get_camera_3d()
+	garden.refresh(w,eye)
+	pharmacy.refresh(w,eye)
 	var state := int(site.blackout)+int(site.flood)*2+int(site.printed)*4+int(w.phase)*8+site.armed*32
 	if prev!=state:
 		prev=state

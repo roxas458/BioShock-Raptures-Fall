@@ -45,7 +45,9 @@ func broadcast(w: Survival,index: int) -> void:
 func operate(s: Node,p: Resident,id: int) -> void:
 	var w: Survival=s.watch
 	if s.mode=="client" or p.life!=Resident.Life.ALIVE or w.phase==Survival.Phase.REPORT or not available(id): return
-	if w.time<waiting_until and w.air>0 and w.radio in [26,27]: return
+	if w.time<waiting_until and w.air>0 and w.radio in [26,27]:
+		s.notify(p.uid,"Дослушайте запись Нины")
+		return
 	match id:
 		0:
 			stage=Stage.SIDE_B

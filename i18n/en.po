@@ -2580,6 +2580,9 @@ msgstr "The harbor got the list. Security earned a bonus for twelve rescues. Now
 msgid "Их приняли на борт. Уже отдали концы. А у меня на столе лежит приказ на арест. Все двенадцать, в том же порядке."
 msgstr "They're aboard. They've cast off. And there's an arrest warrant on my desk. All twelve names, in the same order."
 
+msgid "Дослушайте запись Нины"
+msgstr "Wait for Nina's recording to finish"
+
 msgid "Перевернуть пластинку"
 msgstr "Turn the record over"
 
@@ -2597,3 +2600,18 @@ msgstr "One empty cage on the manifest. Twelve neighbors reunited with family. B
 
 msgid "Удерживайте площадку у микрофона наверху. Дежурные могут сменять друг друга. Если отойдёте, запись остановится."
 msgstr "Stay close to the microphone upstairs. You can take turns. If everyone steps away, the recording pauses."
+
+msgid "Аптека Святой Елены открыта"
+msgstr "St. Helen's pharmacy is open"
+
+msgid "Перевязочная Святой Елены"
+msgstr "St. Helen's first aid"
+
+msgid "Получить помощь"
+msgstr "Receive treatment"
+
+msgid "Вы уже получили помощь в этой волне"
+msgstr "You've already received treatment this wave"
+
+msgid "Здоровье и ЕВА уже полны"
+msgstr "Health and EVE are full"

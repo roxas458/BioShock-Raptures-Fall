@@ -286,7 +286,7 @@ func _draw() -> void:
 			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
 	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
-		var action: String = {"finch":"Осмотреть","gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
+		var action: String = {"pharmacy":"Получить помощь","finch":"Осмотреть","gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
 			"board":"Укрепить","generator":"Починить","forge":"Улучшить","genes":"Купить","wire":"Прослушать",
 			"file":"Прочесть","parcel":"Взять","desk":"Обслужить","neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
 		if item.op=="finch": action=["Прослушать","Осмотреть","Передать","Оплатить"][item.id]

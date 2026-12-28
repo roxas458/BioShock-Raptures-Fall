@@ -42,9 +42,11 @@ var last_hostile := Vector3.INF
 var hazards := []
 var upkeep := 0.
 var trace := 0.
+# Bit per duty slot. A reconnect keeps the same ration.
+var treated:=0
 
 func pack() -> Array:
-	return [doors,boards,fuel,armed,hacked,blackout,flood,fault,papers,reels,printed,alarm,last_hostile,hazards,trace,finch.pack()]
+	return [doors,boards,fuel,armed,hacked,blackout,flood,fault,papers,reels,printed,alarm,last_hostile,hazards,trace,finch.pack(),treated]
 
 func unpack(data: Array) -> void:
 	doors=data[0]
@@ -64,6 +66,7 @@ func unpack(data: Array) -> void:
 	trace=data[14]
 	if data.size()>15: finch.unpack(data[15])
 	else: finch=Finch.new()
+	treated=data[16] if data.size()>16 else 0
 
 func locked(pos: Vector3) -> bool:
 	return doors==0 and pos.x< -54. and pos.z< -103.
@@ -75,6 +78,7 @@ func available(s: Node,op: String,id: int) -> bool:
 		"trap": return not armed & (1<<id)
 		"panel": return not hacked
 		"generator": return blackout
+		"pharmacy": return s.watch.packages==3
 		"parcel": return s.watch.packages==1
 		"desk": return fault or s.watch.packages==2
 		"press": return not printed
@@ -134,6 +138,21 @@ func operate(s: Node,p: Resident,op: String,id: int) -> void:
 					mate.bag.add(0)
 					mate.gear.adam+=10
 				s.watch.speak(13)
+				s.notify(0,"Аптека Святой Елены открыта")
+		"pharmacy":
+			if s.mode=="client" or p.life!=Resident.Life.ALIVE or s.watch.phase==Survival.Phase.REPORT: return
+			var ticket:=1<<p.slot
+			if treated & ticket:
+				s.notify(p.uid,"Вы уже получили помощь в этой волне")
+				return
+			if p.hp>=100 and p.eve>=99.99:
+				s.notify(p.uid,"Здоровье и ЕВА уже полны")
+				return
+			treated|=ticket
+			p.hp=mini(100,p.hp+35)
+			p.eve=minf(100.,p.eve+40.)
+			s.fx("action",p.eye())
+			return
 		"parcel":
 			s.watch.packages=2
 			s.notify(0,"Доставьте лекарства на стойку отеля")

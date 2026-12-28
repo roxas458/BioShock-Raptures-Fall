@@ -13,6 +13,85 @@ var last_state:=-1
 var insects: Node3D
 var frost: Node3D
 
+# Move on the floor, independently of the guardian's turns. Don't swing a
+# passenger through cover just because the suit pivoted on the other side.
+var side_goal:=Vector3.INF
+var sample_at:=0.
+var search:=0.
+var reach:=0.
+var winding:=0.
+var faceglass:=ShaderMaterial.new()
+
+func track_child(f: Splicer,dt: float) -> void:
+	var game:=f.get_parent()
+	if not child.top_level:
+		var rest:=child.global_transform
+		child.top_level=true
+		child.global_transform=rest
+	if time>=sample_at or side_goal==Vector3.INF:
+		sample_at=time+.125
+		var waist:=f.global_position+Vector3.UP*.8
+		for offset: Vector3 in [Vector3(1.34,0,-.58),Vector3(-1.28,0,-.34),Vector3(.32,0,1.26),Vector3(.72,0,-.07)]:
+			var dest:=f.to_global(offset)
+			var ground: Dictionary=game.ray(dest+Vector3.UP*.76,dest-Vector3.UP*.87,1)
+			if ground.is_empty() or ground.normal.y<.64: continue
+			if not game.ray(waist,ground.position+Vector3.UP*.83,1|8|32).is_empty(): continue
+			side_goal=ground.position
+			break
+	if side_goal==Vector3.INF: side_goal=f.global_position
+	var previous:=child.global_position
+	var destination:=previous.move_toward(side_goal,dt*2.85)
+	var delta:=destination-previous
+	if delta.length_squared()>.00001:
+		var spot: Dictionary=game.ray(destination+Vector3.UP*.43,destination-Vector3.UP*.56,1)
+		if not spot.is_empty() and spot.normal.y>.65 and game.ray(previous+Vector3.UP*.63,destination+Vector3.UP*.63,1|8|32).is_empty():
+			child.global_position=spot.position
+	if child.global_position.distance_squared_to(side_goal)>12.25:
+		# Recover from a server correction, not part of ordinary walking.
+		child.global_position=side_goal
+	var speed:=minf(2.85,previous.distance_to(child.global_position)/maxf(dt,.001))
+	var stop:=speed<.13 and f.speed<.18
+	var settle:=smoothstep(1.72,2.38,fmod(time,9.3))*(1.-smoothstep(4.3,4.87,fmod(time,9.3)))
+	search=move_toward(search,settle if stop else 0.,dt*2.31)
+	var face:=atan2(-delta.x,-delta.z) if speed>.13 else f.rotation.y+.18*sin(time*1.41)
+	child.rotation.y=lerp_angle(child.rotation.y,face,minf(1.,dt*7.))
+	child.pose(dt,speed*1.41,search>.52,false,-1,-.15-.36*search)
+	child.rotate_joint(1,-.04-.67*search,-.16*search,-.08*search)
+	child.rotate_joint(3,-.17-.26*search+.1*sin(time*1.6),-.54*(1.-search)+.19*sin(time),.033*sin(time*2.5))
+	child.rotate_joint(10,.47+.092*sin(time*1.8)+.53*search,0.,-.18)
+	child.rotate_joint(11,.99-.87*search,0.,-.21)
+	child.rotate_joint(13,.31+.82*search-.23*child.swing*sin(child.step),0.,.26)
+	child.rotate_joint(14,.29+.3*search,0.,-.19)
+
+# Woven braid on the dress, scalloped shirt-front, buttons and a back bow.
+func piping() -> void:
+	var apron:=child.attach(1)
+	for side in [-1,1]:
+		var last:=Vector3(0,.202,-.16)
+		for j in 9:
+			var next:=Vector3(side*(.01+.016*j),.203+.00163*j*j,-.162+.00067*j*j)
+			D.rod(apron,last,next,.0061,"ivory")
+			last=next
+		D.ball(apron,Vector3(.072*side,.019,.157),Vector3(.144,.136,.083),"rose")
+		D.box(apron,Vector3(.069*side,-.096,.167),Vector3(.076,.224,.015),"wine",Vector3(.16,0,side*.26))
+	for i in 4: D.ball(apron,Vector3(0,.05+.043*i,-.168),Vector3.ONE*.022,"ivory")
+	D.batch(apron)
+
+# A separate breech, steam lines and hydraulic saddle for the rivet variant.
+func riveter() -> void:
+	D.box(bit,Vector3(-.031,-.206,-.15),Vector3(.176,.37,.09),"patina")
+	D.disc(bit,Vector3(0,-.611,0),.117,.244,"steel")
+	for h in [.18,.27,.39,.62]:
+		D.disc(bit,Vector3(-.113,-h,.058),.044,.097,"brass")
+	for side in [-1,1]:
+		D.rod(bit,Vector3(.124*side,-.06,.06),Vector3(.121*side,-.67,.019),.023,"brass")
+		D.disc(bit,Vector3(.102*side,-.54,-.068),.042,.297,"steel")
+	for i in 6:
+		D.box(bit,Vector3(0,-.466-i*.032,-.114),Vector3(.153,.017,.041),"iron")
+	D.disc(bit,Vector3.DOWN*.771,.132,.093,"brass")
+	D.disc(bit,Vector3.DOWN*.813,.114,.061,"ink")
+	D.disc(bit,Vector3.DOWN*.853,.048,.036,"flame")
+
 func build(f: Splicer) -> void:
 	var r:=f.rig
 	if f.heavy(): suit(r,f.kind==4)
@@ -121,8 +200,27 @@ func suit(r: Rig,ram: bool) -> void:
 		D.disc(n,Vector3.FORWARD*.401,.078,.018,"gilt",AX)
 		D.disc(n,Vector3.FORWARD*.413,.069,.018,"coal",AX)
 		mounts.append(n)
+	# Cast rings and studs surround the lenses, with an outer guard
+	# that follows the helmet rather than swinging with the drill.
+	for side in [-1,1]:
+		var last:=Vector3(.171*side,-.344,-.282)
+		for j in 17:
+			var a:=lerpf(-1.04,1.31,j/16.)
+			var tip:=Vector3(.171*side,.426*sin(a),-.461*cos(a))
+			D.rod(helmet,last,tip,.011,"steel")
+			if j%4==0: D.ball(helmet,tip,Vector3.ONE*.038,"brass")
+			last=tip
+		var plug:=Vector3(.28*side,.017,-.266)
+		D.rod(body,plug,Vector3(.274*side,.244,-.33),.034,"gilt")
+		for i in 6:
+			D.disc(body,plug+Vector3.UP*(.023*i),.046,.012,"steel")
+	for n in mounts:
+		for j in 8:
+			var a:=j*PI*.25
+			D.ball(n,Vector3(.078*sin(a),.078*cos(a),-.411),Vector3.ONE*.009,"steel")
 	D.batch(body)
-	for n in mounts: ports.append(D.ball(n,Vector3.FORWARD*.42,Vector3(.12,.12,.038),"bulb"))
+	faceglass.shader=preload("res://actors/porthole.gdshader")
+	for n in mounts: ports.append(D.ball(n,Vector3.FORWARD*.42,Vector3(.124,.124,.063),"bulb"))
 	visor=D.lamp(helmet,Vector3(0,.078,-.601),"f5dd42",.41,1.1)
 	visor.light_specular=0.
 	var hand:=r.attach(15)
@@ -155,8 +253,10 @@ func suit(r: Rig,ram: bool) -> void:
 		D.disc(bit,Vector3.DOWN*.42,.083,.73,"iron")
 		for j in 4: D.disc(bit,Vector3.DOWN*(.36+j*.1),.093,.035,"brass")
 		for j in 7: D.disc(bit,Vector3(.11,-.19,.048*j-.11),.027,.276,"gilt")
+		riveter()
 		D.batch(bit)
 	sister()
+	piping()
 
 func sister() -> void:
 	child=Rig.new()
@@ -219,18 +319,14 @@ func animate(f: Splicer,dt: float) -> void:
 	if last_state!=state:
 		last_state=state
 		visor.light_color=Color(["ffe62f","ff3219","70dbff"][state])
-		var glow:=D.material(["bulb","alarm","arc"][state]).duplicate() as StandardMaterial3D
-		glow.emission=visor.light_color
-		glow.albedo_color=visor.light_color
-		glow.emission_energy_multiplier=3.1
-		for lens in ports: lens.material_override=glow
-	if f.kind==4: bit.rotation.y+=dt*(2. if f.guarding else 16.)
+		faceglass.set_shader_parameter("tint",visor.light_color)
+		faceglass.set_shader_parameter("surge",1. if state==2 else .0)
+		for lens in ports: lens.material_override=faceglass
+	if f.kind==4:
+		winding=move_toward(winding,1.8 if f.guarding else (31. if f.vulnerable>1.82 else 14.),dt*47.)
+		bit.rotation.y+=dt*winding
 	if f.guarding:
-		child.pose(dt,f.speed*1.39,false,false,-1,-.28+.18*sin(time*.95))
-		child.rotation.y=.27*sin(time*1.34)
-		child.rotate_joint(10,.47+.092*sin(time*1.8),0.,-.18)
-		child.rotate_joint(11,.99,0.,-.21)
-		child.rotate_joint(13,.31,0.,.26)
+		track_child(f,dt)
 	else:
 		if escape==Vector3.INF:
 			# Detach from the attacker's movement and run away on level ground.
@@ -241,10 +337,10 @@ func animate(f: Splicer,dt: float) -> void:
 			escape=start+dist*way
 			child.top_level=true
 			child.global_position=start
-			child.rotation.y=f.rotation.y+PI
+			child.rotation.y=atan2(-way.x,-way.z)
 			child.scale=Vector3(.695,.673,.695)
 		escaped+=dt
-		var walking:=child.global_position.distance_to(escape)>.12
+		var walking:=Vector2(child.global_position.x-escape.x,child.global_position.z-escape.z).length()>.12
 		if walking:
 			var dest:=child.global_position.move_toward(escape,dt*3.1)
 			var floor_hit: Dictionary=f.get_parent().ray(dest+Vector3.UP*.5,dest-Vector3.UP*.6,1)
@@ -258,6 +354,13 @@ func brace(f: Splicer) -> void:
 	if not child: return
 	var r:=f.rig
 	var charge:=1. if f.vulnerable>1.84 or f.kind==8 and not f.guarding else 0.
+	reach=lerpf(reach,charge,.33)
+	var winding_back:=smoothstep(.0,.68,f.vulnerable)*(1.-smoothstep(1.38,1.94,f.vulnerable))
+	var recoil:=sin(PI*r.kick)
+	var sweep:=sin(time*1.03)*.12 if f.guarding else 0.
+	var heavy_step:=absf(sin(r.step))*r.swing
+	r.bones.set_bone_pose_position(0,Vector3(.066*r.weight,.948-.072*heavy_step-.082*winding_back,.02))
+	r.rotate_joint(1,-.162-.142*winding_back+.17*recoil+.021*sin(time*2.7),sweep-.19*recoil-.17*r.weight,.082*r.weight-.06*winding_back)
 	var swing:=sin(r.step)*r.swing
 	for j in 2:
 		var side:=1. if j else -1.
@@ -268,5 +371,5 @@ func brace(f: Splicer) -> void:
 		r.rotate_joint(leg,swing*side*.78+.23,0.,.104*side)
 		r.rotate_joint(leg+1,-.38-maxf(0.,cos(r.step)*side)*r.swing*.62)
 		r.rotate_joint(leg+2,.16,side*.11,-.1*side)
-		r.rotate_joint(arm,.22+(.58*charge if j else 0.)-swing*side*.36+.29*r.kick,0.,.44*side)
-		r.rotate_joint(arm+1,(.91 if j else .38)+r.kick*.24,0.,-.54*side)
+		r.rotate_joint(arm,.22+(.56*reach if j else -.14*reach)-swing*side*.36+.34*recoil,0.,(.44-.17*reach)*side)
+		r.rotate_joint(arm+1,(.91 if j else .38)+r.kick*.24-.29*winding_back,0.,-.54*side)

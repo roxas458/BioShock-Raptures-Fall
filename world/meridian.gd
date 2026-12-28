@@ -11,6 +11,7 @@ const CRATES := [Vector3(3,.51,33)+Vector3.UP*4,Vector3(-32,.51,20),Vector3(-29,
 	Vector3(-16,.51,-125),Vector3(7,.51,-115),Vector3(24,.51,-157)]
 var shell := StaticBody3D.new()
 var scenery: Node3D
+var dressing_layer: Node3D
 var props := preload("res://world/props.gd").new()
 var things: Array[Dictionary] = []
 var crates: Array[RigidBody3D] = []
@@ -63,6 +64,7 @@ func _ready() -> void:
 	if post:
 		post.fixtures(self)
 		post.garden.build(self)
+		post.pharmacy.build(self)
 	else: call_boxes()
 	D.batch(scenery,22. if not sim else 0.)
 	if not post:
@@ -1008,6 +1010,8 @@ func leak(p: Vector3) -> void:
 
 func dressing() -> void:
 	section(Vector3(0,0,-58),[])
+	# Medicine cabinets and supplies are spread across all districts.
+	dressing_layer=scenery
 	# Distributed caches remain unique even after the 64th world interaction.
 	for i in CACHE.size():
 		var pair: Array = CACHE[i]
@@ -1198,7 +1202,7 @@ func _physics_process(dt: float) -> void:
 	var observer := camera.global_position
 	for n in sections:
 		var centre: Vector3 = n.get_meta("centre")
-		var inside := n==scenery or observer.distance_squared_to(centre)<5929.
+		var inside := n==dressing_layer or observer.distance_squared_to(centre)<5929.
 		if n.visible!=inside: n.visible = inside
 	for i in taken:
 		if not i is int or i<0 or i>=things.size(): continue

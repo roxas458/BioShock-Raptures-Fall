@@ -52,6 +52,8 @@ func _ready() -> void:
 		await frame_at(g,Vector3(-48.4,0,45.98),Vector3(-56,2.43,53.35),"finch")
 		await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 		await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
+	elif "suits" in args: await guardian_frames(g)
+	elif "grounding" in args: await grounding(g)
 	elif "tour" in args: await tour(g)
 	elif "patrol" in args: await patrol(g)
 	elif "garden" in args: await garden_checks(g)
@@ -233,8 +235,31 @@ func features(g: Session) -> void:
 	check(await access(g,"press",0) and site.alarm and not site.printed,"Wrong plate sets alarm")
 	check(await access(g,"press",1) and site.printed,"Publish correction")
 	w.packages=1
+	check(not site.available(g,"pharmacy",0),"Shutter closed before delivery")
 	check(await access(g,"parcel",0) and w.packages==2,"Medical parcel")
 	check(await access(g,"desk",-1) and w.packages==3,"Deliver parcel")
+	p.hp=100
+	p.eve=100.
+	check(await access(g,"pharmacy",0) and site.treated==0,"A healthy resident keeps their dose")
+	p.hp=44
+	p.eve=15.
+	g.command("use")
+	g.command("use")
+	check(p.hp==79 and p.eve==55. and site.treated==1,"The pharmacy treats each slot only once")
+	var posted:=Survival.new()
+	posted.unpack(bytes_to_var(var_to_bytes(w.pack())))
+	check(posted.site.treated==1 and posted.packages==3,"Late clients see an open pharmacy and a used dose")
+	var spare:=g.join_player(278,1)
+	spare.position=p.position+Vector3.RIGHT*.93
+	spare.hp=86
+	spare.eve=75.
+	point(spare,preload("res://finch/dispensary.gd").PICKUP)
+	g.use(spare)
+	check(spare.hp==100 and spare.eve==100. and site.treated==3,"Second resident has an independent capped dose")
+	g.players.erase(278)
+	spare.queue_free()
+	p.hp=100
+	p.eve=100.
 	site.blackout=true
 	check(await access(g,"generator",0) and not site.blackout,"Restore power")
 	site.flood=true
@@ -283,6 +308,7 @@ func features(g: Session) -> void:
 	w.roster.clear()
 	g.command("ready")
 	await ticks(3)
+	check(site.treated==3,"Readiness cannot refresh a dose taken during prep")
 	check(w.phase==Survival.Phase.FIGHT and not SAVE.write(g,path),"No save in combat")
 	p.invulnerable=0.
 	p.damage(1000,true)
@@ -450,6 +476,12 @@ func tour(g: Session) -> void:
 	await frame_at(g,Vector3(-65.04,4,61.91),Vector3(-62.85,5.1,64.22),"mike")
 	await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 	await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
+	check(g.level.dressing_layer.is_visible_in_tree() and not g.level.scenery.is_visible_in_tree(),"Supplies still visible from the press, distant garden culled")
+	g.watch.packages=3
+	await frame_at(g,Vector3(-40.66,0,-19.05),Vector3(-40.84,1.92,-23.28),"shutter")
+	g.watch.time+=2.
+	await frame_at(g,Vector3(-41.69,0,-20.71),Vector3(-41.26,1.54,-23.31),"pharmacy")
+	check(g.level.post.pharmacy.inside.visible and g.level.post.pharmacy.grille.scale.y<.14,"Counter opens in the rendered scene")
 	print("PASS  District captures")
 
 func garden_checks(g: Session) -> void:
@@ -501,8 +533,12 @@ func garden_checks(g: Session) -> void:
 	var restored:=Survival.new()
 	restored.unpack(snap[8])
 	check(restored.site.finch.stage==3 and is_equal_approx(restored.site.finch.elapsed,f.elapsed),"Radio clock, outcome and log survive F5")
+	var older:=w.site.pack().slice(0,16)
+	restored.site.treated=15
+	restored.site.unpack(older)
+	check(restored.site.treated==0 and restored.site.finch.stage==3,"Finch saves without rations remain readable")
 	var old:=w.site.pack().duplicate(true)
-	old.pop_back()
+	old.resize(15)
 	restored.site.unpack(old)
 	check(restored.site.finch.stage==0,"Old S1 post data loads with no prior record")
 	await ticks(980)
@@ -510,7 +546,80 @@ func garden_checks(g: Session) -> void:
 	var late:=Survival.new()
 	late.unpack(bytes_to_var(var_to_bytes(w.pack())))
 	check(late.site.finch.stage==4 and late.radio==28 and late.site.finch.heard==7,"Late join snapshot retains only the played ending")
+	w.site.treated=15
+	w.wave=1
+	w.clear_wave(g)
+	check(w.site.treated==0,"A new preparation period replenishes the pharmacy")
 	for i in 4:
 		var file: AudioStream=load("res://assets/nina/finch%d.ogg"%i)
 		check(file and absf(file.get_length()-10.)<.04,"Decodable ten-second voice cue %d"%i)
 	g.depart(231)
+
+func guardian_frames(g: Session) -> void:
+	g.watch.air=0.
+	var p:=g.me
+	# Keep the players still for inspection. The animation uses the same rig and
+	# scene lights as a live wave, including the state transmitted to clients.
+	var f:=g.spawn(4,Vector3(-29.21,.08,-20.4))
+	f.rotation.y=PI
+	f.brain.decision=10.
+	p.position=Vector3(-29.91,.04,-16.29)
+	point(p,Vector3(-29.85,1.18,-20.5))
+	await ticks(5)
+	await capture("watch")
+	f.special_model.time=2.62
+	await ticks(16)
+	await capture("kneel")
+	f.angered(g)
+	await ticks(6)
+	await capture("defend")
+	f.vulnerable=2.46
+	await ticks(6)
+	await capture("charge")
+	f.queue_free()
+	g.foes.erase(f.eid)
+	await ticks(2)
+	f=g.spawn(8,Vector3(-29.21,.08,-20.4))
+	f.rotation.y=PI
+	f.brain.decision=10.
+	await ticks(5)
+	await capture("riveter")
+	print("PASS  Guardian state captures")
+
+func grounding(g: Session) -> void:
+	# Exercise the real attachments against the physics floor of Finch's west
+	# staircase. Only the guardian's path is prescribed. No mock floor queries.
+	await ticks(6)
+	OS.set_environment("CHECK_SKINS","1")
+	var f:=g.spawn(4,Vector3(-71,0,50.4))
+	f.rotation.y=PI
+	var suit:=preload("res://actors/diving.gd").new()
+	f.add_child(suit)
+	suit.build(f)
+	f.speed=2.
+	var error:=0.
+	var step:=0.
+	for i in 389:
+		var z:=50.4+i/30.
+		f.position=Vector3(-71,clampf((z-51.)*.4,0.,4.),z)
+		var prev:=suit.child.global_position
+		suit.animate(f,1./60.)
+		suit.brace(f)
+		var at:=suit.child.global_position
+		step=maxf(step,prev.distance_to(at))
+		error=maxf(error,absf(at.y-clampf((at.z-51.)*.4,0.,4.)))
+	print("STAIRS max floor error ",error," largest step ",step," final ",suit.child.global_position)
+	check(suit.child.global_position.y>3.97 and error<.09,"Sister reaches the gallery and stays on the ramp")
+	check(step<.115,"No snap while ascending with guardian")
+	f.speed=0.
+	suit.time=2.8
+	for i in 47: suit.animate(f,1./60.)
+	check(suit.search>.9,"Kneels only after stopping")
+	f.guarding=false
+	var start:=suit.child.global_position
+	for i in 42: suit.animate(f,1./60.)
+	check(suit.last_state==1 and suit.child.global_position.distance_to(start)>.6,"Retreat once the guardian engages")
+	f.vulnerable=2.4
+	suit.animate(f,1./60.)
+	check(suit.last_state==2 and suit.faceglass.get_shader_parameter("surge")==1.,"Exposed visor feedback")
+	OS.unset_environment("CHECK_SKINS")

@@ -236,6 +236,7 @@ func clear_wave(s: Node) -> void:
 		s.fx("tug",EXIT_POINT)
 	else:
 		phase=Phase.PREP
+		site.treated=0
 		timer=62.
 		if packages==0:
 			packages=1
