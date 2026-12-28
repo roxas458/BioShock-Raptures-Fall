@@ -1,8 +1,8 @@
-name: Survival S2.1 · Godot tests and Windows x64
+name: Survival S2.2 · Godot tests and Windows x64
 on:
   workflow_dispatch:
   push:
-    branches: [survival-line9, survival-s2, survival-s2-playtest]
+    branches: [survival-line9, survival-s2, survival-s2-playtest, survival-s22]
 permissions:
   contents: read
 concurrency:
@@ -72,7 +72,7 @@ jobs:
           sha256sum -c CHECKSUMS.txt
       - uses: actions/upload-artifact@v6
         with:
-          name: RapturesFall-Survival-S2.1-Windows
+          name: RapturesFall-Survival-S2.2-Windows
           path: ${{ runner.temp }}/line9-win64/
           compression-level: 5
           if-no-files-found: error
