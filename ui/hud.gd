@@ -1,6 +1,9 @@
 extends Brass
 
-const PAUSE := ["ПРОДОЛЖИТЬ","В ГЛАВНОЕ МЕНЮ"]
+const PAUSE := ["ПРОДОЛЖИТЬ","Графика","В ГЛАВНОЕ МЕНЮ"]
+const OPTIONS_TOP:=196.
+const ROW_STEP:=55.
+const BACK_ROW:=8
 const SHINE := Color("fff0b0")
 const AGED := Color("be8747")
 const CHEST := preload("res://assets/art/walnut.png")
@@ -232,7 +235,10 @@ func _draw() -> void:
 		lettering("ВЫ РАНЕНЫ" if hurt else "ВЫ ПОГИБЛИ",800,376,61,LIT,.5,true)
 		flourish(800,416,239)
 		if game.watch and not hurt:
-			lettering("Ожидайте окончания волны",800,482,30)
+			if p.gear.returns_left()>0:
+				lettering("Возрождение в Вита-камере",800,482,30)
+				lettering(str(ceili(p.timer)),800,563,52,GOLD)
+			else: lettering("Ожидайте окончания волны",800,482,30)
 			return
 		lettering("Позовите товарища. Чтобы поднять вас, ему нужно нажать E." if hurt else "Возвращение к контрольной точке",800,482,30)
 		lettering(str(ceili(p.timer)),800,563,52,GOLD)
@@ -322,17 +328,80 @@ func _draw() -> void:
 		else: radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
 
 func pause_screen() -> void:
+	if game.video_open:
+		video_screen()
+		return
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.68))
-	plaque(Rect2(465,211,670,493))
-	lettering("ПАУЗА" if game.mode=="solo" else "СЕТЕВАЯ ИГРА",800,310,47,LIT,.5,true)
-	flourish(800,346,146)
-	lettering("F    аптечка      V    ЕВА      R    перезарядка      E    действие",800,407,21)
-	lettering("1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить",800,444,21)
-	lettering("Tab    Карта смены     •     G / H    Голосование",800,482,19,GOLD)
-	for i in 2: choice(PAUSE[i],537+67*i,game.menu_index==i)
-	if game.mode=="host": lettering("F5    Сохранить смену   •   Время идёт",800,665,20,GOLD)
-	elif game.mode=="client": lettering("В сетевой игре время продолжает идти",800,665,20,GOLD)
-	else: lettering("F5    Сохранить игру",800,665,20,GOLD)
+	plaque(Rect2(465,159,670,572))
+	lettering("ПАУЗА" if game.mode=="solo" else "СЕТЕВАЯ ИГРА",800,240,47,LIT,.5,true)
+	flourish(800,272,146)
+	lettering("F    аптечка      V    ЕВА      R    перезарядка      E    действие",800,326,21)
+	lettering("1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить",800,363,21)
+	lettering("Tab    Карта смены     •     G / H    Голосование",800,400,19,GOLD)
+	if game.watch and game.me:
+		var available: int=game.me.gear.returns_left()
+		lettering(tr("Вита-камера   •   Возрождений осталось %d")%available,800,442,22,IVORY)
+	for i in PAUSE.size(): choice(tr(PAUSE[i]).to_upper(),504+58*i,game.menu_index==i)
+	if game.mode=="host": lettering("F5    Сохранить смену   •   Время идёт",800,688,20,GOLD)
+	elif game.mode=="client": lettering("В сетевой игре время продолжает идти",800,688,20,GOLD)
+	else: lettering("F5    Сохранить игру",800,688,20,GOLD)
+
+func video_screen() -> void:
+	# Leave the right half of the view unobstructed for lighting comparisons.
+	plaque(Rect2(78,79,674,743))
+	lettering(tr("Графика").to_upper(),415,152,42,LIT,.5,true)
+	flourish(415,178,132)
+	for i in Prefs.VIDEO.size():
+		var y:=OPTIONS_TOP+i*ROW_STEP+36
+		var active: bool=game.menu_index==i
+		var tint:=LIT if active else IVORY
+		if active:
+			draw_rect(Rect2(106,y-34,613,47),Color("8b59214a"))
+			diamond(Vector2(111,y-9),5.)
+		lettering(Prefs.VIDEO[i],136,y,24,tint,0.)
+		lettering("‹",514,y,29,GOLD)
+		lettering(Prefs.video_value(i),600,y,23,tint)
+		lettering("›",686,y,29,GOLD)
+	if RenderingServer.get_current_rendering_method()!="forward_plus":
+		lettering("SSR доступно в режиме Vulkan",415,657,19,GOLD)
+	choice(tr("Назад").to_upper(),698,game.menu_index==BACK_ROW,32,415.)
+	lettering("←  →    Изменить      Esc    Назад",415,753,20,GOLD)
+	if game.mode!="solo": lettering("В сетевой игре время продолжает идти",415,788,18,IVORY)
+
+func video_input(e: InputEvent) -> void:
+	var previous: int=game.menu_index
+	var step:=0
+	var accept:=false
+	if e is InputEventMouse:
+		var pos: Vector2=e.position
+		if Rect2(106,OPTIONS_TOP,613,ROW_STEP*BACK_ROW).has_point(pos):
+			game.menu_index=floori((pos.y-OPTIONS_TOP)/ROW_STEP)
+		elif Rect2(200,661,430,54).has_point(pos): game.menu_index=BACK_ROW
+		else: return
+		if e is InputEventMouseButton and e.pressed:
+			if e.button_index==MOUSE_BUTTON_LEFT:
+				accept=true
+				step=-1 if pos.x>464. and pos.x<559. else 1
+			elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+				step=1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_DOWN: game.menu_index=posmod(previous+1,BACK_ROW+1)
+			KEY_UP: game.menu_index=posmod(previous-1,BACK_ROW+1)
+			KEY_LEFT: step=-1
+			KEY_RIGHT: step=1
+			KEY_ENTER,KEY_KP_ENTER:
+				accept=true
+				step=1
+	if previous!=game.menu_index: Audio.play("tick")
+	if game.menu_index==BACK_ROW:
+		if accept:
+			game.video_open=false
+			game.menu_index=1
+	elif step:
+		game.change_video(step)
+		Audio.play("action")
+	queue_redraw()
 
 func finale(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.84))
@@ -401,9 +470,12 @@ func icon(page: int,index: int) -> int:
 	return index
 
 func panel_input(e: InputEvent) -> void:
+	if game.paused and game.video_open:
+		video_input(e)
+		return
 	var accept := false
 	var won: bool = game.story.stage==Chapter.Stage.WON
-	var count := 1 if won else (9 if game.shop else 2)
+	var count := 1 if won else (9 if game.shop else PAUSE.size())
 	var prev: int = game.menu_index
 	if e is InputEventMouse:
 		var pos: Vector2 = e.position
@@ -413,7 +485,7 @@ func panel_input(e: InputEvent) -> void:
 		elif game.shop:
 			if Rect2(99,126,411,552).has_point(pos): idx = int((pos.y-126)/69)
 			elif Rect2(627,755,424,53).has_point(pos): idx = 8
-		elif Rect2(545,492,510,134).has_point(pos): idx = int((pos.y-492)/67)
+		elif Rect2(545,465,510,174).has_point(pos): idx = int((pos.y-465)/58)
 		if idx<0: return
 		game.menu_index = idx
 		accept = e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT
@@ -423,7 +495,10 @@ func panel_input(e: InputEvent) -> void:
 		accept = e.keycode in [KEY_ENTER,KEY_KP_ENTER]
 	if prev!=game.menu_index: Audio.play("tick")
 	if accept:
-		if won or (game.paused and game.menu_index==1): Events.leave.emit("")
+		if won or (game.paused and game.menu_index==2): Events.leave.emit("")
+		elif game.paused and game.menu_index==1:
+			game.video_open=true
+			game.menu_index=0
 		elif game.shop and game.menu_index<8: game.command("buy",game.menu_index)
 		else: game.close_panel()
 	queue_redraw()
@@ -629,9 +704,13 @@ func shift(p: Resident,w: Survival) -> void:
 	var status: String
 	if w.phase==Survival.Phase.PREP:
 		var n:=0
-		for unit: Resident in game.players.values(): n+=int(bool(w.ready_bits & (1<<unit.slot)))
+		var eligible:=0
+		for unit: Resident in game.players.values():
+			if unit.out_until_clear(): continue
+			eligible+=1
+			n+=int(bool(w.ready_bits & (1<<unit.slot)))
 		status=tr("G    Снять готовность" if w.ready_bits & (1<<p.slot) else "G    Готов к волне")
-		status+="    %d / %d"%[n,game.players.size()]
+		status+="    %d / %d"%[n,eligible]
 		if w.timer>0.: status+="    ·    %d"%ceili(w.timer)
 	elif w.phase==Survival.Phase.EXIT:
 		status=tr("Причал № 9    ·    %d с")%ceili(w.timer)

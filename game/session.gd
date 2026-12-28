@@ -31,6 +31,8 @@ var hud: Control
 var net_timer := 0.
 var ping := 0
 var paused := false
+var video_open:=false
+var lens:=ShaderMaterial.new()
 var shop := false
 var menu_index := 0
 var info_key := ""
@@ -95,7 +97,6 @@ func _ready() -> void:
 	var shade := ColorRect.new()
 	shade.size = Vector2(1600,900)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lens := ShaderMaterial.new()
 	lens.shader = preload("res://ui/vignette.gdshader")
 	lens.set_shader_parameter("shade",clampf((110-Prefs.brightness)*.004,0,.28))
 	shade.material = lens
@@ -136,8 +137,8 @@ func join_player(id: int,slot: int) -> Resident:
 	if p.local: me = p
 	elif mode=="host" and waiting.has(slot):
 		RECORD.restore_resident(p,waiting[slot])
-		if watch and watch.phase==Survival.Phase.PREP and p.life!=Resident.Life.ALIVE:
-			p.revive(true,story.checkpoint+OFFSET[p.slot])
+		# Wave recovery is recorded by clear_wave, including absent officers.
+		# A reconnect alone must not grant free health or cancel a countdown.
 		waiting.erase(slot)
 	return p
 
@@ -608,7 +609,7 @@ func _physics_process(dt: float) -> void:
 			p.simulate(dt)
 			if p.life==Resident.Life.DOWN and (p.timer<=0 or players.size()==1):
 				p.life = Resident.Life.DEAD
-				p.timer = 4
+				p.timer = Resident.RETURN_SECONDS
 			if p.life==Resident.Life.DEAD and p.timer<=0 and not watch:
 				p.revive(true,story.checkpoint+OFFSET[p.slot])
 			if p.buttons&Resident.InputFlag.TRIGGER and p.weapon==2: combat.act(p,"fire",-1)
@@ -668,6 +669,7 @@ func _physics_process(dt: float) -> void:
 		if story.stage==Chapter.Stage.WON:
 			shop = false
 			paused = false
+			video_open=false
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		for p: Resident in players.values(): p.visual(dt,mode=="client")
 		for f: Splicer in foes.values(): f.visual(dt,mode=="client")
@@ -701,7 +703,15 @@ func listen_at_desk(dt: float) -> void:
 func repeat_step(source: Vector3) -> void:
 	if is_inside_tree() and story.stage==Chapter.Stage.MONTAGE: Audio.play("step",source)
 
+func change_video(step: int) -> void:
+	if not paused or not video_open: return
+	Prefs.adjust_video(menu_index,step)
+	level.apply_video()
+	lens.set_shader_parameter("shade",clampf((110-Prefs.brightness)*.004,0,.28))
+	hud.queue_redraw()
+
 func close_panel() -> void:
+	video_open=false
 	journal = false
 	shop = false
 	paused = false
@@ -744,7 +754,7 @@ func _input(e: InputEvent) -> void:
 	if watch and not paused and not shop and not journal and e is InputEventKey and e.pressed and not e.echo and (e.keycode==KEY_G or e.physical_keycode==KEY_G):
 		command("ready")
 		return
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode!="client" and not shop and story.opening<=0:
+	if not video_open and e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode!="client" and not shop and story.opening<=0:
 		save_shift()
 		return
 	if e is InputEventKey and e.pressed and not e.echo and story.ballot>=0 and not shop and not paused and e.keycode in [KEY_G,KEY_H]:
@@ -765,10 +775,15 @@ func _input(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_cancel"): journal = false
 		return
 	if e.is_action_pressed("ui_cancel"):
-		if shop or paused: close_panel()
+		if paused and video_open:
+			video_open=false
+			menu_index=1
+			hud.queue_redraw()
+		elif shop or paused: close_panel()
 		elif story.stage==Chapter.Stage.WON or not me: Events.leave.emit("")
 		else:
 			paused = true
+			video_open=false
 			menu_index = 0
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			get_tree().paused = mode=="solo"

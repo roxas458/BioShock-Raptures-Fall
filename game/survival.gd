@@ -118,9 +118,12 @@ func ready(p: Resident) -> void:
 	if phase==Phase.PREP and p.life==Resident.Life.ALIVE: ready_bits ^= 1<<p.slot
 
 func everyone(s: Node) -> bool:
+	var has_officer:=false
 	for p: Resident in s.players.values():
-		if not ready_bits & (1<<p.slot): return false
-	return not s.players.is_empty()
+		if p.out_until_clear(): continue
+		if p.life!=Resident.Life.ALIVE or not ready_bits & (1<<p.slot): return false
+		has_officer=true
+	return has_officer
 
 func start_wave(s: Node) -> void:
 	phase = Phase.FIGHT
@@ -230,9 +233,19 @@ func clear_wave(s: Node) -> void:
 		p.bag.money+=last_bonus
 		stats[p.slot][2]+=last_bonus
 		p.gear.adam+=7
-		if p.life!=Resident.Life.ALIVE: p.revive(true,s.story.checkpoint+Session.OFFSET[p.slot])
+		p.recover_after_wave(s.story.checkpoint)
 		p.bag.add(2)
-		p.hp=mini(100,p.hp+15)
+		if p.life==Resident.Life.ALIVE: p.hp=mini(100,p.hp+15)
+	# Resolve a successful defence for absent players at the same instant.
+	# Restore just their saved state, without adding an actor to the scene.
+	for slot: int in s.waiting:
+		var absent:=Resident.new()
+		absent.slot=slot
+		absent.receive(s.waiting[slot],true)
+		if absent.life!=Resident.Life.ALIVE:
+			absent.recover_after_wave(s.story.checkpoint)
+			s.waiting[slot]=absent.report()
+		absent.free()
 	s.notify(0,"Смена получила по %d $",last_bonus)
 	s.fx("coin",s.story.checkpoint)
 	if wave==rules.total:
@@ -283,17 +296,34 @@ func update(dt: float,s: Node) -> void:
 	s.story.alive_time=time
 	air=maxf(0.,air-dt)
 	var alive: Array[Resident]=[]
+	var pending:=false
 	for p: Resident in s.players.values():
 		if p.position.y< -4. or not p.position.is_finite():
 			p.position=s.story.checkpoint+Session.OFFSET[p.slot]
 			p.velocity=Vector3.ZERO
-		if p.life!=Resident.Life.ALIVE and p.gear.perks & 8:
-			p.gear.perks &= ~8
-			p.revive(true,s.story.checkpoint+Session.OFFSET[p.slot])
+		if p.life==Resident.Life.DEAD and p.timer<=0. and p.gear.spend_return():
+			p.revive(true,Meridian.return_point(s.story.checkpoint,p.slot))
 			s.fx("shock",p.position,p.eye())
+			s.fx("pressure",p.eye())
+			s.notify(p.uid,"Вита-камера   •   Возрождений осталось %d",p.gear.returns_left())
 		if p.life==Resident.Life.ALIVE: alive.append(p)
+		else:
+			ready_bits &= ~(1<<p.slot)
+			if p.gear.returns_left()>0: pending=true
 	if alive.is_empty():
-		end(s,false)
+		if not pending:
+			end(s,false)
+			return
+		# Nobody can perform a rescue. Skip bleed-out but keep the
+		# reconstruction delay. Never pick an attack target from an empty list.
+		for fallen: Resident in s.players.values():
+			if fallen.life==Resident.Life.DOWN:
+				fallen.life=Resident.Life.DEAD
+				fallen.timer=Resident.RETURN_SECONDS
+		if phase==Phase.EXIT:
+			hold=0.
+			timer-=dt
+			if timer<=0.: end(s,false)
 		return
 	site.update(s,dt)
 	if phase==Phase.PREP:

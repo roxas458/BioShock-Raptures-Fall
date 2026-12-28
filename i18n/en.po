@@ -508,7 +508,7 @@ msgid "Готовность к волне"
 msgstr "Ready for wave"
 
 msgid "Графика"
-msgstr "Video"
+msgstr "Graphics"
 
 msgid "Громкость"
 msgstr "Volume"
@@ -2618,3 +2618,12 @@ msgstr "Health and EVE are full"
 
 msgid "Отступите от Сестрички"
 msgstr "Step away from the little girl"
+
+msgid "Вита-камера   •   Возрождений осталось %d"
+msgstr "Vita-Chamber   •   Returns left  %d"
+
+msgid "←  →    Изменить      Esc    Назад"
+msgstr "←  →    Adjust      Esc    Back"
+
+msgid "Возрождение в Вита-камере"
+msgstr "Reconstructing in the Vita-Chamber"

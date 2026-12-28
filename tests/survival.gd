@@ -56,6 +56,7 @@ func _ready() -> void:
 	elif "reel" in args: await reel(g)
 	elif "district" in args: await district_frames(g)
 	elif "skins" in args: await skins(g)
+	elif "upgrades" in args: await upgrades(g)
 	elif "squad" in args: await squad(g)
 	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
@@ -320,6 +321,12 @@ func features(g: Session) -> void:
 	p.invulnerable=0.
 	p.damage(1000,true)
 	await ticks(3)
+	check(p.life==Resident.Life.DEAD and p.timer>3. and w.phase==Survival.Phase.FIGHT,"First death starts reconstruction")
+	await ticks(243)
+	check(p.life==Resident.Life.ALIVE and p.gear.vita==0 and p.gear.perks&8 and p.invulnerable>0.,"Free return precedes optional perk")
+	p.invulnerable=0.
+	p.damage(1000,true)
+	await ticks(248)
 	check(not p.gear.perks&8 and p.hp>0 and w.phase==Survival.Phase.FIGHT,"Extra life consumed")
 	p.invulnerable=0.
 	p.damage(1000,true)
@@ -327,8 +334,24 @@ func features(g: Session) -> void:
 	check(w.phase==Survival.Phase.REPORT and not w.win,"Team wipe")
 
 func enter_party(id: int) -> Session:
-	app.connect_port=24558+id if "loss" in args else 24558
-	app.start("host" if id==0 else "client","127.0.0.1")
+	app.connect_port=Events.PORT+id if "loss" in args else Events.PORT
+	# Follow the public Host game / Join game path. The direct LAN test
+	# uses only an IPv4 address assigned to this test machine.
+	if id==0:
+		app.screen.activate(app.screen.MAIN.find("Создать игру"))
+		app.screen.activate(0)
+	else:
+		var address:="127.0.0.1"
+		if "lan" in args:
+			for adapter: String in IP.get_local_addresses():
+				if adapter.contains(":") or adapter.begins_with("127."): continue
+				if adapter.is_valid_ip_address():
+					address=adapter
+					break
+			print("Direct ENet via ", "loopback" if address=="127.0.0.1" else "local IPv4 adapter")
+		app.screen.activate(app.screen.MAIN.find("Подключиться"))
+		app.screen.ip.text=address
+		app.screen.ip.text_submitted.emit(address)
 	var until:=Time.get_ticks_msec()+40000
 	while Time.get_ticks_msec()<until:
 		await ticks(1)
@@ -348,6 +371,18 @@ func party(id: int) -> void:
 	if id==0:
 		g.watch.roll.seed=79021
 		print("READY FOR GUESTS")
+	if id==2:
+		var before:=g.latest
+		var initial:=Prefs.brightness
+		press(g,KEY_ESCAPE)
+		press(g,KEY_DOWN)
+		press(g,KEY_ENTER)
+		press(g,KEY_RIGHT)
+		await ticks(18)
+		check(g.video_open and not get_tree().paused and g.latest>before and Prefs.brightness==initial+5,"Live graphics leave client snapshots running")
+		press(g,KEY_LEFT)
+		press(g,KEY_ESCAPE)
+		press(g,KEY_ESCAPE)
 	if id==3: check(g.watch.wave>0 and g.watch.site.boards[0]>0,"Late join receives wave and barricade")
 	var start:=Time.get_ticks_msec()
 	var seen:=false
@@ -405,7 +440,14 @@ func party(id: int) -> void:
 				friend.damage(200,false)
 				await ticks(46)
 				g.command("use")
-				check(friend.life==Resident.Life.ALIVE,"Help fallen officer")
+				check(friend.life==Resident.Life.ALIVE and friend.gear.vita==1,"Rescue keeps personal return")
+				# Exercise the authoritative timer and its network snapshots.
+				p.invulnerable=0.
+				p.damage(500,false)
+				p.timer=.05
+				await ticks(255)
+				check(p.life==Resident.Life.ALIVE and p.gear.vita==0 and p.position.distance_to(Meridian.return_point(g.story.checkpoint,0))<.25,"Host recovered in hotel chamber")
+				p.position=FloorPlan.START
 				server_id=g.assignments.get(406502,-1)
 			if id!=0 and member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
 			if w.stats[0][1]>0 and n>=3 and ready_wave<0:
@@ -435,7 +477,9 @@ func party(id: int) -> void:
 		if w.wave==1 and not early:
 			early=true
 			if id==0: print("LATE GUEST MAY JOIN")
-			if id in [1,2]: check(fell and w.stats[0][1]==1,"Down and revival replicated")
+			if id in [1,2]:
+				check(fell and w.stats[0][1]==1,"Down and revival replicated")
+				check(member(g,0).gear.vita==0 and p.gear.vita==1,"Spent return replicated separately for each player")
 		if id==2 and not rejoined and w.wave>=1 and max_roster==4:
 			var slot:=p.slot
 			var money:=p.bag.money
@@ -930,3 +974,136 @@ func skins(g: Session) -> void:
 		await ticks(1)
 	print("DISPLAY GROUPS ",parts," instances in ",meshes," MultiMeshes across 5 weapons")
 	check(parts>meshes*2,"Batching reduces geometry submissions")
+
+func press(g: Session,code: Key) -> void:
+	var event:=InputEventKey.new()
+	event.keycode=code
+	event.pressed=true
+	g._input(event)
+
+func upgrades(g: Session) -> void:
+	var cfg:=ConfigFile.new()
+	Prefs.restore_languages(cfg)
+	TranslationServer.set_locale(Prefs.language)
+	check(Prefs.subs=="en" and tr("Графика")=="Graphics","Fresh profile uses English UI and captions")
+	cfg.set_value("play","language","ru")
+	Prefs.restore_languages(cfg)
+	check(Prefs.language=="ru" and Prefs.subs=="ru","Legacy single-language profile respected")
+	cfg.set_value("play","subs","en")
+	Prefs.restore_languages(cfg)
+	check(Prefs.language=="ru" and Prefs.subs=="en","Explicit UI and caption languages are independent")
+	Prefs.restore_languages(ConfigFile.new())
+	var initial:=Prefs.brightness
+	var exposure:=g.level.env.tonemap_exposure
+	var shade: float=g.lens.get_shader_parameter("shade")
+	press(g,KEY_ESCAPE)
+	press(g,KEY_DOWN)
+	press(g,KEY_ENTER)
+	check(g.video_open and get_tree().paused and g.menu_index==0,"Esc to live graphics without leaving solo")
+	if "snap" in args: await capture("graphics")
+	press(g,KEY_RIGHT)
+	check(Prefs.brightness==initial+5 and g.level.env.tonemap_exposure>exposure and g.lens.get_shader_parameter("shade")<shade,"Exposure and vignette applied together")
+	check(cfg.load(Prefs.FILE)==OK and cfg.get_value("video","brightness")==initial+5,"Live graphics persisted")
+	var click:=InputEventMouseButton.new()
+	click.position=Vector2(510,232)
+	click.pressed=true
+	click.button_index=MOUSE_BUTTON_LEFT
+	g._input(click)
+	check(Prefs.brightness==initial and is_equal_approx(g.level.env.tonemap_exposure,exposure),"Click left chevron while paused")
+	press(g,KEY_DOWN)
+	press(g,KEY_LEFT)
+	var graphical:=DisplayServer.get_name()!="headless"
+	check(Prefs.resolution==95 and (not graphical or is_equal_approx(get_viewport().scaling_3d_scale,.95)),"Render scale applied")
+	press(g,KEY_RIGHT)
+	press(g,KEY_DOWN)
+	press(g,KEY_RIGHT)
+	check(Prefs.smoothing==1 and (not graphical or get_viewport().msaa_3d==Viewport.MSAA_2X),"MSAA applied")
+	press(g,KEY_LEFT)
+	press(g,KEY_DOWN)
+	press(g,KEY_ENTER)
+	check(not g.level.env.glow_enabled,"Glow toggled while paused")
+	press(g,KEY_ENTER)
+	press(g,KEY_DOWN)
+	var lamps:=get_tree().get_nodes_in_group("shadow_lamps")
+	press(g,KEY_ENTER)
+	check(not lamps.is_empty() and lamps.all(func(n): return not n.shadow_enabled),"Disable all shadow casting light fixtures")
+	press(g,KEY_ENTER)
+	check(lamps.all(func(n): return n.shadow_enabled),"Re-enable only eligible shadow casters")
+	press(g,KEY_DOWN)
+	press(g,KEY_ENTER)
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		check(not g.level.env.ssr_enabled and not Prefs.reflect,"SSR disabled in Forward+")
+		press(g,KEY_ENTER)
+		check(g.level.env.ssr_enabled,"SSR restored in Forward+")
+	else: check(Prefs.reflect and not g.level.env.ssr_enabled,"Compatibility keeps saved SSR preference")
+	press(g,KEY_DOWN)
+	press(g,KEY_RIGHT)
+	check(not Prefs.vsync,"Vertical sync preference changed")
+	press(g,KEY_LEFT)
+	press(g,KEY_DOWN)
+	press(g,KEY_RIGHT)
+	check(Prefs.fullscreen,"Full screen preference changed")
+	press(g,KEY_LEFT)
+	press(g,KEY_ESCAPE)
+	check(g.paused and not g.video_open and g.menu_index==1,"Esc returns to pause")
+	press(g,KEY_ESCAPE)
+	check(not g.paused and not get_tree().paused,"Return to same match")
+	var p:=g.me
+	if "snap" in args:
+		await frame_at(g,Meridian.HOTEL_VITA+Vector3.BACK*4.85,Meridian.HOTEL_VITA+Vector3.UP*1.78,"hotel-vita")
+	p.invulnerable=0.
+	p.damage(500,true)
+	await ticks(3)
+	check(p.life==Resident.Life.DEAD and p.gear.returns_left()==1,"Reconstruction pending")
+	if "snap" in args:
+		await capture("return")
+		p.timer=.05
+		await ticks(12)
+	else: await ticks(244)
+	check(p.life==Resident.Life.ALIVE and p.gear.vita==0 and p.position.distance_to(Meridian.return_point(g.story.checkpoint,0))<.25,"Default chamber has a clear exit in the hotel")
+	const PATH:="user://two-lives.sav"
+	check(SAVE.write(g,PATH),"Save after using first return")
+	var data:=SAVE.read(PATH)
+	p.gear.vita=1
+	if not data.is_empty(): SAVE.restore_resident(p,data[2])
+	check(p.gear.vita==0,"Loading does not replenish the free return")
+	var legacy:=Depot.new()
+	legacy.unpack(p.gear.pack().slice(0,7))
+	check(legacy.vita==1,"Old seven-field loadout gets its return")
+	check(await access(g,"station",0) and g.story.checkpoint.is_equal_approx(Meridian.STATIONS[0]+Meridian.VITA_EXIT),"Register clinic as shared checkpoint")
+	for slot in range(1,4): g.join_player(196+slot,slot)
+	await ticks(3)
+	for officer: Resident in g.players.values():
+		officer.invulnerable=0.
+		officer.damage(500,false)
+	await ticks(3)
+	check(g.watch.phase==Survival.Phase.PREP and member(g,1).life==Resident.Life.DEAD and member(g,1).timer>3.,"Squad down does not fail before pending returns")
+	for officer: Resident in g.players.values(): officer.timer=.03
+	await ticks(10)
+	check(p.life==Resident.Life.DEAD and p.gear.vita==0,"No borrowed charge from teammates")
+	for slot in range(1,4):
+		var friend:=member(g,slot)
+		check(friend.life==Resident.Life.ALIVE and friend.gear.vita==0 and friend.position.distance_to(Meridian.return_point(g.story.checkpoint,slot))<.25,"Clear clinic exit for slot %d"%slot)
+		g.watch.ready(friend)
+	check(g.watch.everyone(g),"An exhausted officer cannot block the first wave")
+	g.watch.ready_bits=0
+	var absent:=member(g,2)
+	absent.invulnerable=0.
+	absent.damage(500,false)
+	absent.timer=.02
+	await ticks(4)
+	g.waiting[absent.slot]=absent.report().duplicate(true)
+	var snapshot: Array=g.waiting[absent.slot].duplicate(true)
+	var reserve:=Resident.new()
+	SAVE.restore_resident(reserve,snapshot)
+	check(reserve.out_until_clear(),"Restoring a seat alone cannot revive it")
+	g.watch.wave=1
+	g.watch.clear_wave(g)
+	SAVE.restore_resident(reserve,g.waiting[absent.slot])
+	check(reserve.life==Resident.Life.ALIVE and reserve.gear.vita==0 and p.life==Resident.Life.ALIVE and p.gear.vita==0,"Same post-wave recovery for present and absent officers")
+	reserve.free()
+	for officer: Resident in g.players.values():
+		officer.invulnerable=0.
+		officer.damage(500,false)
+	await ticks(3)
+	check(g.watch.phase==Survival.Phase.REPORT and not g.watch.win,"Defeat after all lives are spent")

@@ -34,9 +34,20 @@ var perks := 0
 var upgrades := [0,0,0,0,0]
 var ammo_kind := 0
 var charges := 0
+# Personal one-use return, retained across waves and reconnects.
+var vita:=1
+
+func returns_left() -> int:
+	return vita+int(bool(perks&8))
+
+func spend_return() -> bool:
+	if vita>0: vita-=1
+	elif perks&8: perks &= ~8
+	else: return false
+	return true
 
 func pack() -> Array:
-	return [weapons,powers,adam,perks,upgrades,ammo_kind,charges]
+	return [weapons,powers,adam,perks,upgrades,ammo_kind,charges,vita]
 
 func unpack(a: Array) -> void:
 	weapons=a[0]
@@ -46,6 +57,7 @@ func unpack(a: Array) -> void:
 	upgrades=a[4]
 	ammo_kind=a[5]
 	charges=a[6]
+	vita=clampi(a[7],0,1) if a.size()>7 else 1
 
 func has_gun(w: int) -> bool:
 	return w>=0 and w<5 and weapons & (1<<w)!=0

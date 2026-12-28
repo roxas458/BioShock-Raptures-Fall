@@ -8,12 +8,11 @@ var host := false
 const SETTINGS := {
 	"match":["Начать смену","Число волн","Сложность","Огонь по своим"],
 	"language":["Язык интерфейса","Язык субтитров","Показывать субтитры"],
-	"video":["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Отражения SSR","Верт. синхронизация","Полный экран"],
+	"video":Prefs.VIDEO,
 	"audio":["Громкость","Музыка","Окружение","Звуковые эффекты"],
 	"control":["Чувствительность","Инверсия мыши","Угол обзора","Метка цели","Схема управления"],
 	"net":["Мест в отряде","Метки союзников"]}
-const TOGGLES := {"Показывать субтитры":"captions","Тени":"shadows","Отражения SSR":"reflect","Свечение":"glow",
-	"Верт. синхронизация":"vsync","Полный экран":"fullscreen","Инверсия мыши":"invert","Метка цели":"guide","Метки союзников":"tags"}
+const TOGGLES := {"Показывать субтитры":"captions","Инверсия мыши":"invert","Метка цели":"guide","Метки союзников":"tags"}
 const SOUND := {"Громкость":"volume","Музыка":"music","Окружение":"ambience","Звуковые эффекты":"effects"}
 const GUIDE := [
 	["W A S D   /   Shift","Ходьба   /   бег"],["Пробел   /   Ctrl","Прыжок   /   присесть"],
@@ -87,6 +86,7 @@ func start_y() -> int:
 	return 249
 
 func value(label: String) -> String:
+	if label in Prefs.VIDEO: return Prefs.video_value(Prefs.VIDEO.find(label))
 	if label in TOGGLES: return tr("Вкл." if Prefs.get(TOGGLES[label]) else "Выкл.")
 	if label in SOUND: return "%d %%"%roundi(Prefs.get(SOUND[label])*100)
 	match label:
@@ -95,9 +95,6 @@ func value(label: String) -> String:
 		"Огонь по своим": return tr("Вкл." if Prefs.friendly else "Выкл.")
 		"Язык интерфейса": return "English" if Prefs.language=="en" else "Русский"
 		"Язык субтитров": return "English" if Prefs.subs=="en" else "Русский"
-		"Яркость": return "%d %%"%Prefs.brightness
-		"Масштаб 3D": return "%d %%"%Prefs.resolution
-		"Сглаживание": return [tr("Выкл."),"MSAA ×2","MSAA ×4"][Prefs.smoothing]
 		"Чувствительность": return "%.1f"%(Prefs.sensitivity*1000.)
 		"Угол обзора": return "%d°"%int(Prefs.fov)
 		"Мест в отряде": return str(Prefs.capacity)
@@ -212,6 +209,7 @@ func activate(index: int, step:=1) -> void:
 			Events.play.emit("client",Prefs.address)
 		else: note = "Укажите IP-адрес, например 192.168.1.5"
 	elif page=="settings": goto(TABS[index])
+	elif page=="video": Prefs.adjust_video(index,step)
 	else:
 		if key in TOGGLES: Prefs.set(TOGGLES[key],not Prefs.get(TOGGLES[key]))
 		elif key in SOUND: Prefs.set(SOUND[key],clampf(Prefs.get(SOUND[key])+step*.05,0.,1.))
@@ -221,9 +219,6 @@ func activate(index: int, step:=1) -> void:
 					Prefs.language = "en" if Prefs.language=="ru" else "ru"
 					TranslationServer.set_locale(Prefs.language)
 				"Язык субтитров": Prefs.subs = "en" if Prefs.subs=="ru" else "ru"
-				"Яркость": Prefs.brightness = clampi(Prefs.brightness+step*5,55,135)
-				"Масштаб 3D": Prefs.resolution = clampi(Prefs.resolution+step*5,50,100)
-				"Сглаживание": Prefs.smoothing = posmod(Prefs.smoothing+step,3)
 				"Чувствительность": Prefs.sensitivity = clampf(Prefs.sensitivity+step*.0002,.0005,.008)
 				"Угол обзора": Prefs.fov = clampf(Prefs.fov+step*2,60,100)
 				"Мест в отряде": Prefs.capacity = 2+posmod(Prefs.capacity-2+step,3)

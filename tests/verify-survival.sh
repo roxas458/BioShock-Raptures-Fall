@@ -23,7 +23,7 @@ for test in mechanics persistence trial; do
 done
 if [[ -f tests/survival.tscn ]]; then
   run skins env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- skins
-  for test in features garden grounding guarding squad patrol; do
+  for test in features upgrades garden grounding guarding squad patrol; do
     run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
   done
   if [[ -f tests/party.sh ]]; then run party bash tests/party.sh loss; fi

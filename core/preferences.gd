@@ -1,7 +1,7 @@
 extends Node
 
-var language := "ru"
-var subs := "ru"
+var language := "en"
+var subs := "en"
 var music := .68
 var effects := .86
 var ambience := .8
@@ -51,8 +51,7 @@ func _ready() -> void:
 		volume = clampf(data.get_value("play","volume",volume),0,1)
 		fullscreen = data.get_value("play","fullscreen",false)
 		address = data.get_value("net","ip",address)
-		if data.get_value("play","language","ru")=="en": language = "en"
-		subs = data.get_value("play","subs",language)
+		restore_languages(data)
 		capacity = clampi(data.get_value("net","capacity",4),2,4)
 		invert = data.get_value("play","invert",false)
 		for opt: String in ["music","ambience","effects"]: set(opt,clampf(data.get_value("play",opt,get(opt)),0.,1.))
@@ -66,6 +65,31 @@ func _ready() -> void:
 		seat_id = randi_range(1,2147483646)
 		save()
 
+func restore_languages(data: ConfigFile) -> void:
+	language="ru" if data.get_value("play","language","en")=="ru" else "en"
+	subs="ru" if data.get_value("play","subs",language)=="ru" else "en"
+
+const VIDEO := ["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Отражения SSR","Верт. синхронизация","Полный экран"]
+const VIDEO_KEYS := ["brightness","resolution","smoothing","glow","shadows","reflect","vsync","fullscreen"]
+
+func video_value(index: int) -> String:
+	match index:
+		0: return "%d %%"%brightness
+		1: return "%d %%"%resolution
+		2: return [tr("Выкл."),"MSAA ×2","MSAA ×4"][smoothing]
+	if index==5 and RenderingServer.get_current_rendering_method()!="forward_plus": return "—"
+	return tr("Вкл." if get(VIDEO_KEYS[index]) else "Выкл.")
+
+func adjust_video(index: int,step: int) -> void:
+	if index<0 or index>=VIDEO.size() or step==0: return
+	if index==5 and RenderingServer.get_current_rendering_method()!="forward_plus": return
+	match index:
+		0: brightness=clampi(brightness+step*5,55,135)
+		1: resolution=clampi(resolution+step*5,50,100)
+		2: smoothing=posmod(smoothing+step,3)
+		_: set(VIDEO_KEYS[index],not get(VIDEO_KEYS[index]))
+	save()
+
 func apply() -> void:
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(volume,0.00001)))
 	if DisplayServer.get_name() != "headless":
@@ -73,7 +97,8 @@ func apply() -> void:
 		viewport.msaa_3d = smoothing as Viewport.MSAA
 		viewport.scaling_3d_scale = resolution*.01
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+		var mode:=DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if mode!=DisplayServer.window_get_mode(): DisplayServer.window_set_mode(mode)
 
 func save() -> void:
 	var data := ConfigFile.new()

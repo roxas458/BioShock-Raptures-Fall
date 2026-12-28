@@ -11,7 +11,7 @@ March 1959. The line to headquarters has gone dead. Your shift at the Orpheus ha
 ## Your first shift
 
 1. Extract the entire archive to a fresh folder. Keep **RapturesFall.exe** and **RapturesFall.pck** together. Start the EXE for Vulkan or use **Compatibility.bat** for OpenGL.
-2. Choose English or Russian for the interface and subtitles separately under **Settings**. Nina Hall's recordings are in Russian. Signs in the city are in English.
+2. New profiles start in English. Change the UI and captions independently under **Settings → Language and subtitles**. Existing preferences are preserved. Nina Hall's recordings are in Russian. Signs in the city are in English.
 3. Choose **New game** for solo play or **Host game** for a group. Choose three, six, ten or endless waves, a difficulty level and friendly fire. Select **Start shift**.
 4. You can explore the district before the first attack. The bench on the hotel balcony sells weapons, ammunition and upgrades for cash. Spend ADAM at the gene station.
 5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
@@ -29,6 +29,18 @@ Hold **F6** during preparation to inspect your officer, walk, aim or reload. Rel
 
 All 21 areas have local landmarks. Mechanical activity and directional sound react to outages. Use the ambience slider for machinery and the effects slider for enemy cues.
 
+## During a shift
+
+**Esc → Graphics** changes brightness, render scale, MSAA, glow, shadows, SSR (Vulkan), vertical sync and full screen. Use the left and right arrows or the mouse wheel. Changes apply immediately and are saved locally. Press Esc twice to resume. Only a solo game pauses.
+
+![Graphics during a shift](docs/screens/S2-Graphics.png)
+
+Each officer starts with **two lives**. Press **E** beside a downed teammate within 16 seconds to save their spare. If everyone is down, the rescue window ends immediately. After death, the Vita-Chamber reconstructs the officer in four seconds, with three seconds of protection. Use **E** at a chamber in the clinic, docks or hotel to change the squad checkpoint. The hotel is the default.
+
+The free return is used before the optional extra return from the gene station (36 ADAM). New waves and reconnecting do not refill it. If you have no returns left, your squad can still bring you back by clearing the wave. Losing the whole squad with no returns ends the shift.
+
+![Hotel Vita-Chamber](docs/screens/S2-Vita.png)
+
 ## Field notes
 
 - **St. Helen.** After the first wave, retrieve the medical parcel and deliver it to the hotel desk. Look for PHARMACY between the two brass arches. Each guard can now receive up to 35 health and 40 EVE per wave. Using it during preparation spends the dose for the coming fight. The flooded tiles under the leak conduct electricity.
@@ -42,9 +54,12 @@ All 21 areas have local landmarks. Mechanical activity and directional sound rea
 
 ## Playing together
 
-Use the same build on all computers. The host chooses the number of seats in **Settings → Co-op**, including the host. Guests use **Join game**, enter the host's address and press Enter. ENet uses UDP port 24558. For remote play the host must be reachable directly or via a shared virtual LAN. The address 127.0.0.1 points to your own computer.
+1. Use the same build and LAN, or join the same Radmin VPN network.
+2. In **Settings → Co-op** select up to four seats including the host. Choose **Host game → Start shift**.
+3. Guests choose **Join game**, enter the host's IPv4 address without a port, and press **Enter**. Use the address shown in Radmin VPN for a virtual LAN. The address 127.0.0.1 points to your own computer.
+4. If the host is unreachable, check for a free seat and allow inbound **UDP 24558** for the game on the host's network adapter. Limit access to the other players' addresses.
 
-Late joins are supported. A returning player can reclaim a reserved seat and equipment. Help a downed officer before their timer runs out. Fallen officers return after a successful defence. The game continues while a network player opens a menu. The session ends if the host leaves.
+You can join during combat. Returning players reclaim their equipment if their seat is still available. The session ends when the host leaves.
 
 ## Controls
 

@@ -161,6 +161,7 @@ static func lamp(root: Node3D,p: Vector3,c: String,energy: float,r: float,shadow
 	light.light_energy = energy*.87
 	light.omni_range = r
 	light.omni_attenuation = 1.5
+	if shadows: light.add_to_group("shadow_lamps")
 	light.shadow_enabled = shadows and Prefs.shadows
 	light.shadow_bias = .06
 	light.light_cull_mask = 1

@@ -73,6 +73,7 @@ func _ready() -> void:
 		Chapter.LOCAL_CASES.dress(self)
 	boxes(CRATES)
 	line9.install(self)
+	if post: resuscitator(STATIONS.size())
 	FloorPlan.navigation(self,shell)
 	if not sim:
 		train = preload("res://world/freight.gd").new()
@@ -109,28 +110,35 @@ func section(centre: Vector3,indices: Array) -> void:
 			for z in range(int(r.position.y)+3,int(r.end.y),8):
 				D.box(scenery,Vector3(at.x,9.78,z),Vector3(r.size.x,.44,.28),"wood")
 
+var env:=Environment.new()
+
+func apply_video() -> void:
+	var plus:=RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.tonemap_exposure=Prefs.brightness*.0107
+	env.ssao_enabled=Prefs.shadows and plus
+	env.ssr_enabled=Prefs.reflect and plus
+	env.glow_enabled=Prefs.glow
+	for light: Light3D in get_tree().get_nodes_in_group("shadow_lamps"):
+		light.shadow_enabled=Prefs.shadows
+
 func environment() -> void:
 	var w := WorldEnvironment.new()
-	var env := Environment.new()
+	apply_video()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("08262f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("708e8a")
 	env.ambient_light_energy = .29
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = Prefs.brightness*.0107
 	env.fog_enabled = true
 	env.fog_light_color = Color("132321")
 	env.adjustment_enabled = true
 	env.adjustment_saturation = .69
 	env.adjustment_contrast = 1.055
-	env.ssao_enabled = Prefs.shadows and RenderingServer.get_current_rendering_method()=="forward_plus"
 	env.ssao_radius = .72
 	env.ssao_intensity = 1.39
-	env.ssr_enabled = Prefs.reflect and RenderingServer.get_current_rendering_method()=="forward_plus"
 	env.fog_density = .021
 	env.fog_sky_affect = .4
-	env.glow_enabled = Prefs.glow
 	env.glow_intensity = .77
 	env.glow_bloom = .037
 	env.glow_hdr_threshold = 1.21
@@ -899,12 +907,22 @@ func quay() -> void:
 
 # Register after the loose items so existing save and replication indices stay stable.
 const STATIONS := [Vector3(-34,0,-39.62),Vector3(-19,0,-170.53)]
+const HOTEL_VITA:=Vector3(10.65,4,36.73)
+const VITA_EXIT:=Vector3(0,.1,2.74)
+
+static func station_point(id: int) -> Vector3:
+	return HOTEL_VITA if id==STATIONS.size() else STATIONS[id]
+
+static func return_point(checkpoint: Vector3,slot: int) -> Vector3:
+	var at:=HOTEL_VITA+VITA_EXIT if checkpoint.is_equal_approx(FloorPlan.START) else checkpoint
+	return at+Session.OFFSET[slot]
+
 func resuscitator(index: int) -> void:
-	var p: Vector3 = STATIONS[index]
+	var p:=station_point(index)
 	block(p+Vector3.UP*1.52,Vector3(1.86,3.04,1.86),"")
 	feature(p+Vector3(0,1.49,1.),"station","Вита-камера",index)
 	if sim: return
-	var n := D.pivot(scenery,p)
+	var n := D.pivot(post if index==STATIONS.size() else scenery,p)
 	# Ribbed bronze pressure seals, porcelain insulators and a luminous drain.
 	for pair: Array in [[.09,1.21,.17,"iron"],[.205,1.13,.09,"steel"],[.29,1.08,.12,"brass"],
 			[.39,1.02,.10,"iron"],[.43,.93,.12,"gilt"],[.49,.77,.024,"neon"],
@@ -935,7 +953,9 @@ func resuscitator(index: int) -> void:
 	D.disc(n,Vector3(0,2.03,.91),.012,1.78,"steel")
 	D.sign_text(n,Vector3(0,3.57,.79),"VITA  •  RESPIRATORY",.17,"bulb")
 	for j in 3:
-		D.disc(n,Vector3((j-1)*.49,6.51,-.08),.14,6.53,"patina")
+		var pipe_height:=6.53-p.y
+		D.disc(n,Vector3((j-1)*.49,3.245+pipe_height*.5,-.08),.14,pipe_height,"patina")
+	if index==STATIONS.size(): D.batch(n)
 	D.lamp(n,Vector3(0,.77,.22),"40ffd7",1.14,3.84)
 	D.lamp(n,Vector3(.34,2.57,.09),"ffe59f",1.4,3.7)
 	D.lamp(n,Vector3(-.84,1.04,1.26),"74dfbd",1.05,4.)
@@ -956,7 +976,7 @@ func resuscitator(index: int) -> void:
 	pane.position = p+Vector3.UP*1.703
 
 func register_station(p: Resident,id: int) -> void:
-	var spawn: Vector3 = STATIONS[id]+Vector3(0,.1,2.74)
+	var spawn:=station_point(id)+VITA_EXIT
 	var game: Session = get_parent()
 	if game.story.checkpoint.is_equal_approx(spawn):
 		game.notify(p.uid,"Смена уже зарегистрирована")

@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const VIEW := preload("res://actors/viewmodel.tscn")
 enum Life { ALIVE, DOWN, DEAD }
+const RETURN_SECONDS:=4.
 enum InputFlag { RUN=1, DUCK=2, TRIGGER=4, AIM=8 }
 var uid := 1
 var local := false
@@ -35,7 +36,7 @@ var move := Vector2.ZERO
 var buttons := 0
 var jump := false
 var capsule := CapsuleShape3D.new()
-var volume := CollisionShape3D.new()
+@onready var volume := CollisionShape3D.new()
 var rig: Rig
 var camera: Camera3D
 var view: Viewmodel
@@ -140,12 +141,18 @@ func damage(amount: int,solo: bool) -> void:
 	if hp==0 and get_parent().watch: get_parent().watch.stats[slot][3]+=1
 	if hp==0:
 		life = Life.DEAD if solo else Life.DOWN
-		timer = 4. if solo else 16.
+		timer = RETURN_SECONDS if solo else 16.
 
 func revive(respawn: bool,at:=Vector3.ZERO) -> void:
 	if respawn:
 		position = at
 		velocity = Vector3.ZERO
+		reload_time=0.
+		lean=0.
+		flash=0.
+		recoil=0.
+		drift=0.
+		if rig: rig.fall=0.
 		hp = 100
 		eve = 80
 		bag.supplies[2] = maxi(bag.supplies[2],18)
@@ -155,6 +162,14 @@ func revive(respawn: bool,at:=Vector3.ZERO) -> void:
 	invulnerable = 3.0
 	life = Life.ALIVE
 	timer = 0
+
+func out_until_clear() -> bool:
+	return life==Life.DEAD and gear.returns_left()==0
+
+func recover_after_wave(checkpoint: Vector3) -> void:
+	# Leave a pending Vita-Chamber countdown intact.
+	if life==Life.DOWN or out_until_clear():
+		revive(true,Meridian.return_point(checkpoint,slot))
 
 func inspect_body(enabled: bool) -> void:
 	if not local or enabled==inspection: return
