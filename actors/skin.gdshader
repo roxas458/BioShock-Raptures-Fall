@@ -22,6 +22,15 @@ void fragment() {
 	ROUGHNESS = .59+.19*fine-.23*COLOR.g;
 	SPECULAR = .27;
 	EMISSION = skin*.08;
+	if (!active_hand && p.y<-.205) {
+		// Rib knit on both uniform cuffs, using the unbent forearm coordinates.
+		float rib = sin(p.x*101.+.21*sin(p.y*6.));
+		float edge = 1.-smoothstep(.007,.017,abs(p.y+.32));
+		vec3 yarn = vec3(.035,.056,.055)*(.9+.16*rib+.62*fine);
+		ALBEDO = mix(yarn,vec3(.39,.21,.062)*(.55+fine),edge);
+		ROUGHNESS = .87-.34*edge;
+		EMISSION = ALBEDO*.042;
+	}
 	if(active_hand) {
 		// Coordinates are taken before flexion, so the branches stick to the knuckles.
 		p.x += .014*sin(p.y*19.+p.x*8.)+.009*cos(p.y*39.+p.x*27.)+.006*sin(p.y*56.);

@@ -103,6 +103,37 @@ def pose(grip, relax=0.):
         return raw+delta
     return np.stack((X-.19*arm,Y,Z+.47*arm),axis=-1)
 
+def support(pinching):
+    """Left wrist and finger pads relative to the forend or loose cartridge."""
+    x, y, z = pose(False).T
+    arm = np.maximum(0., -y)
+    # Keep a generous cuff outside the wrist when the arm swings past the lens.
+    cuff = 1. + .17*ease((arm-.19)/.06)
+    X, Z = (x+.19*arm)*cuff, (z-.47*arm)*cuff
+    raw = np.stack((-.094+.143*np.maximum(y,0)-.071*X-.22*arm,
+                    -.072-.179*Z-.217*arm, .091-.097*np.maximum(y,0)-.157*X+.205*arm),axis=-1)
+    targets = np.array([
+        [[-.076,-.049,.030],[-.077,-.012,-.011],[-.074,.020,-.061],[-.063,.043,-.092]],
+        [[.013,-.070,-.060],[.054,-.038,-.062],[.072,.002,-.059],[.056,.042,-.056]],
+        [[.016,-.070,-.024],[.063,-.038,-.024],[.075,.008,-.020],[.053,.052,-.020]],
+        [[.018,-.070,.012],[.064,-.037,.013],[.073,.003,.018],[.053,.042,.021]],
+        [[.018,-.070,.047],[.056,-.042,.051],[.069,-.012,.055],[.063,.023,.059]]])
+    if pinching:
+        targets = np.array([
+            [[-.074,-.047,.047],[-.061,-.026,.007],[-.037,-.004,-.009],[-.022,.013,.024]],
+            [[.006,-.047,-.053],[.035,-.028,-.043],[.038,.002,-.039],[.021,.022,-.032]],
+            [[.013,-.054,-.018],[.045,-.026,-.010],[.045,.007,-.001],[.025,.018,.009]],
+            [[.012,-.054,.015],[.041,-.028,.027],[.038,.002,.034],[.018,.007,.036]],
+            [[.007,-.054,.049],[.029,-.035,.059],[.024,-.009,.070],[.001,-.003,.069]]])
+    delta = np.zeros_like(raw)
+    for i, joints in enumerate(bones):
+        d = np.linalg.norm(p[:,None]-joints[None],axis=-1)
+        affinity = np.exp(-d**2/.021)
+        source = np.array([raw[np.argsort(col)[:17]].mean(0) for col in d.T])
+        affinity /= np.maximum(affinity.sum(1,keepdims=True),1e-10)
+        delta += (weights[i]*ease((p[:,1]-.03)/.32))[:,None]*(affinity@(targets[i]-source))
+    return raw+delta
+
 normal = normals(p,tri)
 dorsal = ease(normal[:,2]+.32)
 nail = np.zeros(len(p))
@@ -118,4 +149,7 @@ for name,grip,amount in [('grip',True,0),('charge',False,0),('release',False,1)]
     indices = tri[:,::-1] if grip else tri
     data[name] = [pts.ravel().tolist(),normals(pts,indices).ravel().tolist(),indices.ravel().tolist()]
 print(len(p),"vertices",len(tri),"triangles")
+for name in ['support','feed']:
+    pts = support(name=='feed')
+    data[name] = [pts.ravel().tolist(),normals(pts,tri).ravel().tolist(),tri.ravel().tolist()]
 Path("tooling/palms.json").write_text(json.dumps(data))

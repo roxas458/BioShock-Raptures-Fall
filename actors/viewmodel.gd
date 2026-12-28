@@ -20,6 +20,7 @@ var precision := 0.
 var drum: Node3D
 var pump: Node3D
 var shell: Node3D
+var support: MeshInstance3D
 var load_pose:=0.
 var part_set: Node3D
 var parts:=-1
@@ -173,7 +174,15 @@ static func assemble(root: Node3D,id: int) -> Node3D:
 		D.rod(g,Vector3(-.034,.095,.006),Vector3(-.103,.104,.006),.008,"steel")
 		D.ball(g,Vector3(-.107,.104,.006),Vector3.ONE*.024,"brass")
 	else:
-		D.box(g,Vector3(0,.023,.123),Vector3(.081,.117,.258),"wood",Vector3(.24,0,0))
+		var stock:=D.pivot(g,Vector3(0,.023,.123))
+		stock.rotation.x=.24
+		D.box(stock,Vector3.ZERO,Vector3(.081,.117,.258),"wood")
+		D.box(stock,Vector3(0,0,.131),Vector3(.084,.121,.016),"hide")
+		D.box(stock,Vector3(0,.059,-.023),Vector3(.027,.004,.184),"iron")
+		for side in [-1,1]:
+			D.disc(stock,Vector3(0,.062,.047*side-.023),.007,.003,"gilt")
+			D.box(stock,Vector3(0,0,.089+.011*side),Vector3(.083,.119,.006),"brass")
+			D.box(stock,Vector3(side*.041,0.,.099),Vector3(.004,.03,.044),"leather")
 		if id==3: shotgun_parts(g)
 		if id==4:
 			D.box(g,Vector3(0,.014,-.23),Vector3(.091,.108,.54),"wood")
@@ -210,15 +219,40 @@ static func shotgun_parts(g: Node3D) -> void:
 	D.disc(round_mesh,Vector3.ZERO,.022,.107,"red",AXIS)
 	D.disc(round_mesh,Vector3.BACK*.041,.023,.031,"brass",AXIS)
 	D.disc(round_mesh,Vector3.BACK*.058,.025,.006,"gold",AXIS)
+	D.disc(round_mesh,Vector3.BACK*.061,.01,.002,"iron",AXIS)
+	D.disc(round_mesh,Vector3.BACK*.063,.007,.002,"brass",AXIS)
 	round_mesh.visible=false
 
 static func cycle_tube(slide: Node3D,round_mesh: Node3D,remaining: float,stroke: float) -> void:
 	slide.position.z=.091*stroke
 	round_mesh.visible=remaining>0. and remaining<.91
-	if not round_mesh.visible: return
 	var seat:=smoothstep(.0,.83,remaining)
-	round_mesh.position=Vector3(-.018-.089*seat,.011-.078*seat,-.167+.117*seat)
+	round_mesh.position=Vector3(-.008-.094*seat,-.009-.099*seat,-.167+.117*seat)
 	round_mesh.rotation=Vector3(.29*seat,-.52*seat,0.)
+
+func place_support(id: int,phase: float,cycle: float) -> void:
+	support.visible=id>=2 and raised<.42
+	if not support.visible: return
+	# All anchors are local to the weapon hand, including the wall backoff.
+	# Keep the forearm below the receiver as the weapon rolls onto its side.
+	var seat:=Vector3(0,.011,-.394)
+	var feed:=0.
+	if id==3:
+		seat.z+=pump.position.z
+		feed=smoothstep(.0,1.,load_pose)
+		var pinch:=shell.position+Vector3(-.012,-.026,.018)
+		var pocket:=smoothstep(.67,.98,phase)
+		pinch+=Vector3(.043,-.16,.065)*pocket
+		seat=seat.lerp(pinch,feed)
+		seat.y-=.13*sin(PI*feed)
+	elif id==2:
+		seat=Vector3(0.,.068,-.42)
+		seat=seat.lerp(Vector3(-.067,-.12,-.22),cycle)
+	else:
+		seat.y-=.086*cycle
+	support.position=seat
+	support.rotation=Vector3(0.,-.16*feed,-right.rotation.z)
+	support.set_blend_shape_value(0,feed)
 
 var palm: MeshInstance3D
 var veins: ShaderMaterial
@@ -248,6 +282,13 @@ func hand(side: int) -> Node3D:
 func _ready() -> void:
 	right = hand(1)
 	left = hand(-1)
+	support=MeshInstance3D.new()
+	support.mesh=preload("res://assets/people/support.res")
+	support.material_override=right.get_child(0).material_override
+	support.layers=5
+	support.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	support.visible=false
+	right.add_child(support)
 	muzzle = D.lamp(self,Vector3(.19,.035,-.66),"ffaf59",0,3.8)
 	# A weak warm fill restricted to the view model preserves the silhouette in shadow.
 	var fill := D.lamp(self,Vector3(.024,.121,-.18),"ffd7b1",.036,.54)
@@ -280,7 +321,8 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 	casting = maxf(0,casting-dt*2.7)
 	swap = maxf(0,swap-dt*1.4)
 	gait += dt*(1.8+speed*2.86)
-	var cycle := .0 if loading<=0 else sin(PI*loading/Arsenal.RELOAD[id])
+	var phase:=clampf(loading/Arsenal.RELOAD[id],0.,1.) if loading>0. and id>0 else 0.
+	var cycle:=sin(PI*phase)
 	var sway := minf(speed*.005,.03)*(1.-precision*.8)
 	var slide:=sin(PI*smoothstep(.04,.77,cycle))
 	var kick := sin(recoil*2.12)
@@ -295,7 +337,6 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		right.rotation.z+=cycle*.42
 		right.position.x+=slide*.061
 	elif id==3:
-		var phase:=clampf(loading/Arsenal.RELOAD[3],0.,1.)
 		load_pose=move_toward(load_pose,1. if loading>0. else 0.,dt*8.)
 		var stroke:=sin(PI*smoothstep(.1,.82,recoil))
 		cycle_tube(pump,shell,phase,stroke)
@@ -318,6 +359,7 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 	var lift := smoothstep(.0,1.,raised)
 	right.position.y -= .83*lift
 	right.visible = lift<.98
+	place_support(id,phase,cycle)
 	left.visible = lift>.01
 	if left.visible:
 		left.position = Vector3(-.57+.038*cast+sin(gait)*sway,-.431+.072*cast+cos(2.*gait)*sway*.5+sin(gait)*.008-.55*(1.-lift),-.674-.165*cast)

@@ -550,10 +550,18 @@ func tour(g: Session) -> void:
 
 func lyre_checks(g: Session) -> void:
 	const L:=Defence.Lyre
+	await ticks(26)
 	g.set_physics_process(false)
 	var w:=g.watch
 	var p:=g.me
 	var job:=w.site.lyre
+	var nav:=p.get_world_3d().navigation_map
+	for goal: Vector3 in [L.LISTEN,L.TABLE+Vector3.LEFT*1.97,L.BELL+Vector3.FORWARD*1.93]:
+		var path:=NavigationServer3D.map_get_path(nav,p.position,goal,true)
+		print("Walk from ",p.position," to ",goal," steps ",path.size()," endpoint ",path[-1] if path.size() else null)
+		check(not path.is_empty() and path[-1].distance_to(goal)<.56 and path[0].distance_to(p.position)<.56,"Walkable route from hotel to %s"%goal)
+	var waltz:=load("res://assets/score/lyre.ogg") as AudioStream
+	check(waltz!=null and absf(waltz.get_length()-L.ROLL_SECONDS)<.1,"The final bar matches the kitchen timer")
 	check(not job.available(w,1) and not job.available(w,2),"The kitchen waits for the last bar")
 	check(await access(g,"lyre",0,Vector3(0,0,-1.7)) and job.playing(w),"Start the pneumatic piano from the floor")
 	var at:=w.time
@@ -1308,6 +1316,19 @@ func reloads(g: Session) -> void:
 	check(p.view.shell.visible and buddy.rig.field.shell.visible and p.view.shell!=buddy.rig.field.shell,"The shell has separate first and third person transforms")
 	p.view.motion(.02,3,0,0.,0.,false)
 	check(not p.view.shell.visible and buddy.rig.field.shell.visible,"Independent reload animation on each patrol member")
+	for frame in 10: p.view.motion(.02,3,0,0.,.9,false)
+	var support:=p.view.support
+	check(support.visible and support.get_blend_shape_value(0)>.98 and support.position.distance_to(p.view.shell.position)<.055,"Left hand closes around a shell")
+	for frame in 10: p.view.motion(.02,3,0,0.,0.,false)
+	var rest:=support.position
+	p.view.recoil=.62
+	p.view.motion(.02,3,0,0.,0.,false)
+	check(support.get_blend_shape_value(0)<.01 and support.position.z-rest.z>.05 and is_equal_approx(support.position.z-rest.z,p.view.pump.position.z),"Support hand follows the moving forend")
+	p.view.motion(.02,1,0,0.,0.,false)
+	check(not support.visible,"Switching to a sidearm frees the support hand")
+	p.view.focus_power=true
+	for frame in 10: p.view.motion(.02,4,0,0.,0.,false)
+	check(not support.visible and p.view.left.visible,"Power cast replaces the rifle grip")
 
 func timing(g: Session) -> void:
 	g.set_physics_process(false)
