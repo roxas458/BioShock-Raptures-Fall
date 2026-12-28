@@ -69,7 +69,7 @@ func restore_languages(data: ConfigFile) -> void:
 	# S1 wrote both Russian defaults automatically when assigning the
 	# network seat. An unmarked ru/ru pair is indistinguishable from that
 	# default. Preserve mixed languages and every choice made in S2.1.
-	var legacy_pair:=data.get_value("play","language","")=="ru" and data.get_value("play","subs","")=="ru"
+	var legacy_pair: bool=data.get_value("play","language","")=="ru" and data.get_value("play","subs","")=="ru"
 	if legacy_pair and not data.has_section_key("play","locale_version"):
 		language="en"
 		subs="en"
