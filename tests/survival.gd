@@ -68,6 +68,7 @@ func _ready() -> void:
 	elif "tour" in args: await tour(g)
 	elif "patrol" in args: await patrol(g)
 	elif "garden" in args: await garden_checks(g)
+	elif "lyre" in args: await lyre_checks(g)
 	elif "features" in args: await features(g)
 	if errors>0: get_tree().quit(1)
 	else:
@@ -546,6 +547,70 @@ func tour(g: Session) -> void:
 	await frame_at(g,Vector3(-41.69,0,-20.71),Vector3(-41.26,1.54,-23.31),"pharmacy")
 	check(g.level.post.pharmacy.inside.visible and g.level.post.pharmacy.grille.scale.y<.14,"Counter opens in the rendered scene")
 	print("PASS  District captures")
+
+func lyre_checks(g: Session) -> void:
+	const L:=Defence.Lyre
+	g.set_physics_process(false)
+	var w:=g.watch
+	var p:=g.me
+	var job:=w.site.lyre
+	check(not job.available(w,1) and not job.available(w,2),"The kitchen waits for the last bar")
+	check(await access(g,"lyre",0,Vector3(0,0,-1.7)) and job.playing(w),"Start the pneumatic piano from the floor")
+	var at:=w.time
+	w.time+=8.
+	check(not job.available(w,0) and job.song_wave==w.wave,"One roll per wave, even with repeated use")
+	check(SAVE.write(g,"user://lyre.sav"),"Checkpoint during performance")
+	var snap:=SAVE.read("user://lyre.sav")
+	var copy:=Survival.new()
+	copy.unpack(snap[8])
+	check(copy.site.lyre.playing(copy) and is_equal_approx(copy.time-copy.site.lyre.song_start,8.),"Restore the bar, not just the piano switch")
+	copy.site.unpack(w.site.pack().slice(0,17))
+	check(copy.site.lyre.available(w,0) and copy.site.lyre.meal==L.Meal.SEALED,"S2.1 saves have a fresh supper club")
+	p.position=Vector3(38,.04,13)
+	var thief:=g.spawn(Splicer.Kind.THUGGISH,Vector3(40.5,.04,17.4))
+	thief.brain.step(thief,g,.016)
+	check(thief.brain.listening and thief.agent.target_position.distance_to(L.LISTEN)<2.1,"A nearby attacker diverts to the stage")
+	thief.hurt(1,p.uid)
+	thief.brain.step(thief,g,.016)
+	check(not thief.brain.listening and thief.brain.ignored_roll==w.wave,"Even a glancing hit breaks the distraction")
+	var guard:=g.spawn(Splicer.Kind.DRONE,Vector3(41.,1.,15.))
+	check(not guard.brain.hears_roll(guard,g,p),"The music cannot hack security")
+	var scout:=g.spawn(Splicer.Kind.SPIDER,Vector3(40.,.04,18.))
+	scout.brain.step(scout,g,.016)
+	w.time=at+10.3
+	scout.brain.decision=0.
+	scout.brain.step(scout,g,.016)
+	check(not scout.brain.listening and job.playing(w),"The ambush window ends before the music")
+	w.time=at+24.1
+	w.air=0.
+	job.update(g)
+	check(job.meal==L.Meal.SERVED and w.radio==15 and not job.available(w,0),"Table four opens once after the last chord")
+	var split:=job.pack()
+	var mate:=g.join_player(192,2)
+	mate.position=L.BELL+Vector3(0,.05,-1.95)
+	point(mate,L.BELL+Vector3(0,1.29,-.23))
+	g.combat.act(mate,"use",L.ORDER+1)
+	check(g.focus(mate).get("id")==2 and job.meal==L.Meal.SERVED,"An old order for table four cannot ring the bell")
+	p.hp=40
+	mate.hp=90
+	var stock:=int(mate.bag.supplies[0])
+	check(await access(g,"lyre",1,Vector3(-1.72,0.,0.)) and job.meal==L.Meal.PATROL,"Take dinner for the patrol")
+	g.combat.act(mate,"use",L.ORDER+2)
+	check(w.radio==16 and p.hp==75 and mate.hp==100 and mate.bag.supplies[0]==stock+1 and not mate.kitchen_aid(),"One shared meal, capped healing, no second reward")
+	job.unpack(split)
+	check(await access(g,"lyre",2,Vector3(0,0,-1.7)) and w.radio==17 and job.meal==L.Meal.KITCHEN,"Leave the meal with the kitchen instead")
+	mate.invulnerable=0.
+	mate.damage(300,false)
+	check(mate.life==Resident.Life.DOWN and mate.timer==22.,"Six more seconds to reach the wounded")
+	mate.revive(false)
+	check(mate.invulnerable==5.,"Two extra seconds of protection")
+	w.wave+=1
+	w.time+=2.
+	check(await access(g,"lyre",0,Vector3(0,0,-1.7)) and job.playing(w),"A new wave allows a new distraction")
+	w.time+=25.
+	job.update(g)
+	copy.unpack(bytes_to_var(var_to_bytes(w.pack())))
+	check(copy.site.lyre.meal==L.Meal.KITCHEN and not copy.site.lyre.available(copy,1),"Late arrivals inherit the choice across waves")
 
 func garden_checks(g: Session) -> void:
 	await ticks(26)

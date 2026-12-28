@@ -19,11 +19,13 @@ var prev := -1
 var pharmacy:=preload("res://finch/dispensary.gd").new()
 var garden:=preload("res://finch/conservatory.gd").new()
 var districts:=preload("res://world/house_lights.gd").new()
+var club:=preload("res://world/supper_club.gd").new()
 
 func build(l: Node) -> void:
 	add_child(garden)
 	add_child(pharmacy)
 	add_child(districts)
+	add_child(club)
 	l.section(Vector3(-73,0,-121),[18])
 	l.window(Vector3(-90,0,-121),PI/2,36.,10.)
 	l.window(Vector3(-72,0,-103),PI,36.,10.)
@@ -307,6 +309,7 @@ func sync(l: Node,w: Survival) -> void:
 	garden.refresh(w,eye)
 	pharmacy.refresh(w,eye)
 	districts.refresh(w,eye)
+	club.refresh(w,eye)
 	var state := int(site.blackout)+int(site.flood)*2+int(site.printed)*4+int(w.phase)*8+site.armed*32
 	if prev!=state:
 		prev=state

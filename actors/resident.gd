@@ -166,7 +166,12 @@ func damage(amount: int,solo: bool) -> void:
 	if hp==0:
 		buffered_weapon=-1
 		life = Life.DEAD if solo else Life.DOWN
-		timer = RETURN_SECONDS if solo else 16.
+		timer = RETURN_SECONDS if solo else (22. if kitchen_aid() else 16.)
+
+func kitchen_aid() -> bool:
+	# Standalone saved residents are also restored without a scene tree.
+	if not is_inside_tree() or not get_parent().watch: return false
+	return get_parent().watch.site.lyre.meal==Defence.Lyre.Meal.KITCHEN
 
 func revive(respawn: bool,at:=Vector3.ZERO) -> void:
 	if respawn:
@@ -184,7 +189,7 @@ func revive(respawn: bool,at:=Vector3.ZERO) -> void:
 		bag.ammo[1] = 6
 		aim(0,0)
 	else: hp = 52
-	invulnerable = 3.0
+	invulnerable = 5. if kitchen_aid() else 3.
 	life = Life.ALIVE
 	timer = 0
 

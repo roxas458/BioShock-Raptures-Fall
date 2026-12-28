@@ -310,6 +310,9 @@ func treat(p: Resident) -> void:
 func use(p: Resident,order:=-1) -> void:
 	var item := focus(p)
 	if item.is_empty(): return
+	if watch and item.op=="lyre":
+		if order==Defence.Lyre.ORDER+item.id: watch.site.lyre.operate(self,p,item.id)
+		return
 	if watch and item.op=="finch":
 		if order==Defence.Finch.REQUEST_BASE+item.id: watch.site.finch.operate(self,p,item.id)
 		return
@@ -498,6 +501,7 @@ func command(action: String,value:=-1) -> void:
 		var target:=focus(me)
 		if target.has("line9"): value=level.line9.intent(self,me,target)
 		elif target.get("op")=="finch": value=Defence.Finch.REQUEST_BASE+target.id
+		elif target.get("op")=="lyre": value=Defence.Lyre.ORDER+target.id
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":

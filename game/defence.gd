@@ -26,6 +26,8 @@ const WORDS := [
 const REELS := [Vector3(-60,0,-110),Vector3(-61,0,-145),Vector3(-85,0,-157),Vector3(-73,0,-166),Vector3(-64,0,-159),Vector3(-62,0,-132)]
 const Finch=preload("res://finch/manifest.gd")
 var finch:=Finch.new()
+const Lyre=preload("res://game/lyre.gd")
+var lyre:=Lyre.new()
 var doors := 0
 var boards := [0,0,0,0,0]
 var fuel := 0
@@ -46,7 +48,7 @@ var trace := 0.
 var treated:=0
 
 func pack() -> Array:
-	return [doors,boards,fuel,armed,hacked,blackout,flood,fault,papers,reels,printed,alarm,last_hostile,hazards,trace,finch.pack(),treated]
+	return [doors,boards,fuel,armed,hacked,blackout,flood,fault,papers,reels,printed,alarm,last_hostile,hazards,trace,finch.pack(),treated,lyre.pack()]
 
 func unpack(data: Array) -> void:
 	doors=data[0]
@@ -67,6 +69,8 @@ func unpack(data: Array) -> void:
 	if data.size()>15: finch.unpack(data[15])
 	else: finch=Finch.new()
 	treated=data[16] if data.size()>16 else 0
+	if data.size()>17: lyre.unpack(data[17])
+	else: lyre=Lyre.new()
 
 func locked(pos: Vector3) -> bool:
 	return doors==0 and pos.x< -54. and pos.z< -103.
@@ -74,6 +78,7 @@ func locked(pos: Vector3) -> bool:
 func available(s: Node,op: String,id: int) -> bool:
 	match op:
 		"finch": return finch.available(id)
+		"lyre": return lyre.available(s.watch,id)
 		"gate": return not doors & (1<<id)
 		"trap": return not armed & (1<<id)
 		"panel": return not hacked
@@ -201,6 +206,7 @@ func warn(pos: Vector3,delay: float,harm: int,radius: float) -> void:
 
 func update(s: Node,dt: float) -> void:
 	finch.update(s,dt)
+	lyre.update(s)
 	for i in range(hazards.size()-1,-1,-1):
 		var h: Array = hazards[i]
 		h[1]-=dt

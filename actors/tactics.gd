@@ -18,6 +18,8 @@ var charging_target := 0
 var doses := 2
 var strike_target:=0
 var strike_axis:=Vector3.ZERO
+var ignored_roll:=-1
+var listening:=false
 # Time from commitment to rest, not an additional cooldown.
 const STROKES:={Splicer.Kind.THUGGISH:.55,Splicer.Kind.SPIDER:.43,Splicer.Kind.BRUISER:.73,Splicer.Kind.BULWARK:.65}
 const CONTACT:=.39
@@ -155,6 +157,35 @@ func find_cover(f: Splicer,p: Resident,s: Node) -> void:
 			return
 	hide=0.
 
+func hears_roll(f: Splicer,s: Node,p: Resident) -> bool:
+	var track=s.watch.site.lyre
+	if ignored_roll==track.song_wave or not track.playing(s.watch): return false
+	if s.watch.time-track.song_start>=Defence.Lyre.ATTENTION: return false
+	if f.kind not in [Splicer.Kind.THUGGISH,Splicer.Kind.SPIDER,Splicer.Kind.LEADHEAD,Splicer.Kind.BRUISER]: return false
+	if f.position.distance_squared_to(Defence.Lyre.PIANO)>625.: return false
+	if f.wound>0. or (sight and p and p.position.distance_squared_to(f.position)<10.24):
+		ignored_roll=track.song_wave
+		return false
+	return f.stroke<=0. and (not f.revolver or f.revolver.aim_time<=0.)
+
+func approach_stage(f: Splicer,dt: float) -> Vector3:
+	var spot:=Defence.Lyre.LISTEN+Vector3((f.eid%5-2)*.74,0.,-(f.eid%3)*.65)
+	var delta:=spot-f.position
+	delta.y=0.
+	var gaze:=Defence.Lyre.PIANO-f.position
+	var heading:=Vector3.ZERO
+	if delta.length_squared()>.69:
+		if f.nav_delay<=0.:
+			f.agent.target_position=spot
+			f.nav_delay=.55
+		if not f.agent.is_navigation_finished(): delta=f.agent.get_next_path_position()-f.position
+		delta.y=0.
+		heading=delta.normalized()*.76
+		gaze=delta
+	if gaze.length_squared()>.001:
+		f.rotation.y=lerp_angle(f.rotation.y,atan2(-gaze.x,-gaze.z),minf(1.,dt*6.))
+	return heading
+
 func steer(f: Splicer,s: Node,p: Resident,dist: float,line: Vector3) -> Vector3:
 	var ranged:=f.kind in [1,3,5,7,8,Splicer.Kind.WELDER]
 	var origin:=f.position+Vector3.UP*1.29
@@ -214,6 +245,15 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 		else: stuck=maxf(0.,stuck-decision*1.6)
 		last=f.position
 	var p: Resident=s.players.get(target)
+	if consider or (listening and f.wound>0.):
+		var attracted:=hears_roll(f,s,p)
+		if attracted!=listening:
+			listening=attracted
+			f.nav_delay=0.
+			stuck=0.
+			drive=Vector3.ZERO
+			board=-1
+			decision=0.
 	charge(f,s,p)
 	advance_melee(f,s,dt)
 	if f.revolver: f.revolver.advance(f,s,dt)
@@ -251,6 +291,8 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 				return
 	elif f.stun>0 or f.freezing>0:
 		f.mind=Splicer.Mind.STUN
+	elif listening:
+		heading=approach_stage(f,dt)
 	elif f.revolver and f.revolver.aim_time>0.:
 		f.mind=Splicer.Mind.STRIKE
 		var aim: Vector3=f.revolver.point-f.position

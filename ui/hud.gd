@@ -292,10 +292,11 @@ func _draw() -> void:
 			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
 	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
-		var action: String = {"pharmacy":"Получить помощь","finch":"Осмотреть","gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
+		var action: String = {"lyre":"Завести","pharmacy":"Получить помощь","finch":"Осмотреть","gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
 			"board":"Укрепить","generator":"Починить","forge":"Улучшить","genes":"Купить","wire":"Прослушать",
 			"file":"Прочесть","parcel":"Взять","desk":"Обслужить","neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
 		if item.op=="finch": action=["Прослушать","Осмотреть","Передать","Оплатить"][item.id]
+		if item.op=="lyre" and item.id>0: action="Взять" if item.id==1 else "Передать"
 		if item.op=="neighbour" and item.id in [2,5,13]: action = "Поговорить"
 		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
 		if item.op=="duty" and item.id%3==0: action = "Взять трубку"

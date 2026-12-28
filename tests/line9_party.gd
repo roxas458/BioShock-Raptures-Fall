@@ -8,6 +8,16 @@ var host:=role=="host"
 var answers:={}
 var endings:={}
 var reports:={}
+const LYRE:=Defence.Lyre
+var listeners:={}
+var seats:={}
+var kits_before:={}
+var in_club:=false
+var started:=false
+var served:=false
+var settled:=false
+var ordered:=false
+var heard:=false
 var sent_treatment:=false
 var treated:=false
 const PHARMACY:=preload("res://finch/dispensary.gd").PICKUP
@@ -35,6 +45,14 @@ func heard_ending() -> void:
 @rpc("any_peer","call_remote","reliable")
 func saw_treatment() -> void:
 	if host: reports[multiplayer.get_remote_sender_id()]=true
+
+@rpc("any_peer","call_remote","reliable")
+func heard_roll() -> void:
+	if host: listeners[multiplayer.get_remote_sender_id()]=true
+
+@rpc("any_peer","call_remote","reliable")
+func outcome(choice: int) -> void:
+	if host: seats[multiplayer.get_remote_sender_id()]=choice
 
 @rpc("authority","call_remote","reliable")
 func complete() -> void:
@@ -91,15 +109,69 @@ func pharmacy(g: Session) -> void:
 		if member.hp!=65: return
 	if not treated:
 		treated=true
+		# Mrs Dean's reward and the earlier handoff are already in the bags.
+		for member: Resident in g.players.values():
+			kits_before[member.slot]=member.bag.supplies[0]
 		print("PHARMACY slot=",p.slot," four independent doses, HP 65")
 		if not host: saw_treatment.rpc_id(1)
-	if host and reports.size()==3 and not done:
+	if host and reports.size()==3:
+		in_club=true
+		for member: Resident in g.players.values():
+			member.position=LYRE.PIANO+Vector3((member.slot-1.5)*.81,.05,-2.36)
+			member.velocity=Vector3.ZERO
+
+func club(g: Session) -> void:
+	var w:=g.watch
+	var scene:=w.site.lyre
+	var p:=g.me
+	if p.slot==1 and not started and p.position.distance_to(LYRE.PIANO)<2.9:
+		aim(p,LYRE.PIANO+Vector3(0,1.31,-.66))
+		if g.focus(p).get("op")!="lyre": return
+		g.command("use")
+		g.command("use")
+		started=true
+	if not heard and scene.playing(w):
+		heard=true
+		if not host: heard_roll.rpc_id(1)
+	if host and not served and listeners.size()==3:
+		served=true
+		# Skip the rest of the waltz once every client has seen the start.
+		w.time+=LYRE.ROLL_SECONDS+.1
+		for member: Resident in g.players.values():
+			if member.slot==1: member.position=LYRE.TABLE+Vector3(-1.97,.05,0)
+			if member.slot==2: member.position=LYRE.BELL+Vector3(0,.05,-1.93)
+			member.velocity=Vector3.ZERO
+	if scene.meal==LYRE.Meal.SERVED and p.slot in [1,2] and not ordered:
+		var target:=LYRE.TABLE+Vector3(-.25,1.24,0) if p.slot==1 else LYRE.BELL+Vector3(0,1.29,-.23)
+		aim(p,target)
+		var focus:=g.focus(p)
+		if focus.get("op")!="lyre" or focus.id!=p.slot: return
+		g.command("use")
+		g.command("use")
+		ordered=true
+		print("ORDERED slot=",p.slot)
+	if scene.meal<LYRE.Meal.PATROL or not heard: return
+	var meal:=scene.meal==LYRE.Meal.PATROL
+	if w.radio!=(16 if meal else 17): return
+	for member: Resident in g.players.values():
+		if member.hp!=(100 if meal else 65): return
+		if member.bag.supplies[0]!=kits_before[member.slot]+int(meal): return
+		if member.kitchen_aid()==meal: return
+	if not settled:
+		settled=true
+		print("LYRE slot=",p.slot," shared outcome=",scene.meal)
+		if not host: outcome.rpc_id(1,scene.meal)
+	if host and seats.size()==3 and seats.values().all(func(v): return v==scene.meal):
 		complete.rpc()
 		done=true
 
 func tick(g: Session) -> void:
 	var me:=g.me
 	if not me: return
+	if in_club or (treated and (me.position.distance_to(LYRE.PIANO)<3.2 or g.watch.site.lyre.song_wave>=0)):
+		in_club=true
+		club(g)
+		return
 	if g.watch.packages==3:
 		pharmacy(g)
 		return
@@ -185,15 +257,16 @@ func _ready() -> void:
 		if app.screen is Session:
 			app.screen.automated=true
 			tick(app.screen)
-	if not done or not confirmed or not ended or not treated:
+	if not done or not confirmed or not ended or not treated or not settled:
 		print("FAIL ",role," orders ",issued," boost ",assisted," collected ",collected," handoff ",handed," receipts ",answers.size())
 		if app.screen is Session:
 			var g: Session=app.screen
 			print("ORDER ",g.level.line9.record_for(g,0)," FINCH ",g.watch.site.finch.pack()," ",sent_order," ",endings)
+			print("LYRE ",g.watch.site.lyre.pack()," ",heard," ",listeners," ",seats," radio ",g.watch.radio)
 			for p: Resident in g.players.values(): print(p.slot," ",p.position," ",p.bag.supplies)
 		get_tree().quit(1)
 		return
-	print("PASS ",role," observed in-flight shipment, remote boost, competing claims, medical handoff, a single shared Finch ending and pharmacy treatment")
+	print("PASS ",role," observed in-flight shipment, remote boost, competing claims, medical handoff, shared Finch ending, pharmacy treatment and one Lyre outcome")
 	await get_tree().create_timer(1.3 if host else .45).timeout
 	app.home("")
 	await get_tree().process_frame

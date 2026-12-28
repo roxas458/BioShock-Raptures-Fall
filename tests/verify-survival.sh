@@ -26,7 +26,7 @@ if [[ -f tests/survival.tscn ]]; then
   run timing env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- timing
   run reloads env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- reloads
   run gunner env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- gunner
-  for test in features upgrades garden grounding guarding squad patrol; do
+  for test in features upgrades garden lyre grounding guarding squad patrol; do
     run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
   done
   if [[ -f tests/party.sh ]]; then run party bash tests/party.sh loss; fi

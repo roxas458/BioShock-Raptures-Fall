@@ -73,7 +73,10 @@ func _ready() -> void:
 		Chapter.LOCAL_CASES.dress(self)
 	boxes(CRATES)
 	line9.install(self)
-	if post: resuscitator(STATIONS.size())
+	if post:
+		resuscitator(STATIONS.size())
+		# Keep legacy save indices stable by appending new interactions last.
+		post.club.install(self)
 	FloorPlan.navigation(self,shell)
 	if not sim:
 		train = preload("res://world/freight.gd").new()
@@ -587,7 +590,7 @@ func lyre() -> void:
 	props.marquee(Vector3(38.7,8.,28.37),PI,"C L O S E D   S I N C E   1 9 5 9",12.05,"bulb")
 	glow(Vector3(33,3,39),WARM)
 	glow(Vector3(46,3,35),COOL)
-	props.marquee(Vector3(40,5,28.45),PI,"T H E    L Y R E",11.,"alarm")
+	if not post: props.marquee(Vector3(40,5,28.45),PI,"T H E    L Y R E",11.,"alarm")
 	for x in [32,45]:
 		chandelier(Vector3(x,10,16),1.43)
 		for z in [9,16,23]:
@@ -595,13 +598,16 @@ func lyre() -> void:
 			for j in [-1,1]: props.chair(Vector3(x,0,z+1.4*j),PI if j>0 else 0,z==16 and j>0)
 			glow(Vector3(x,3.33,z),WARM,2.27,8.)
 	strip(38,17,5.6,24.)
-	var piano := Vector3(40.5,0,26.31)
-	block(piano+Vector3.UP*.67,Vector3(3.55,1.34,1.21),"ink")
-	for i in 36:
-		D.box(scenery,piano+Vector3(-1.57+i*.089,.86,-.71),Vector3(.084,.093,.3),"ivory")
-		if i%7 not in [2,6]: D.box(scenery,piano+Vector3(-1.525+i*.089,.93,-.643),Vector3(.039,.071,.19),"ink")
-	for j in 14:
-		D.disc(scenery,Vector3(35+j*.69,3.3,28.39),.37,6.6,"wine")
+	if post:
+		block(Defence.Lyre.PIANO+Vector3.UP*.92,Vector3(3.55,1.84,1.21),"")
+	else:
+		var piano := Vector3(40.5,0,26.31)
+		block(piano+Vector3.UP*.67,Vector3(3.55,1.34,1.21),"ink")
+		for i in 36:
+			D.box(scenery,piano+Vector3(-1.57+i*.089,.86,-.71),Vector3(.084,.093,.3),"ivory")
+			if i%7 not in [2,6]: D.box(scenery,piano+Vector3(-1.525+i*.089,.93,-.643),Vector3(.039,.071,.19),"ink")
+		for j in 14:
+			D.disc(scenery,Vector3(35+j*.69,3.3,28.39),.37,6.6,"wine")
 	D.lamp(scenery,Vector3(41,2.94,22),"ed754f",4.4,6.,true)
 	props.scatter(Vector3(34,0,15),20)
 	vendor(Vector3(50,0,42))

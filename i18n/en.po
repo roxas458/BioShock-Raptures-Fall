@@ -2627,3 +2627,36 @@ msgstr "←  →    Adjust      Esc    Back"
 
 msgid "Возрождение в Вита-камере"
 msgstr "Reconstructing in the Vita-Chamber"
+
+msgid "Механическое пианино"
+msgstr "Player piano"
+
+msgid "Завести"
+msgstr "Wind up"
+
+msgid "Ужин для отряда   •   +35 здоровья"
+msgstr "Patrol dinner   •   +35 health"
+
+msgid "Ужин для кухни   •   Помощь при ранении"
+msgstr "Kitchen dinner   •   First aid on call"
+
+msgid "«Лира»   •   Музыка отвлечёт тех, кто рядом"
+msgstr "The Lyre   •   Music will distract nearby raiders"
+
+msgid "Ужин отряда   •   Лечение и аптечка"
+msgstr "Patrol dinner   •   Health and a first aid kit"
+
+msgid "Помощь кухни   •   +6 с на спасение и +2 с защиты"
+msgstr "Kitchen aid   •   +6 s to revive, +2 s of protection"
+
+msgid "«Лира»   •   Ужин на столике № 4 или звонок у бара"
+msgstr "The Lyre   •   Take dinner at table 4 or ring the bell at the bar"
+
+msgid "Слышали вальс? Раньше это был знак, что кухня открыта. На четвёртом столике четыре ужина. Можете забрать. А если позвоните у бара, я отнесу их тем, кто всё ещё прячется на кухне."
+msgstr "Hear that waltz? Used to mean the kitchen was open. Four dinners on table four. Take them if you like. Or ring the bell at the bar and I'll take them to the people still hiding in the kitchen."
+
+msgid "Забрали? Хорошо. Я скажу им, что у вас сегодня двойная смена. Йона всегда оставлял мне хлеб. Можно я возьму хоть крошки со скатерти?"
+msgstr "You took them? All right. I'll tell them you're working a double. Jonah always saved me the bread. Mind if I shake the crumbs out of the cloth?"
+
+msgid "Мне с кухни машут белой салфеткой. Там двое санитаров. Говорят, если кто из вас упадёт, они помогут. Спрашивают, по-прежнему ли Йона берёт за вальс десять центов."
+msgstr "Someone's waving a white napkin from the kitchen. Two orderlies in there. They say they'll help if one of you goes down. They want to know if Jonah still charges a dime for a waltz."
