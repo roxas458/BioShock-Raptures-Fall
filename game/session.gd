@@ -429,6 +429,9 @@ func fx(cue: String,a: Vector3,b:=Vector3.ZERO,actor:=0,hit:=0,serial:=0) -> voi
 
 @rpc("authority","call_remote","unreliable",1)
 func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int,serial: int) -> void:
+	# Snapshot and transient effect travel on separate ENet channels. Whichever
+	# arrives first owns the flash, sound, tracer, hit confirmation and recoil.
+	if serial>0 and (not players.has(actor) or serial<=players[actor].shown_shot): return
 	fx_count += 1
 	var hand: Node3D=me.view.left if cue=="shock" and actor==uid and me and me.view else null
 	var barrel: Node3D

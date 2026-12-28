@@ -58,6 +58,7 @@ func _ready() -> void:
 	elif "skins" in args: await skins(g)
 	elif "upgrades" in args: await upgrades(g)
 	elif "timing" in args: await timing(g)
+	elif "reloads" in args: await reloads(g)
 	elif "squad" in args: await squad(g)
 	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
@@ -1114,6 +1115,71 @@ func upgrades(g: Session) -> void:
 		officer.damage(500,false)
 	await ticks(3)
 	check(g.watch.phase==Survival.Phase.REPORT and not g.watch.win,"Defeat after all lives are spent")
+
+func reloads(g: Session) -> void:
+	g.set_physics_process(false)
+	var p:=g.me
+	p.gear.weapons=31
+	p.weapon=3
+	p.bag.ammo[3]=0
+	p.bag.supplies[4]=7
+	var buddy:=g.join_player(192,2)
+	await ticks(2)
+	g.command("reload")
+	var span:=p.reload_interval()
+	check(is_equal_approx(span,.36) and is_equal_approx(p.reload_time,span),"Five insertions fit the existing reload interval")
+	p.advance_reload(span*.9)
+	g.command("fire")
+	check(p.shot_count==0 and p.reload_time>0. and p.bag.ammo[3]==0,"An empty trigger cannot cancel the first shell")
+	p.advance_reload(span*.11)
+	check(p.bag.ammo[3]==1 and p.bag.supplies[4]==6,"The first cartridge is live before the tube fills")
+	g.command("fire")
+	check(p.shot_count==1 and p.reload_time==0. and p.bag.ammo[3]==0 and p.bag.supplies[4]==6,"Fire now, cancel the rest of the load")
+	var after:=p.report(true)
+	var count:=g.shots
+	buddy.receive(after,false)
+	var kick:=buddy.recoil
+	check(kick>0. and buddy.rig.kick==1. and g.shots==count+1,"An omitted FX datagram gets one complete shot from the next update")
+	g.play_fx("shotgun",p.eye(),p.eye()+Vector3.FORWARD,buddy.uid,1,1)
+	buddy.receive(after,false)
+	check(buddy.recoil==kick and g.shots==count+1,"Delayed FX and duplicate snapshots cannot replay sound or kick")
+	buddy.recoil=0.
+	buddy.rig.kick=0.
+	buddy.receive(after,true)
+	check(buddy.recoil==0. and buddy.rig.kick==0. and g.shots==count+1,"A late join never replays recent gunfire")
+	p.start_reload()
+	p.advance_reload(span*2.52)
+	check(p.bag.ammo[3]==2 and p.bag.supplies[4]==4 and is_equal_approx(p.reload_time,span*.48),"A long frame preserves the insertion phase and reserve count")
+	var saved:=p.report().duplicate(true)
+	check(saved.size()==20,"Shot cosmetics do not enlarge checkpoints")
+	buddy.receive(saved,true)
+	buddy.advance_reload(span*.49)
+	check(buddy.bag.ammo[3]==3 and buddy.bag.supplies[4]==3,"A restored officer can finish a partial load exactly once")
+	p.switch_to(0)
+	check(p.reload_time==0. and p.bag.ammo[3]==2,"Switching weapons keeps seated rounds")
+	p.switch_to(3)
+	p.gear.upgrades[3]=8
+	p.bag.supplies[4]=1
+	p.start_reload()
+	check(is_equal_approx(p.reload_time,.27),"Fast loader affects each cartridge")
+	p.advance_reload(.28)
+	check(p.bag.ammo[3]==3 and p.bag.supplies[4]==0 and p.reload_time==0.,"Empty reserve stops the mechanism")
+	p.bag.supplies[4]=9
+	p.start_reload()
+	p.advance_reload(1.)
+	check(p.bag.ammo[3]==5 and p.bag.supplies[4]==7 and p.reload_time==0.,"No overfill or ammo creation")
+	p.switch_to(1)
+	p.bag.ammo[1]=0
+	p.start_reload()
+	p.advance_reload(1.)
+	check(p.bag.ammo[1]==0,"The revolver still uses one complete drum")
+	p.advance_reload(.33)
+	check(p.bag.ammo[1]==6,"Drum seats once")
+	p.view.motion(.02,3,0,0.,.9,false)
+	buddy.rig.pose(.02,0.,false,false,3,0.,false,.5)
+	check(p.view.shell.visible and buddy.rig.field.shell.visible and p.view.shell!=buddy.rig.field.shell,"The shell has separate first and third person transforms")
+	p.view.motion(.02,3,0,0.,0.,false)
+	check(not p.view.shell.visible and buddy.rig.field.shell.visible,"Independent reload animation on each patrol member")
 
 func timing(g: Session) -> void:
 	g.set_physics_process(false)

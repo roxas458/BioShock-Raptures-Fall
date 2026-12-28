@@ -22,6 +22,7 @@ var inspection := false
 var shown_shot := 0
 var backoff := 0.
 var shot_count := 0
+var last_round: Array = []
 var weapon := 1
 var ability := 0
 var reload_time := 0.
@@ -95,7 +96,32 @@ func switch_to(id: int) -> void:
 func start_reload() -> void:
 	if weapon>0 and reload_time<=0 and bag.supplies[weapon+1]>0 and bag.ammo[weapon]<Arsenal.CLIP[weapon]:
 		buffered_weapon=-1
-		reload_time = Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
+		reload_time = reload_interval()
+
+func tube_fed() -> bool:
+	return weapon==3 and is_inside_tree() and get_parent().watch!=null
+
+func reload_interval() -> float:
+	var duration: float=Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
+	return duration/Arsenal.CLIP[weapon] if tube_fed() else duration
+
+# Only the host moves shells from reserve. The timer doubles as the phase of
+# the current insertion in a checkpoint or snapshot. Carry over frame overrun.
+func advance_reload(dt: float) -> void:
+	if reload_time<=0. or weapon==0: return
+	var tube:=tube_fed()
+	var interval:=reload_interval()
+	reload_time=minf(interval,reload_time)-dt
+	while reload_time<=0.00001:
+		var count:=mini(Arsenal.CLIP[weapon]-bag.ammo[weapon],bag.supplies[weapon+1])
+		var amount:=mini(count,1) if tube else count
+		bag.ammo[weapon]+=amount
+		bag.supplies[weapon+1]-=amount
+		if tube and amount>0: get_parent().fx("shell",eye())
+		if count<=amount:
+			reload_time=0.
+			break
+		reload_time+=interval
 
 func simulate(dt: float) -> void:
 	invulnerable = maxf(0,invulnerable-dt)
@@ -113,12 +139,7 @@ func simulate(dt: float) -> void:
 		reload_time = 0
 	elif power_delay<=0 and holding<0:
 		eve = minf(100,eve+dt*2.7*(1+int(bag.supplies[7])))
-	if reload_time>0:
-		reload_time = maxf(0,reload_time-dt)
-		if reload_time<=0 and weapon>0:
-			var amount := mini(Arsenal.CLIP[weapon]-bag.ammo[weapon],bag.supplies[weapon+1])
-			bag.ammo[weapon] += amount
-			bag.supplies[weapon+1] -= amount
+	advance_reload(dt)
 	var duck := (buttons & InputFlag.DUCK)!=0 or life!=Life.ALIVE
 	lean = move_toward(lean,1.0 if duck else 0.,dt*6.6)
 	if not is_equal_approx(capsule.height,1.83-lean*.55):
@@ -204,7 +225,7 @@ func visual(dt: float,client: bool) -> void:
 		stride = 0
 		Events.sound.emit("step",position)
 	if rig and rig.visible:
-		var duration: float=Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
+		var duration:=reload_interval()
 		var remaining:=reload_time/duration if duration>0. else 0.
 		rig.hit=clampf(flash*1.72,0.,1.)
 		var fallen:=1.04 if life==Life.DEAD else (.29 if life==Life.DOWN else 0.)
@@ -237,7 +258,8 @@ func visual(dt: float,client: bool) -> void:
 		backoff=move_toward(backoff,lower,dt*9.)
 		camera.rotation.y=drift
 		drift=move_toward(drift,0.,dt*.17)
-		view.motion(dt,weapon,ability,speed,reload_time/(.75 if gear.upgrades[weapon]&8 else 1.),holding>=0)
+		var load_phase:=clampf(reload_time/reload_interval(),0.,1.) if weapon>0 and reload_time>0. else 0.
+		view.motion(dt,weapon,ability,speed,load_phase*Arsenal.RELOAD[weapon],holding>=0)
 		view.fittings(gear.upgrades[weapon])
 		if backoff>.01:
 			view.right.position.z+=backoff*.29
@@ -247,7 +269,9 @@ func visual(dt: float,client: bool) -> void:
 func report(network:=false) -> Array:
 	var row: Array=[slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay,gear.pack(),power_delay]
 	# Only snapshots carry these transient fields. Checkpoints retain their 20 entries.
-	if network: row.append_array([buttons&InputFlag.AIM,shot_count])
+	if network:
+		row.append_array([buttons&InputFlag.AIM,shot_count])
+		if not last_round.is_empty() and delay>0.: row.append(last_round)
 	return row
 
 func receive(row: Array,first: bool) -> void:
@@ -279,4 +303,8 @@ func receive(row: Array,first: bool) -> void:
 		if not local: buttons=row[20]
 		shot_count=row[21]
 		if first: shown_shot=shot_count
-		elif not local: show_shot(shot_count)
+		elif shot_count>shown_shot:
+			if row.size()>22:
+				var shot: Array=row[22]
+				get_parent().play_fx(shot[0],shot[1],shot[2],uid,shot[3],shot_count)
+			else: show_shot(shot_count)

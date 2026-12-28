@@ -48,7 +48,7 @@ const FIELD := ["bell","whistle","cough","drag","safeties","hooks","steam","log0
 
 func clip(cue: String) -> AudioStream:
 	if not bank.has(cue):
-		var pattern := "res://assets/sound/%s.ogg" if cue in FIELD else "res://assets/audio/%s.wav"
+		var pattern := "res://assets/sound/%s.ogg" if cue in FIELD or cue in ["shell","hammer"] else "res://assets/audio/%s.wav"
 		bank[cue] = load(pattern % cue)
 	return bank[cue]
 
@@ -68,6 +68,8 @@ func play(cue: String, at: Vector3 = Vector3.INF) -> void:
 		return
 	var db := -5.0
 	match cue:
+		"shell": db = -5.
+		"hammer": db = -1.
 		"step": db = -16.0
 		"pressure","tug","siren","steamcry","shards": db = -8.
 		"wheels","breach","latch","locker": db = -12.

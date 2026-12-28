@@ -18,6 +18,9 @@ var gait := 0.0
 var swap := 0.0
 var precision := 0.
 var drum: Node3D
+var pump: Node3D
+var shell: Node3D
+var load_pose:=0.
 var part_set: Node3D
 var parts:=-1
 var fitted:=-1
@@ -38,16 +41,13 @@ func fittings(mask: int) -> void:
 static func mount(root: Node3D,id: int,mask: int) -> Node3D:
 	var kit:=D.pivot(root)
 	var reach: float=REACH[id]
-	var barrels:=2 if id==3 else 1
-	for j in barrels:
-		var x: float=(j*2-1)*.032 if barrels==2 else 0.
-		for k in (mask&3):
-			D.disc(kit,Vector3(x,.083,-reach+.085+.028*k),.039,.014,"brass",AXIS)
-		if mask&4:
-			D.disc(kit,Vector3(x,.083,-reach-.027),.045,.082,"iron",AXIS)
-			for k in 4:
-				D.disc(kit,Vector3(x,.083,-reach-k*.021),.048,.009,"steel",AXIS)
-			D.disc(kit,Vector3(x,.083,-reach-.069),.032,.005,"coal",AXIS)
+	for k in (mask&3):
+		D.disc(kit,Vector3(0,.083,-reach+.085+.028*k),.039,.014,"brass",AXIS)
+	if mask&4:
+		D.disc(kit,Vector3(0,.083,-reach-.027),.045,.082,"iron",AXIS)
+		for k in 4:
+			D.disc(kit,Vector3(0,.083,-reach-k*.021),.048,.009,"steel",AXIS)
+		D.disc(kit,Vector3(0,.083,-reach-.069),.032,.005,"coal",AXIS)
 	if mask&8:
 		D.disc(kit,Vector3(0,.075,.05),.031,.016,"brass",AXIS)
 		for j in 6:
@@ -64,12 +64,16 @@ static func weapon_mesh(root: Node3D,id: int) -> Node3D:
 		root.add_child(instance)
 		return instance
 	var model:=assemble(root,id)
-	var mag:=model.get_node_or_null("Cylinder")
-	if mag: model.remove_child(mag)
+	var moving: Array[Node3D]=[]
+	for label in ["Cylinder","Forearm","Shell"]:
+		var part:=model.get_node_or_null(label) as Node3D
+		if part:
+			model.remove_child(part)
+			moving.append(part)
 	D.batch(model)
-	if mag:
-		model.add_child(mag)
-		D.batch(mag)
+	for part in moving:
+		model.add_child(part)
+		D.batch(part)
 	for node in model.find_children("*","",true,false): node.owner=model
 	var scene:=PackedScene.new()
 	if scene.pack(model)==OK: patterns[id]=scene
@@ -123,11 +127,9 @@ static func assemble(root: Node3D,id: int) -> Node3D:
 		D.box(g,Vector3(i*.037,.064,-.074),Vector3(.014,.007,.172),trim)
 		D.disc(g,Vector3(i*.033,-.06,.005),.014,.01,"steel",Vector3(0,0,PI/2))
 	var end: float = [0,.391,.62,.795,.871][id]
-	for j in (2 if id==3 else 1):
-		var x := (j*2-1)*.032 if id==3 else 0.
-		D.disc(g,Vector3(x,.083,-end*.55),.034,end*.91,"steel",AXIS)
-		for z in [-end,-.198,-.23,-end+.052]:
-			D.disc(g,Vector3(x,.083,z),.037,.018,trim if z!=-end else "iron",AXIS)
+	D.disc(g,Vector3(0,.083,-end*.55),.034,end*.91,"steel",AXIS)
+	for z in [-end,-.198,-.23,-end+.052]:
+		D.disc(g,Vector3(0,.083,z),.037,.018,trim if z!=-end else "iron",AXIS)
 	D.box(g,Vector3(0,.125,-end+.025),Vector3(.009,.028,.06),trim)
 	D.ball(g,Vector3(0,.139,-end+.051),Vector3.ONE*.008,"bulb")
 	for j in [-1,1]:
@@ -171,10 +173,11 @@ static func assemble(root: Node3D,id: int) -> Node3D:
 		D.rod(g,Vector3(-.034,.095,.006),Vector3(-.103,.104,.006),.008,"steel")
 		D.ball(g,Vector3(-.107,.104,.006),Vector3.ONE*.024,"brass")
 	else:
-		D.box(g,Vector3(0,.014,-.23),Vector3(.091,.108,.54),"wood")
 		D.box(g,Vector3(0,.023,.123),Vector3(.081,.117,.258),"wood",Vector3(.24,0,0))
-		for i in 8: D.box(g,Vector3(0,.018,-.275-i*.026),Vector3(.098,.096,.008),"leather")
+		if id==3: shotgun_parts(g)
 		if id==4:
+			D.box(g,Vector3(0,.014,-.23),Vector3(.091,.108,.54),"wood")
+			for i in 8: D.box(g,Vector3(0,.018,-.275-i*.026),Vector3(.098,.096,.008),"leather")
 			D.disc(g,Vector3(0,.176,-.141),.044,.349,"iron",AXIS)
 			for z in [.023,-.291,-.059]:
 				D.disc(g,Vector3(0,.176,z),.054,.031,"brass",AXIS)
@@ -187,6 +190,35 @@ static func assemble(root: Node3D,id: int) -> Node3D:
 			D.rod(g,Vector3(.04,.081,.015),Vector3(.114,.1,.041),.015,"steel")
 			D.ball(g,Vector3(.115,.101,.041),Vector3.ONE*.047,"brass")
 	return g
+
+static func shotgun_parts(g: Node3D) -> void:
+	# Barrel over a five-shell magazine tube. The action and the incoming
+	# shell each have their own pivot on both copies of the weapon.
+	D.box(g,Vector3(0,.044,-.093),Vector3(.1,.132,.219),"steel")
+	D.box(g,Vector3(-.051,.045,-.109),Vector3(.004,.064,.136),"ink")
+	D.box(g,Vector3(-.054,.043,-.102),Vector3(.005,.046,.099),"brass")
+	D.disc(g,Vector3(0,.009,-.446),.03,.538,"iron",AXIS)
+	D.disc(g,Vector3(0,.009,-.701),.035,.035,"brass",AXIS)
+	D.box(g,Vector3(0,.044,-.67),Vector3(.054,.104,.021),"steel")
+	var slide:=D.pivot(g)
+	slide.name="Forearm"
+	D.disc(slide,Vector3(0,.007,-.412),.056,.224,"wood",AXIS)
+	for i in 10: D.disc(slide,Vector3(0,.007,-.327-i*.019),.057,.008,"hide",AXIS)
+	for z in [-.52,-.30]: D.disc(slide,Vector3(0,.007,z),.059,.017,"gilt",AXIS)
+	var round_mesh:=D.pivot(g)
+	round_mesh.name="Shell"
+	D.disc(round_mesh,Vector3.ZERO,.022,.107,"red",AXIS)
+	D.disc(round_mesh,Vector3.BACK*.041,.023,.031,"brass",AXIS)
+	D.disc(round_mesh,Vector3.BACK*.058,.025,.006,"gold",AXIS)
+	round_mesh.visible=false
+
+static func cycle_tube(slide: Node3D,round_mesh: Node3D,remaining: float,stroke: float) -> void:
+	slide.position.z=.091*stroke
+	round_mesh.visible=remaining>0. and remaining<.91
+	if not round_mesh.visible: return
+	var seat:=smoothstep(.0,.83,remaining)
+	round_mesh.position=Vector3(-.018-.089*seat,.011-.078*seat,-.167+.117*seat)
+	round_mesh.rotation=Vector3(.29*seat,-.52*seat,0.)
 
 var palm: MeshInstance3D
 var veins: ShaderMaterial
@@ -235,6 +267,9 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 			part.layers = 5
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		drum = gun.get_node_or_null("Cylinder") if selected==1 else null
+		pump = gun.get_node_or_null("Forearm")
+		shell = gun.get_node_or_null("Shell")
+		load_pose=0.
 		swap = .38
 	if power!=ability:
 		power = ability
@@ -260,8 +295,13 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		right.rotation.z+=cycle*.42
 		right.position.x+=slide*.061
 	elif id==3:
-		right.rotation.y+=.19*cycle
-		right.position.y+=.034*cycle*cos(4.*TAU*loading/Arsenal.RELOAD[3])
+		var phase:=clampf(loading/Arsenal.RELOAD[3],0.,1.)
+		load_pose=move_toward(load_pose,1. if loading>0. else 0.,dt*8.)
+		var stroke:=sin(PI*smoothstep(.1,.82,recoil))
+		cycle_tube(pump,shell,phase,stroke)
+		right.rotation=Vector3(.127*kick+.18*load_pose-swap,.175+.22*load_pose,-1.03*load_pose+.067*cycle)
+		right.position.x=.337-.137*load_pose+sin(gait)*sway
+		right.position.y=-.273+.028*cycle+.048*load_pose-swap-.023*stroke
 	elif id==4:
 		right.rotation.z+=cycle*.72
 		right.position.z+=.082*slide

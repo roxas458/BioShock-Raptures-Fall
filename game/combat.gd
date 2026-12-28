@@ -61,8 +61,10 @@ static func shot_direction(frame: Basis,cone: float,radius: float,angle: float) 
 	return (frame*Vector3(cos(angle)*r,sin(angle)*r,-1.)).normalized()
 
 func shoot(p: Resident) -> void:
-	if p.reload_time>0: return
 	var w := p.weapon
+	if p.reload_time>0.:
+		if not p.tube_fed() or p.bag.ammo[w]<=0 or p.delay>BUFFER_WINDOW: return
+		p.reload_time=0.
 	if p.delay>0:
 		if session.watch and p.delay<=BUFFER_WINDOW and w in [1,3,4] and p.bag.ammo[w]>0:
 			p.buffered_weapon=w
@@ -157,7 +159,9 @@ func shoot(p: Resident) -> void:
 			session.fx("dent",finish,result.normal)
 			mark=true
 	p.shot_count+=1
-	session.fx(STATS.SFX[w],start,trace,p.uid,1 if impact else (0 if contact else -1),p.shot_count)
+	var result_code:=1 if impact else (0 if contact else -1)
+	p.last_round=[STATS.SFX[w],start,trace,result_code]
+	session.fx(STATS.SFX[w],start,trace,p.uid,result_code,p.shot_count)
 
 func cast(p: Resident) -> void:
 	if p.holding>=0:

@@ -5,6 +5,9 @@ const D := preload("res://world/deco.gd")
 const RANGE := Viewmodel.REACH
 var precision := 0.
 var drum: Node3D
+var pump: Node3D
+var shell: Node3D
+var loading_pose:=0.
 var flare: Node3D
 var casting := 0.
 var flash := 0.
@@ -19,6 +22,9 @@ func equip(r: Node3D,id: int) -> void:
 	r.gun=null
 	r.muzzle=null
 	drum=null
+	pump=null
+	shell=null
+	loading_pose=0.
 	flare=null
 	extras=null
 	fitted=-1
@@ -30,6 +36,8 @@ func equip(r: Node3D,id: int) -> void:
 		r.gun.rotation.x=-.67
 		return
 	drum=r.gun.get_node_or_null("Cylinder")
+	pump=r.gun.get_node_or_null("Forearm")
+	shell=r.gun.get_node_or_null("Shell")
 	if drum:
 		drum_home=drum.position
 	r.muzzle=D.pivot(r.gun,Vector3(0,.083,-RANGE[id]-.012))
@@ -84,6 +92,11 @@ func pose(r: Node3D,dt: float,angle: float,aim: bool,remaining: float,down: bool
 	var pistol: bool=r.gun_id==1
 	var reload:=sin(PI*clampf(remaining,0.,1.))
 	var fetch:=smoothstep(.18,.45,remaining)*(1.-smoothstep(.51,.81,remaining))
+	if pump:
+		loading_pose=move_toward(loading_pose,1. if remaining>0. else 0.,dt*8.)
+		reload=loading_pose
+		fetch=smoothstep(.66,.93,remaining)*(1.-smoothstep(.93,1.,remaining))
+		Viewmodel.cycle_tube(pump,shell,remaining,sin(PI*smoothstep(.1,.82,r.kick)))
 	var cast:=sin(PI*casting)
 	var k: float=r.kick*r.kick*Arsenal.KICK[r.gun_id]
 	var tilt: float=clampf(angle,-1.23,1.23)-.26*(1.-precision)*(1.-r.kick)-.48*reload-.5*cast+2.25*k
@@ -97,6 +110,9 @@ func pose(r: Node3D,dt: float,angle: float,aim: bool,remaining: float,down: bool
 	var right:=pos+basis*Vector3(.048,-.061,.09)
 	var left:=pos+basis*(Vector3(-.064,-.09,.028) if pistol else Vector3(-.055,-.052,-.212))
 	var socket:=Vector3(-.122,.01,-.113) if pistol else Vector3(-.098,-.087,-.216)
+	if pump:
+		left=pos+basis*Vector3(-.048,-.057,-.327+pump.position.z)
+		socket=Vector3(-.061,-.075,-.094)+Vector3(-.054,0.,.068)*remaining
 	left=left.lerp(pos+basis*socket,reload)
 	left=left.lerp(chest*Vector3(-.2,-.067,-.204),fetch)
 	left=left.lerp(chest.origin+Basis(Vector3.RIGHT,angle)*Vector3(-.164,.286,-.539),cast)
