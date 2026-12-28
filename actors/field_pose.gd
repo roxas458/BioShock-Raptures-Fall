@@ -8,6 +8,8 @@ var drum: Node3D
 var flare: Node3D
 var casting := 0.
 var flash := 0.
+var extras: Node3D
+var fitted := -1
 var drum_home := Vector3.ZERO
 
 func equip(r: Node3D,id: int) -> void:
@@ -18,22 +20,18 @@ func equip(r: Node3D,id: int) -> void:
 	r.muzzle=null
 	drum=null
 	flare=null
+	extras=null
+	fitted=-1
 	r.gun_id=id
 	if id<0: return
 	r.gun=Viewmodel.weapon_mesh(r if id>0 else r.grip,id)
 	if id==0:
 		r.gun.position=Vector3(-.018,-.133,-.061)
 		r.gun.rotation.x=-.67
-		D.batch(r.gun)
 		return
 	drum=r.gun.get_node_or_null("Cylinder")
 	if drum:
 		drum_home=drum.position
-		r.gun.remove_child(drum)
-	D.batch(r.gun)
-	if drum:
-		r.gun.add_child(drum)
-		D.batch(drum)
 	r.muzzle=D.pivot(r.gun,Vector3(0,.083,-RANGE[id]-.012))
 	flare=D.pivot(r.muzzle)
 	for i in 5:
@@ -43,6 +41,15 @@ func equip(r: Node3D,id: int) -> void:
 	D.ball(flare,Vector3(0,0,-.055),Vector3(.105,.105,.23),"bulb")
 	D.batch(flare)
 	flare.visible=false
+
+func fittings(r: Node3D,id: int,mask: int) -> void:
+	if not r.muzzle or fitted==mask: return
+	fitted=mask
+	r.muzzle.position.z=-RANGE[id]-(.081 if mask&4 else .012)
+	if is_instance_valid(extras): extras.queue_free()
+	if mask:
+		extras=Viewmodel.mount(r.gun,id,mask)
+		D.batch(extras)
 
 func fire() -> void:
 	flash=.084

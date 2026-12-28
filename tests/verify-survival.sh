@@ -22,6 +22,7 @@ for test in mechanics persistence trial; do
   run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
 done
 if [[ -f tests/survival.tscn ]]; then
+  run skins env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- skins
   for test in features garden grounding guarding squad patrol; do
     run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
   done

@@ -65,6 +65,7 @@ func _ready() -> void:
 		post.fixtures(self)
 		post.garden.build(self)
 		post.pharmacy.build(self)
+		if not sim: post.districts.build()
 	else: call_boxes()
 	D.batch(scenery,22. if not sim else 0.)
 	if not post:

@@ -159,6 +159,9 @@ func hurt(amount: int,killer: int) -> void:
 		mind = Mind.FALL
 		collision_layer = 0
 		collision_mask = 0
+		if survivor:
+			if kind in [Kind.WELDER,Kind.BULWARK]: get_parent().fx("clank",position)
+			elif kind in [Kind.BRUISER,Kind.ORDERLY,Kind.NITRO]: call_out(get_parent(),"cry")
 		Events.enemy_defeated.emit(killer,kind)
 
 func think(dt: float,session: Node) -> void:

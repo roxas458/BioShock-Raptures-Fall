@@ -26,27 +26,52 @@ func fittings(mask: int) -> void:
 	parts=mask
 	if is_instance_valid(part_set): part_set.queue_free()
 	if selected<1 or mask==0: return
-	part_set=D.pivot(gun)
-	var reach: float=[0.,.391,.62,.795,.871][selected]
-	var barrels:=2 if selected==3 else 1
-	for j in barrels:
-		var x: float=(j*2-1)*.032 if barrels==2 else 0.
-		for k in (mask&3):
-			D.disc(part_set,Vector3(x,.083,-reach+.085+.028*k),.039,.014,"brass",AXIS)
-		if mask&4:
-			D.disc(part_set,Vector3(x,.083,-reach-.027),.045,.082,"iron",AXIS)
-			for k in 4:
-				D.disc(part_set,Vector3(x,.083,-reach-k*.021),.048,.009,"steel",AXIS)
-			D.disc(part_set,Vector3(x,.083,-reach-.069),.032,.005,"coal",AXIS)
-	if mask&8:
-		D.disc(part_set,Vector3(0,.075,.05),.031,.016,"brass",AXIS)
-		for j in 6:
-			D.box(part_set,Vector3(.022*sin(j*TAU/6),.075+.022*cos(j*TAU/6),.06),Vector3(.005,.005,.006),"coal")
+	part_set=mount(gun,selected,mask)
 	for part: MeshInstance3D in part_set.get_children():
 		part.layers=5
 		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+static func mount(root: Node3D,id: int,mask: int) -> Node3D:
+	var kit:=D.pivot(root)
+	var reach: float=[0.,.391,.62,.795,.871][id]
+	var barrels:=2 if id==3 else 1
+	for j in barrels:
+		var x: float=(j*2-1)*.032 if barrels==2 else 0.
+		for k in (mask&3):
+			D.disc(kit,Vector3(x,.083,-reach+.085+.028*k),.039,.014,"brass",AXIS)
+		if mask&4:
+			D.disc(kit,Vector3(x,.083,-reach-.027),.045,.082,"iron",AXIS)
+			for k in 4:
+				D.disc(kit,Vector3(x,.083,-reach-k*.021),.048,.009,"steel",AXIS)
+			D.disc(kit,Vector3(x,.083,-reach-.069),.032,.005,"coal",AXIS)
+	if mask&8:
+		D.disc(kit,Vector3(0,.075,.05),.031,.016,"brass",AXIS)
+		for j in 6:
+			D.box(kit,Vector3(.022*sin(j*TAU/6),.075+.022*cos(j*TAU/6),.06),Vector3(.005,.005,.006),"coal")
+	return kit
+
+# Build one shared, batched display model per weapon. Each actor keeps
+# independent drum, muzzle and attachment transforms. The static meshes
+# and MultiMesh buffers are shared, even between first and third person.
+static var patterns: Dictionary={}
 static func weapon_mesh(root: Node3D,id: int) -> Node3D:
+	if patterns.has(id):
+		var instance: Node3D=patterns[id].instantiate()
+		root.add_child(instance)
+		return instance
+	var model:=assemble(root,id)
+	var mag:=model.get_node_or_null("Cylinder")
+	if mag: model.remove_child(mag)
+	D.batch(model)
+	if mag:
+		model.add_child(mag)
+		D.batch(mag)
+	for node in model.find_children("*","",true,false): node.owner=model
+	var scene:=PackedScene.new()
+	if scene.pack(model)==OK: patterns[id]=scene
+	return model
+
+static func assemble(root: Node3D,id: int) -> Node3D:
 	var g := D.pivot(root)
 	if id==0:
 		D.box(g,Vector3(0,.081,0),Vector3(.047,.69,.052),"steel")
@@ -200,7 +225,7 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		selected = id
 		if gun: gun.queue_free()
 		gun = weapon_mesh(right,id)
-		for part: MeshInstance3D in gun.find_children("*","MeshInstance3D",true,false):
+		for part: GeometryInstance3D in gun.find_children("*","GeometryInstance3D",true,false):
 			part.layers = 5
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		drum = gun.get_node_or_null("Cylinder") if selected==1 else null

@@ -1,6 +1,6 @@
 # Rapture’s Fall · King Street
 
-**0.4.0-S1 Alpha · Survival for 1–4 players · Windows x64**
+**0.4.0-S2 Alpha · Survival for 1–4 players · Windows x64**
 
 [Russian guide](README.md) · [Credits and licences](THIRD_PARTY.md)
 
@@ -16,6 +16,18 @@ March 1959. The line to headquarters has gone dead. Your shift at the Orpheus ha
 4. You can explore the district before the first attack. The bench on the hotel balcony sells weapons, ammunition and upgrades for cash. Spend ADAM at the gene station.
 5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
 6. In a finite shift, reach the green lights at Pier 9 within three minutes of the final wave. All survivors must stay on the platform together for three seconds.
+
+## The S2 shift
+
+Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. S1 saves still work. All peers must use S2 for co-op.
+
+- **Bulwark** guards his torso from the front. Aim high or low, flank him, load AP rounds or counter in the 1.16 seconds after a bash.
+- **Welder** lowers his mask and primes a blue arc. You have 1.28 seconds to break sight, interrupt him or get over twelve metres away.
+- **Orderly** has two doses and needs a clear line to his patient. He can restore 46 health per dose, with a 7.1-second cooldown.
+
+![St. Helen operating lamps](docs/screens/S2-Surgery.png)
+
+All 21 areas have local landmarks. Mechanical activity and directional sound react to outages. Use the ambience slider for machinery and the effects slider for enemy cues.
 
 ## Field notes
 
@@ -47,6 +59,7 @@ Late joins are supported. A returning player can reclaim a reserved seat and equ
 | J, K, L | Pass reserve ammunition, a kit or EVE to the teammate in your sights |
 | G, B | Toggle ready, mark a position for eight seconds |
 | Hold Tab, left / right | Read and turn journal pages |
+| Hold F6 | Inspect your officer during preparation |
 | F5, Esc | Save during preparation, open the menu |
 
 ## Save files and verification

@@ -211,7 +211,7 @@ func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, p
 	hit = maxf(0,hit-dt*3.4)
 	swing = move_toward(swing,minf(speed*.24,.76),dt*4.)
 	knee = move_toward(knee,1. if crouched or injured else 0.,dt*6.)
-	stance = move_toward(stance,1. if weapon>0 or hostile and kind==3 else 0.,dt*4.)
+	stance = move_toward(stance,1. if not injured and (weapon>0 or hostile and kind==3) else 0.,dt*4.)
 	var stride := sin(step)*swing
 	weight = lerpf(weight,swing*cos(step),minf(1.,dt*13.))
 	pointing = move_toward(pointing,1. if speaking else 0.,dt*3.1)
@@ -224,11 +224,11 @@ func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, p
 	var syllable := absf(sin(breath*12.7)*cos(breath*3.14))*pointing
 	lips.scale.y = .0024+.007*syllable
 	lips.position.y = -.002-.002*syllable
-	var plant:=smoothstep(.0,.44,stance)*(1.-swing)*(1.-slump)
+	var plant:=maxf(smoothstep(.0,.44,stance),.84 if hostile else 0.)*(1.-swing)*(1.-slump)*(1.-knee*.77)
 	var height := .955-.019*plant-.292*knee-.045*absf(stride)+cycle*.004-.42*slump-.36*roll
 	bones.set_bone_pose_position(0,Vector3(.032*weight,height-.027*flinch,.24*slump+.28*roll))
 	rotate_joint(0,-1.47*roll,.16*stride,.063*weight+roll*(.09+.13*(identity%3)))
-	rotate_joint(1,(-.28 if hostile and kind==2 else (-.17 if hostile else -.024))-.115*age-.31*knee-.094*plant+.22*flinch-.35*slump+.41*roll+.016*cycle,-.29*stride-.04*stance+.33*flinch-.24*gesture,.15*flinch+.04*weight)
+	rotate_joint(1,(-.28 if hostile and kind==2 else (-.17 if hostile else -.024))-.115*age-.31*knee-.094*plant+.22*flinch+kick*.104-.35*slump+.41*roll+.016*cycle,-.29*stride-.04*stance+.33*flinch+.087*kick-.24*gesture,.15*flinch+.04*weight)
 	rotate_joint(2,.1*knee+pitch*.35+.09*gesture,-.17*stride-.18*plant)
 	rotate_joint(3,.096*plant+pitch*.45-.23*flinch+.035*cycle-.12*slump,.16*turn*(1.-stance)-.19*flinch+.12*gesture,-.102*gesture+.039*turn-.097*plant)
 	for i in 2:
@@ -241,6 +241,7 @@ func pose(dt: float, speed: float, crouched: bool, injured: bool, weapon: int, p
 		rotate_joint(leg+2,-.18*stride*s-.09*swing+.39*swing_leg+.79*knee+.69*slump+plant*(.147+.125*s),0.,-.12*s*plant)
 		var reach := (1.16 if i else .99)+pitch*.55+kick*.21
 		var drive := -.76*stride*s+.11+(kick*1.76 if i else 0.)+gesture*(1. if i else .24)
+		if injured: drive=.56 if i else -.21
 		if civilian: drive += .038*cycle+.065*((actor+i)%3)
 		if hostile and kind==2: drive += .21-.43*weight*s
 		rotate_joint(arm,lerpf(drive,reach,stance)+slump*.48-roll*.57,-s*.07,-s*.33*stance+s*(.041+.23*slump+.12*gesture))

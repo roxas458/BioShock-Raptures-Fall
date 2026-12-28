@@ -53,6 +53,9 @@ func _ready() -> void:
 		await frame_at(g,Vector3(-78,0,-113.6),Vector3(-70,3.82,-128),"precinct")
 		await frame_at(g,Vector3(-57.4,0,-157.6),Vector3(-73,2.38,-163.4),"press")
 	elif "adversaries" in args: await adversaries(g)
+	elif "reel" in args: await reel(g)
+	elif "district" in args: await district_frames(g)
+	elif "skins" in args: await skins(g)
 	elif "squad" in args: await squad(g)
 	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
@@ -369,7 +372,7 @@ func party(id: int) -> void:
 		var w:=g.watch
 		var n:=g.players.size()
 		for remote: Resident in g.players.values():
-			if remote!=p and remote.shown_shot>0 and remote.rig.kick>0.: saw_fire=true
+			if remote!=p and remote.shown_shot>0 and remote.shot_count>0 and remote.rig.kick>0.: saw_fire=true
 		for f: Splicer in g.foes.values():
 			if f.kind>=Splicer.Kind.BULWARK: saw_special=true
 		max_foes=maxi(max_foes,g.foes.size())
@@ -681,6 +684,10 @@ func model_frames(g: Session) -> void:
 		point(mate,Vector3(-24,1.48,-11))
 		mate.buttons=Resident.InputFlag.AIM
 		mate.last_input=0.
+	crew[0].gear.upgrades[2]=6
+	crew[1].position.z+=.28
+	crew[2].buttons|=Resident.InputFlag.DUCK
+	await ticks(6)
 	await frame_at(g,Vector3(-29.5,0,-16.46),Vector3(-29.6,1.12,-20.4),"officers")
 	g.combat.act(crew[1],"fire",-1)
 	g.combat.act(crew[0],"fire",-1)
@@ -688,6 +695,7 @@ func model_frames(g: Session) -> void:
 	check(crew[1].shot_count==1 and crew[1].rig.muzzle!=null,"Firing animations from both barrels")
 	crew[1].start_reload()
 	crew[0].start_reload()
+	crew[2].last_input=0.
 	crew[2].buttons=Resident.InputFlag.DUCK
 	await ticks(17)
 	await frame_at(g,Vector3(-28.13,0,-18.72),Vector3(-29.59,1.29,-20.4),"reload")
@@ -716,6 +724,7 @@ func adversaries(g: Session) -> void:
 	await frame_at(g,Vector3(-29.5,0,-16.46),Vector3(-29.6,1.12,-20.4),"raiders")
 	enemies[1].vulnerable=1.28
 	enemies[2].vulnerable=.96
+	enemies[2].position.z-=.64
 	await ticks(6)
 	await frame_at(g,Vector3(-28.45,0,-17.4),Vector3(-29.78,1.22,-20.4),"spark")
 	check(enemies[1].outfit.glow.visible and enemies[0].outfit.raise>.98,"Welder telegraph, guard up")
@@ -729,6 +738,7 @@ func squad(g: Session) -> void:
 	g.set_physics_process(false)
 	var p:=g.me
 	var w:=g.watch
+	check(preload("res://world/house_lights.gd").valid(),"All 21 landmarks lie within the named district")
 	var clips_ok:=true
 	for cue in ["clank","rasp","shriek","sputter","whine","hullcreak","station","valve","porcelain"]:
 		clips_ok=clips_ok and Audio.clip(cue) is AudioStreamOggVorbis and Audio.clip(cue).get_length()>1.
@@ -806,3 +816,117 @@ func squad(g: Session) -> void:
 	aid.special=0.
 	aid.brain.aid(aid,g)
 	check(guard.hp==106 and aid.brain.doses==0,"Only two doses per orderly")
+
+func district_frames(g: Session) -> void:
+	var fixtures=g.level.post.districts
+	var w:=g.watch
+	w.air=0.
+	var p:=g.me
+	await frame_at(g,FloorPlan.START,Vector3(0,6.45,30.4),"desk")
+	var valid:=true
+	for i in fixtures.STATIONS.size():
+		var marker: Node3D=fixtures.fixtures[i]
+		var at:=marker.global_position+marker.global_basis.z*5.
+		p.position=at-Vector3.UP*1.63
+		p.camera.position=Vector3.UP*1.63
+		fixtures.refresh(w,p.camera)
+		w.time+=.29
+		fixtures.refresh(w,p.camera)
+		valid=valid and marker.visible and i in fixtures.sound_ids and fixtures.active.size()<10
+		w.site.blackout=true
+		fixtures.refresh(w,p.camera)
+		valid=valid and not fixtures.panels[i].visible
+		w.site.blackout=false
+	check(valid,"All 21 mechanisms activate locally, respond to blackout and have spatial sound")
+	p.velocity=Vector3.ZERO
+	await frame_at(g,Vector3(-32.,0,-29.),Vector3(-32.8,2.7,-35.82),"surgery")
+	await frame_at(g,Vector3(-23.3,0,-66.),Vector3(-24,2.64,-72.6),"transit")
+	await frame_at(g,Vector3(42.4,0,-64.),Vector3(41.8,3.2,-71.),"exchange")
+	await frame_at(g,Vector3(-29,0,-111.),Vector3(-29,2.8,-117.8),"pressure")
+	await frame_at(g,Vector3(-6,0,-2.43),Vector3(-6.3,2.87,-9.6),"market")
+	check(fixtures.sources.size()==2,"Spatial ambience capped at two channels")
+
+# Use --write-movie --fixed-fps 24. A controlled in-engine demonstration,
+# independent of the four-process network test above.
+func reel(g: Session) -> void:
+	Prefs.music=0.
+	g.watch.air=0.
+	g.watch.timer=60.
+	var p:=g.me
+	g.hud.visible=false
+	p.view.scale=Vector3.ONE*.0001
+	p.position=Vector3(-28.5,.04,-16.53)
+	var partner:=g.join_player(192,2)
+	partner.position=Vector3(-32.8,.06,-20.71)
+	partner.weapon=2
+	partner.bag.ammo[2]=6
+	partner.bag.supplies[3]=30
+	for i in 225:
+		var u:=smoothstep(0.,222.,float(i))
+		var look:=Vector3(-30.8+1.3*u,1.04+.29*u,-19.8)
+		point(p,look)
+		p.last_input=0.
+		partner.last_input=0.
+		partner.buttons=Resident.InputFlag.AIM
+		partner.move=Vector2.UP if i<49 else Vector2.ZERO
+		point(partner,Vector3(-19,1.64,-15.86))
+		if i in [68,76,84,92,100,108,205,213,221]: g.combat.act(partner,"fire",-1)
+		if i==115: partner.start_reload()
+		if i>171: partner.buttons|=Resident.InputFlag.DUCK
+		await ticks(1)
+	check(partner.shot_count==9 and partner.bag.ammo[2]==27,"Walk, aim, fire a drum empty, reload and fire from a crouch")
+	g.depart(192)
+	p.position=Vector3(-29,.04,-16.76)
+	point(p,Vector3(-29.6,1.18,-20.4))
+	for j in 3:
+		var f:=g.spawn(9+j,Vector3(-30.85+j*1.41,.03,-21.03))
+		f.rotation.y=PI+.23*(j-1)
+		f.cooldown=.63+j*.19
+		f.brain.decision=.22
+	await ticks(151)
+
+func skins(g: Session) -> void:
+	g.set_physics_process(false)
+	var first:=g.join_player(197,1)
+	var next:=g.join_player(198,2)
+	first.life=Resident.Life.DOWN
+	first.visual(.44,false)
+	check(not first.rig.gun.visible and first.rig.fall>.2,"Downed guard lowers weapon and kneels")
+	first.life=Resident.Life.ALIVE
+	first.visual(.44,false)
+	check(first.rig.gun.visible and first.rig.fall==0.,"Revived guard returns to stance")
+	var parts:=0
+	var meshes:=0
+	for id in 5:
+		first.weapon=id
+		next.weapon=id
+		first.gear.upgrades[id]=7 if id else 0
+		first.buttons=Resident.InputFlag.AIM
+		first.pitch=.36
+		first.visual(.23,false)
+		next.visual(.23,false)
+		var a:=first.rig
+		var b:=next.rig
+		var same:=a.gun!=b.gun and a.gun.get_child_count()==b.gun.get_child_count()+int(id>0)
+		var group:=a.gun.find_children("*","MultiMeshInstance3D",true,false)
+		var other:=b.gun.find_children("*","MultiMeshInstance3D",true,false)
+		check(same and not group.is_empty() and group[0].multimesh==other[0].multimesh,"Independent poses share geometry for weapon %d"%id)
+		var merged:=0
+		for node: MultiMeshInstance3D in other: merged+=node.multimesh.instance_count
+		parts+=merged
+		meshes+=other.size()
+		if id:
+			check(a.muzzle.position.z<b.muzzle.position.z and a.gun.transform.is_finite(),"Remote barrel upgrades follow the equipped weapon")
+			for angle in [-1.47,-.37,.0,1.47]:
+				first.pitch=angle
+				first.visual(.03,false)
+				for index in [10,11,12,13,14,15]:
+					if not a.bones.get_bone_global_pose(index).is_finite(): check(false,"Invalid wrist IK")
+			if id<=2:
+				first.reload_time=Arsenal.RELOAD[id]*.5
+				first.visual(.025,false)
+				check(not a.field.drum.position.is_equal_approx(b.field.drum.position),"Reload doesn't move another player's drum")
+				first.reload_time=0.
+		await ticks(1)
+	print("DISPLAY GROUPS ",parts," instances in ",meshes," MultiMeshes across 5 weapons")
+	check(parts>meshes*2,"Batching reduces geometry submissions")

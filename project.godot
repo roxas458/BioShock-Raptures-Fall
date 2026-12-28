@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="BioShock - Rapture's Fall"
-config/version="0.4.0-S1"
+config/version="0.4.0-S2"
 config/description="Rapture’s Fall • 1959"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

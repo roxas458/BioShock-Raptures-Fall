@@ -30,6 +30,18 @@ func build(f: Splicer) -> void:
 				D.disc(back,Vector3(s*.236,.242,.011),.119,.024,"brass")
 			shield(r)
 		Splicer.Kind.WELDER:
+			# Heavy split apron, torch hooks and the padded collar of the mask.
+			D.disc(back,Vector3(0,.347,0),.156,.098,"hide")
+			for s in [-1,1]:
+				D.box(back,Vector3(.09*s,.094,-.161),Vector3(.197,.391,.038),"hide",Vector3(-.03,s*.06,0.))
+				D.rod(back,Vector3(s*.121,.292,-.16),Vector3(s*.157,.352,-.01),.025,"leather")
+				D.box(waist,Vector3(.081*s,-.033,-.157),Vector3(.16,.259,.022),"hide",Vector3(.13,0,s*.081))
+				for i in 4: D.disc(back,Vector3(s*.156,.257-i*.094,-.18),.009,.013,"brass",AX)
+				D.rod(back,Vector3(.14*s,.268,-.193),Vector3(.14*s,.092,-.193),.011,"iron")
+			D.box(back,Vector3(.0,.214,-.189),Vector3(.136,.071,.016),"ochre")
+			for i in 3: D.box(back,Vector3(i*.034-.043,.214,-.2),Vector3(.014,.059,.006),"coal",Vector3(0,0,-.53))
+			for s in [-1,1]:
+				D.ball(back,Vector3(s*.222,.285,.0),Vector3(.204,.167,.233),"hide")
 			for s in [-1,1]:
 				var cylinder:=Vector3(.097*s,.135,.195)
 				D.disc(back,cylinder,.082,.48,"patina" if s<0 else "wine")
@@ -48,6 +60,13 @@ func build(f: Splicer) -> void:
 			D.disc(head,Vector3(0,.153,-.021),.118,.038,"ivory")
 			D.disc(head,Vector3(-.052,.137,-.141),.046,.026,"steel",AX)
 			D.disc(head,Vector3(-.052,.137,-.156),.015,.007,"ink",AX)
+			for s in [-1,1]:
+				D.rod(head,Vector3(.021*s,.039,-.142),Vector3(.094*s,.065,-.042),.005,"ivory")
+				D.rod(head,Vector3(.055*s,-.026,-.14),Vector3(.091*s,.011,-.038),.005,"ivory")
+				D.box(back,Vector3(.088*s,.109,-.144),Vector3(.181,.412,.037),"a69978",Vector3(0,s*.094,s*.031))
+				D.box(back,Vector3(.223*s,.258,-.009),Vector3(.151,.049,.213),"ivory",Vector3(0,0,-s*.2))
+			D.box(back,Vector3(.099,.209,-.168),Vector3(.112,.084,.013),"ivory")
+			for k in [Vector3(.031,.076,.01),Vector3(.078,.031,.01)]: D.box(back,Vector3(.099,.209,-.177),k,"rose")
 			D.ball(head,Vector3(0,.007,-.103),Vector3(.176,.099,.091),"ivory")
 			for i in 4:
 				D.disc(back,Vector3(-.137+i*.039,.172,-.164),.016,.139,"jade")
@@ -93,6 +112,12 @@ func shield(r: Rig) -> void:
 			D.disc(guard,Vector3(.343*s,-.341+.123*j,-.06),.013,.02,"steel",AX)
 	for i in 5:
 		D.box(guard,Vector3(-.254+i*.124,-.274,-.046),Vector3(.061,.191,.011),"ochre",Vector3(0,0,-.47))
+	for i in 8:
+		var y:=.234*cos(i*4.77)
+		var x:=.26*sin(i*7.57)
+		var a:=Vector3(x,y,-.052)
+		D.rod(guard,a,a+Vector3(.087,.054,0),.0025,"steel")
+		D.disc(guard,a,.013,.012,"coal",AX)
 	D.disc(guard,Vector3(0,.196,-.052),.112,.045,"iron",AX)
 	D.disc(guard,Vector3(0,.196,-.082),.083,.019,"brass",AX)
 	D.disc(guard,Vector3(0,.196,-.092),.061,.014,"coal",AX)
@@ -142,6 +167,8 @@ func animate(f: Splicer,dt: float) -> void:
 		if working: glow.scale=Vector3.ONE*(1.12+.31*sin(time*37.))
 	if hand and alive:
 		var action:=raise if mask else (sin(PI*clampf(f.vulnerable,0.,1.)) if working else r.kick)
-		r.rotate_joint(13,.31+1.07*action-.34*sin(r.step)*r.swing,0.,-.23)
+		r.rotate_joint(10,.25+.98*action+.29*sin(r.step)*r.swing,0.,.17)
+		r.rotate_joint(11,.49+.25*action,-.28,.17)
+		r.rotate_joint(13,.31+1.22*action-.34*sin(r.step)*r.swing,0.,-.23)
 		r.rotate_joint(14,.64-.49*action)
-		r.rotate_joint(15,-.92-.59*action)
+		r.rotate_joint(15,-.87-.64*action)

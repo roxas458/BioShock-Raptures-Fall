@@ -188,7 +188,10 @@ func visual(dt: float,client: bool) -> void:
 		var duration: float=Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
 		var remaining:=reload_time/duration if duration>0. else 0.
 		rig.hit=clampf(flash*1.72,0.,1.)
+		var fallen:=1.04 if life==Life.DEAD else (.29 if life==Life.DOWN else 0.)
+		rig.fall=move_toward(rig.fall,fallen,dt*1.75)
 		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch,bool(buttons&InputFlag.AIM),remaining)
+		rig.field.fittings(rig,weapon,gear.upgrades[weapon])
 	if camera:
 		var target_zoom := weapon>0 and reload_time<=0 and life==Life.ALIVE and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
 		view.precision = move_toward(view.precision,1. if target_zoom else 0.,dt*5.8)
