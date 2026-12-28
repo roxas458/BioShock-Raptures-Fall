@@ -128,13 +128,16 @@ func environment() -> void:
 	env.background_color = Color("08262f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("708e8a")
-	env.ambient_light_energy = .29
+	# OpenGL crushes dark materials at the default Forward+ contrast.
+	# Lift its shadow floor without adding lights or another render pass.
+	var compatibility:=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	env.ambient_light_energy = .54 if compatibility else .29
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color("132321")
 	env.adjustment_enabled = true
 	env.adjustment_saturation = .69
-	env.adjustment_contrast = 1.055
+	env.adjustment_contrast = 1. if compatibility else 1.055
 	env.ssao_radius = .72
 	env.ssao_intensity = 1.39
 	env.fog_density = .021

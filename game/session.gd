@@ -434,28 +434,33 @@ func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int,serial: int) 
 	var barrel: Node3D
 	if actor<0 and foes.has(-actor):
 		var body: Rig=foes[-actor].rig
-		body.kick=1.
+		if foes[-actor].stroke<=0.: body.kick=1.
 		body.field.fire()
 		barrel=body.muzzle
 	if players.has(actor):
 		var p: Resident = players[actor]
 		if cue in Arsenal.SFX:
 			p.show_shot(serial)
-			if p.rig and p.rig.visible and p.rig.gun_id==Arsenal.SFX.find(cue): barrel=p.rig.muzzle
+			var fired:=Arsenal.SFX.find(cue)
+			if p.rig and p.rig.visible and p.rig.gun_id==fired: barrel=p.rig.muzzle
+			elif p.local and p.view.visible and p.view.selected==fired: barrel=p.view.tip
 			shots += 1
-			var kick: float=Arsenal.KICK[p.weapon]
+			var kick: float=Arsenal.KICK[fired]
 			if watch:
-				if p.gear.upgrades[p.weapon]&4: kick*=.65
+				if p.gear.upgrades[fired]&4: kick*=.65
 				if p.buttons&Resident.InputFlag.AIM: kick*=.72
-				p.drift=clampf(p.drift+kick*randf_range(-.34,.34),-.054,.054)
+				# Use the confirmed shot number so every peer gets the same
+				# horizontal impulse, independent of decorative effects.
+				var lateral:=sin(serial*2.39996323+p.slot*1.77)*.28
+				p.drift=clampf(p.drift+kick*lateral,-.054,.054)
 			p.recoil = minf(.13,p.recoil+kick)
 			if p.local:
-				p.view.recoil = 1.
-				if hit: p.hit_mark = .2
+				if p.weapon==fired: p.view.recoil = 1.
+				if hit>0: p.hit_mark = .2
 		else:
 			if p.local: p.view.casting=1.
 			if p.rig: p.rig.field.casting=1.
-	effects.show_fx(cue,a,b,hand,barrel)
+	effects.show_fx(cue,a,b,hand,barrel,hit>=0)
 
 # One short-lived signal per patrol member, in host simulation time.
 const SIGNAL_SECONDS := 8.
@@ -607,6 +612,7 @@ func _physics_process(dt: float) -> void:
 	if story.stage!=Chapter.Stage.WON and mode!="client":
 		for p: Resident in players.values():
 			p.simulate(dt)
+			if p.buffered_weapon>=0: combat.advance_trigger(p)
 			if p.life==Resident.Life.DOWN and (p.timer<=0 or players.size()==1):
 				p.life = Resident.Life.DEAD
 				p.timer = Resident.RETURN_SECONDS
@@ -783,6 +789,7 @@ func _input(e: InputEvent) -> void:
 		elif story.stage==Chapter.Stage.WON or not me: Events.leave.emit("")
 		else:
 			paused = true
+			me.buffered_weapon=-1
 			video_open=false
 			menu_index = 0
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -57,6 +57,7 @@ func _ready() -> void:
 	elif "district" in args: await district_frames(g)
 	elif "skins" in args: await skins(g)
 	elif "upgrades" in args: await upgrades(g)
+	elif "timing" in args: await timing(g)
 	elif "squad" in args: await squad(g)
 	elif "models" in args: await model_frames(g)
 	elif "suits" in args: await guardian_frames(g)
@@ -992,6 +993,12 @@ func upgrades(g: Session) -> void:
 	cfg.set_value("play","subs","en")
 	Prefs.restore_languages(cfg)
 	check(Prefs.language=="ru" and Prefs.subs=="en","Explicit UI and caption languages are independent")
+	cfg.set_value("play","subs","ru")
+	Prefs.restore_languages(cfg)
+	check(Prefs.language=="en" and Prefs.subs=="en","Unmarked S1 Russian defaults open in English")
+	cfg.set_value("play","locale_version",1)
+	Prefs.restore_languages(cfg)
+	check(Prefs.language=="ru" and Prefs.subs=="ru","Deliberate Russian pair retained on next launch")
 	Prefs.restore_languages(ConfigFile.new())
 	var initial:=Prefs.brightness
 	var exposure:=g.level.env.tonemap_exposure
@@ -1003,7 +1010,7 @@ func upgrades(g: Session) -> void:
 	if "snap" in args: await capture("graphics")
 	press(g,KEY_RIGHT)
 	check(Prefs.brightness==initial+5 and g.level.env.tonemap_exposure>exposure and g.lens.get_shader_parameter("shade")<shade,"Exposure and vignette applied together")
-	check(cfg.load(Prefs.FILE)==OK and cfg.get_value("video","brightness")==initial+5,"Live graphics persisted")
+	check(cfg.load(Prefs.FILE)==OK and cfg.get_value("video","brightness")==initial+5 and cfg.get_value("play","locale_version")==1,"Live graphics persisted")
 	var click:=InputEventMouseButton.new()
 	click.position=Vector2(510,232)
 	click.pressed=true
@@ -1107,3 +1114,92 @@ func upgrades(g: Session) -> void:
 		officer.damage(500,false)
 	await ticks(3)
 	check(g.watch.phase==Survival.Phase.REPORT and not g.watch.win,"Defeat after all lives are spent")
+
+func timing(g: Session) -> void:
+	g.set_physics_process(false)
+	var p:=g.me
+	var line:=Basis.from_euler(Vector3(.81,1.3,0.))
+	var even:=true
+	for j in 128:
+		var radial:=float(j)/128.
+		var dir:=Combat.shot_direction(line,.11,radial,j*2.39996323)
+		var offset:=dir/dir.dot(-line.z)+line.z
+		if not dir.is_normalized() or absf(offset.length()-.11*sqrt(radial))>.00001: even=false
+	check(even,"Conical spread stays round while aiming high")
+	var f:=g.spawn(Splicer.Kind.THUGGISH,Vector3(-29,.04,-17.4))
+	p.position=Vector3(-29,.04,-16.)
+	p.aim(PI,0.)
+	p.bag.ammo[1]=0
+	p.bag.supplies[2]=0
+	await ticks(3)
+	g.command("fire")
+	check(not f.focused and p.shot_count==0,"Dry trigger cannot alert a sleeping enemy")
+	p.bag.ammo[1]=6
+	p.delay=.11
+	g.command("fire")
+	check(p.buffered_weapon<0,"No early trigger queued")
+	p.delay=.05
+	g.command("fire")
+	g.command("fire")
+	g.combat.advance_trigger(p)
+	check(p.buffered_weapon==1 and p.shot_count==0,"Late click cannot shorten the cooldown")
+	p.delay=0.
+	g.combat.advance_trigger(p)
+	g.combat.advance_trigger(p)
+	check(p.shot_count==1 and p.bag.ammo[1]==5 and f.focused,"Late double click fires once, with sound and ammo")
+	p.delay=.03
+	g.command("fire")
+	p.switch_to(0)
+	check(p.buffered_weapon<0,"Weapon switch cancels a buffered shot")
+	p.switch_to(1)
+	p.bag.supplies[2]=3
+	p.delay=.02
+	g.command("fire")
+	g.command("reload")
+	check(p.reload_time>0. and p.buffered_weapon<0,"Manual reload cancels a buffered shot")
+	p.reload_time=0.
+	for id in range(1,5):
+		p.view.motion(.01,id,0,0.,0.,false)
+		p.view.fittings(0)
+		var at:=p.view.tip.position.z
+		p.view.fittings(4)
+		check(p.view.tip.get_parent()==p.view.gun and p.view.tip.position.z<at and p.view.tip.global_position.is_finite(),"First-person barrel extension %d"%id)
+	f.rotation.y=PI
+	f.cooldown=0.
+	p.invulnerable=0.
+	f.brain.step(f,g,.016)
+	check(f.stroke==1. and p.hp==100,"Melee preview before damage")
+	var clone:=g.spawn(Splicer.Kind.THUGGISH,f.position)
+	clone.receive(f.report(),true)
+	check(clone.stroke==1. and clone.warning==0.,"Late join receives melee phase")
+	var normal:=f.report().slice(0,20)
+	clone.receive(normal,false)
+	check(clone.stroke==0.,"No stale melee pose on ordinary snapshots")
+	var to_player:=(p.position-f.position).normalized()
+	f.brain.advance_melee(f,g,.29)
+	check(p.hp==100 and f.stroke>.39,"Contact waits for the swing")
+	f.brain.advance_melee(f,g,.07)
+	var health:=p.hp
+	f.brain.advance_melee(f,g,.26)
+	check(p.hp==health and health<100 and f.stroke==0.,"One hit at contact despite a long tick")
+	f.brain.commit_melee(f,p,to_player)
+	p.position+=Vector3.RIGHT*2.6
+	f.brain.advance_melee(f,g,.45)
+	check(p.hp==health,"Stepping out of reach avoids the blow")
+	p.position-=Vector3.RIGHT*2.6
+	f.brain.commit_melee(f,p,to_player)
+	f.stun=.1
+	f.brain.advance_melee(f,g,.04)
+	check(p.hp==health and f.stroke==0. and f.brain.strike_target==0,"Stunning cancels the telegraphed attack")
+	f.stun=0.
+	f.brain.commit_melee(f,p,to_player)
+	p.position=f.position-to_player*1.1
+	f.brain.advance_melee(f,g,.44)
+	check(p.hp==health,"Committed attack cannot track a player behind the attacker")
+	for role: int in f.brain.STROKES:
+		var root:=f.rig.bones
+		f.rig.pose(.016,1.,false,false,0)
+		var y:=root.get_bone_pose_position(0).y
+		var hand:=root.get_bone_pose_rotation(13)
+		f.rig.melee(.61,role)
+		check(root.get_bone_pose_position(0).y<y and hand.angle_to(root.get_bone_pose_rotation(13))>.1 and root.get_bone_pose_rotation(13).is_normalized(),"Weight transfer and shoulder motion %d"%role)

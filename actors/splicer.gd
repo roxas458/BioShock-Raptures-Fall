@@ -12,6 +12,7 @@ var kind := 0
 var team := MatchRules.Team.MOB
 var guarding := false
 var warning := 0.
+var stroke:=0.
 var freezing := 0.
 var swarm := 0.
 var vulnerable := 0.
@@ -156,6 +157,7 @@ func hurt(amount: int,killer: int) -> void:
 		stun = 0.
 	marked = 1.9
 	if hp<=0:
+		stroke=0.
 		mind = Mind.FALL
 		collision_layer = 0
 		collision_mask = 0
@@ -306,6 +308,7 @@ func visual(dt: float,client: bool) -> void:
 		flame_mesh.visible = false
 		return
 	rig.pose(dt,speed,false,false,[0,1,-1,-1,-1 if survivor else 2,-1,0,-1,-1,0,-1,-1][kind],0.,mind==Mind.STRIKE)
+	if stroke>0.: rig.melee(stroke,kind)
 	if special_model and heavy(): special_model.brace(self)
 	if outfit: outfit.animate(self,dt)
 	effect.light_energy = 2.7 if shield or burn>0 or stun>0 or freezing>0 or swarm>0 else 0.
@@ -317,7 +320,8 @@ func visual(dt: float,client: bool) -> void:
 
 func report() -> Array:
 	var row: Array=[kind,position,rotation.y,hp,mind,speed,tomb,stun,burn,marked,limit,shield,ruptured,wound,focused,armour,guarding,freezing,swarm,vulnerable]
-	if warning>0.: row.append(warning)
+	if warning>0. or stroke>0.: row.append(warning)
+	if stroke>0.: row.append(stroke)
 	return row
 
 func receive(row: Array,first: bool) -> void:
@@ -338,6 +342,7 @@ func receive(row: Array,first: bool) -> void:
 	focused = row[14]
 	armour = row[15]
 	warning=row[20] if row.size()>20 else 0.
+	stroke=row[21] if row.size()>21 else 0.
 	if row.size()>=20:
 		guarding=row[16]
 		freezing=row[17]

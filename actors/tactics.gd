@@ -16,6 +16,39 @@ var target := 0
 var sight := false
 var charging_target := 0
 var doses := 2
+var strike_target:=0
+var strike_axis:=Vector3.ZERO
+# Time from commitment to rest, not an additional cooldown.
+const STROKES:={Splicer.Kind.THUGGISH:.55,Splicer.Kind.SPIDER:.43,Splicer.Kind.BRUISER:.73,Splicer.Kind.BULWARK:.65}
+const CONTACT:=.39
+
+func commit_melee(f: Splicer,p: Resident,line: Vector3) -> void:
+	strike_target=p.uid
+	strike_axis=line
+	f.stroke=1.
+	f.cooldown=Splicer.GAP[f.kind]
+
+func advance_melee(f: Splicer,s: Node,dt: float) -> void:
+	if f.stroke<=0.: return
+	if f.stun>0. or f.freezing>0. or f.swarm>0. or f.hp<=0:
+		strike_target=0
+		f.stroke=0.
+		return
+	var before:=f.stroke
+	f.stroke=maxf(0.,before-dt/float(STROKES[f.kind]))
+	if before<=CONTACT or f.stroke>CONTACT: return
+	# Commit to one player and one direction. Moving away, slipping
+	# behind cover or interrupting the wind-up prevents damage.
+	var victim: Resident=s.players.get(strike_target)
+	strike_target=0
+	if f.kind==Splicer.Kind.BULWARK: f.vulnerable=1.16
+	if not victim or victim.life!=Resident.Life.ALIVE: return
+	var delta:=victim.position-f.position
+	if absf(delta.y)>1.42: return
+	delta.y=0.
+	if delta.length()>Splicer.DIST[f.kind]+.09 or delta.normalized().dot(strike_axis)<.64: return
+	s.attack(f,victim,f.position+Vector3.UP*1.35)
+
 
 func aid(f: Splicer,s: Node) -> void:
 	if f.kind!=Splicer.Kind.ORDERLY or doses<=0 or f.special>0. or f.stun>0. or f.swarm>0. or f.freezing>0.: return
@@ -182,6 +215,7 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 		last=f.position
 	var p: Resident=s.players.get(target)
 	charge(f,s,p)
+	advance_melee(f,s,dt)
 	var heading:=Vector3.ZERO
 	f.mind=Splicer.Mind.LISTEN
 	if f.guarding: protect(f,s,p,dt)
@@ -216,6 +250,9 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 				return
 	elif f.stun>0 or f.freezing>0:
 		f.mind=Splicer.Mind.STUN
+	elif f.stroke>.11:
+		f.mind=Splicer.Mind.STRIKE
+		f.rotation.y=lerp_angle(f.rotation.y,atan2(-strike_axis.x,-strike_axis.z),minf(1.,dt*13.))
 	elif p and p.life==Resident.Life.ALIVE:
 		var delta:=p.position-f.position
 		delta.y=0.
@@ -253,13 +290,15 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 					charging_target=p.uid
 					f.vulnerable=1.28
 					s.fx("whine",f.position+Vector3.UP*1.34)
+				elif STROKES.has(f.kind):
+					commit_melee(f,p,line)
+					heading=Vector3.ZERO
+					if f.kind in [0,6]: f.call_out(s,"rasp")
 				else:
 					s.attack(f,p,f.position+Vector3.UP*1.35)
 					f.cooldown=Splicer.GAP[f.kind]*(.78 if f.hp*2<f.limit and f.heavy() else 1.)
-					if f.kind==Splicer.Kind.BULWARK: f.vulnerable=1.16
-					if f.kind in [0,6]: f.call_out(s,"rasp")
 			if charging_target!=0 or (f.kind==Splicer.Kind.ORDERLY and f.vulnerable>0.): heading=Vector3.ZERO
-		if sight and f.special<=0 and f.swarm<=0.:
+		if sight and f.special<=0 and f.swarm<=0. and f.stroke<=0.:
 			if f.kind==4 and dist>2.6 and dist<14:
 				f.shove=line*11.3
 				f.special=5.1

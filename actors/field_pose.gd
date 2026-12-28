@@ -2,7 +2,7 @@ extends RefCounted
 ## Remote body pose. Targets are local to the skeleton so slopes, network
 ## interpolation and changing character scale never pull the hands apart.
 const D := preload("res://world/deco.gd")
-const RANGE := [0.,.391,.62,.795,.871]
+const RANGE := Viewmodel.REACH
 var precision := 0.
 var drum: Node3D
 var flare: Node3D

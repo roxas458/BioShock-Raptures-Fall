@@ -154,6 +154,10 @@ func animate(f: Splicer,dt: float) -> void:
 		var recoil:=sin(PI*r.kick)
 		guard.position=Vector3(-.46+.412*raise,.64+.268*raise+.021*sin(time*3.),-.21-.275*raise-.128*recoil)
 		guard.rotation=Vector3(-.17*(1.-raise),.99*(1.-raise),.075*sin(time*3.)-.47*(1.-raise))
+		if f.stroke>0.:
+			var push:=smoothstep(.18,.39,f.stroke)*(1.-smoothstep(.39,.64,f.stroke))
+			guard.position.z+=.074*sin(f.stroke*PI)-.265*push
+			guard.rotation.x+=.21*push
 		if alive:
 			r.field.reach(r.bones,r.bones.get_bone_global_pose(1),10,guard.transform*Vector3(-.112,.205,.168),Vector3(-1,-1,.3),Quaternion(Vector3.RIGHT,1.24))
 		else:

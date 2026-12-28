@@ -66,6 +66,14 @@ func _ready() -> void:
 		save()
 
 func restore_languages(data: ConfigFile) -> void:
+	# S1 wrote both Russian defaults automatically when assigning the
+	# network seat. An unmarked ru/ru pair is indistinguishable from that
+	# default. Preserve mixed languages and every choice made in S2.1.
+	var legacy_pair:=data.get_value("play","language","")=="ru" and data.get_value("play","subs","")=="ru"
+	if legacy_pair and not data.has_section_key("play","locale_version"):
+		language="en"
+		subs="en"
+		return
 	language="ru" if data.get_value("play","language","en")=="ru" else "en"
 	subs="ru" if data.get_value("play","subs",language)=="ru" else "en"
 
@@ -103,6 +111,7 @@ func apply() -> void:
 func save() -> void:
 	var data := ConfigFile.new()
 	data.set_value("net","seat",seat_id)
+	data.set_value("play","locale_version",1)
 	for key: String in ["sensitivity","volume","fov","fullscreen","language","subs","music","effects","ambience","invert"]:
 		data.set_value("play",key,get(key))
 	for key: String in GRAPHICS: data.set_value("video",key,get(key))

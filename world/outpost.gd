@@ -155,8 +155,17 @@ func cabinet(l: Node,pos: Vector3,op: String,id: int,title: String,label_text: S
 		D.box(n,Vector3(0,1.66,0),Vector3(.87,1.1,.53),"iron")
 		D.box(n,Vector3(0,1.7,.28),Vector3(.78,.7,.08),"brass")
 		D.box(n,Vector3(0,1.7,.33),Vector3(.73,.65,.06),"ink")
+		# Armories have a stepped brass grille. The gene bank carries
+		# five graduated glass ampoules with brass crimp caps.
 		for i in 5:
-			D.disc(n,Vector3((i-2)*.13,1.71,.364),.044,.36+.14*sin(i*1.4),col)
+			var x: float=(i-2)*.13
+			var h:=.24+.093*(2-absf(i-2)) if op=="forge" else .36+.14*sin(i*1.4)
+			D.disc(n,Vector3(x,1.71,.364),.044,h,col)
+			for side in [-1,1]:
+				D.box(n,Vector3(x,1.71+side*(h*.5+.016),.371),Vector3(.101,.032,.085),"brass")
+				if i==0: D.box(n,Vector3(.392*side,1.71,0.),Vector3(.035,.86,.682),"brass")
+			if op=="genes":
+				for tick in 3: D.box(n,Vector3(x-.021,1.696+.035*tick,.408),Vector3(.032,.009,.009),"ink")
 		D.disc(n,Vector3.UP*2.21,.39,.06,"gold")
 		D.lamp(n,Vector3(0,1.89,.63),"68e3ce" if col=="neon" else GOLDEN,1.32,3.8)
 	elif op=="wire":
@@ -192,6 +201,11 @@ func fixtures(l: Node) -> void:
 			var n:=D.pivot(body,Vector3(.27*side,0,0),side*PI/2.)
 			for j in 9: D.box(n,Vector3(j*.53-2.12,2.25,0),Vector3(.512,4.49,.031),"patina")
 			for y in [.24,1.15,3.13,4.19]: D.box(n,Vector3(0,y,.07),Vector3(4.97,.106,.08),"gilt")
+			for sign_x in [-1,1]:
+				for j in 3:
+					D.box(n,Vector3(sign_x*(1.918+.17*j),2.185,.08),Vector3(.058,1.63-.3*j,.078),"gilt")
+				for j in 2:
+					D.box(n,Vector3(sign_x*.566,3.588+.174*j,.058),Vector3(1.19,.067,.067),"gilt",Vector3(0,0,-.28*sign_x))
 			D.sign_text(n,Vector3(0,2.22,.16),"SECURITY    $30",.36,"bulb")
 			D.disc(n,Vector3(0,1.44,.15),.14,.11,"alarm",Vector3(PI/2,0,0))
 		D.batch(body)
@@ -222,6 +236,8 @@ func fixtures(l: Node) -> void:
 		for j in 4:
 			var a:=j*PI*.5
 			D.sign_text(n,Vector3(.44*sin(a),.65,.44*cos(a)),"FUEL",.122,"bulb",a)
+		D.disc(n,Vector3(.218,1.322,0),.078,.074,"steel")
+		D.batch(n)
 		drums.append(n)
 	for i in S.TRAPS.size():
 		var p: Vector3=S.TRAPS[i]
@@ -232,11 +248,13 @@ func fixtures(l: Node) -> void:
 		var n:=D.pivot(self,p)
 		for j in 12:
 			D.ball(n,Vector3(.56*sin(j*TAU/12),.18,.56*cos(j*TAU/12)),Vector3.ONE*.15,"arc")
+		D.batch(n)
 		arcs.append(n)
 	if l.sim: return
 	stack=D.pivot(self,Vector3(-72,0,-166.8))
 	for i in 18: D.box(stack,Vector3.UP*(.023+.042*i),Vector3(.84,.043,.71),"ivory",Vector3(0,.04*sin(i),0))
 	D.sign_text(stack,Vector3.UP*.78,"CORRECTION",.09,"ink").rotation.x=-PI*.5
+	D.batch(stack)
 	emergency=D.pivot(self)
 	for x in [-12,12]:
 		for z in [15,30]:
@@ -254,6 +272,7 @@ func fixtures(l: Node) -> void:
 		D.disc(exit_light,Vector3(sin(a)*5.8,.46,cos(a)*5.8),.13,.14,"neon")
 	D.sign_text(exit_light,Vector3(0,3,-4),"BERTH   9    •    BOARDING",.47,"neon")
 	D.lamp(exit_light,Vector3.UP*2,"4cefd1",6.,9.)
+	D.batch(exit_light)
 	motor=AudioStreamPlayer3D.new()
 	motor.stream=preload("res://assets/sound/press.ogg")
 	motor.unit_size=8.
@@ -309,6 +328,7 @@ func sync(l: Node,w: Survival) -> void:
 		for j in 20:
 			D.disc(n,Vector3(sin(j*TAU/20),.0,cos(j*TAU/20)),.032,.052,"alarm")
 		D.lamp(n,Vector3.UP*.31,"f7461b",2.4,4.)
+		D.batch(n)
 		hazards.append(n)
 	for j in hazards.size():
 		var n:=hazards[j]

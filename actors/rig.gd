@@ -259,3 +259,40 @@ func respirator(index: int) -> void:
 		if index in [0,4]:
 			D.disc(neck,Vector3(.037*s,.067,-.124),.033,.021,"brass",Vector3(PI/2,0,0))
 			D.disc(neck,Vector3(.037*s,.067,-.137),.026,.009,"ink",Vector3(PI/2,0,0))
+
+
+# Blend the strike over the current walk instead of replacing its foot phase.
+func melee(remaining: float,role: int) -> void:
+	if not grip: return
+	var t:=1.-remaining
+	var wind:=smoothstep(0.,.39,t)*(1.-smoothstep(.41,.61,t))
+	var swing_out:=smoothstep(.39,.61,t)*(1.-smoothstep(.66,1.,t))
+	var weight_shift:=wind+swing_out
+	var power:=1.29 if role==Splicer.Kind.BRUISER else 1.
+	var claw:=role==Splicer.Kind.SPIDER
+	var bash:=role==Splicer.Kind.BULWARK
+	var load_up:=power*wind
+	var step_in:=power*swing_out
+	var hips:=bones.get_bone_pose_position(0)
+	hips.y-=.088*load_up+.039*step_in
+	hips.z+=.072*load_up-.192*step_in
+	bones.set_bone_pose_position(0,hips)
+	var twist:=(.38*load_up-.48*step_in)*(-1. if bash else 1.)
+	tilt(1,Vector3(.155*load_up-.3*step_in,twist,-.14*load_up+.11*step_in))
+	tilt(2,Vector3(.13*step_in,-twist*.62,0))
+	tilt(4,Vector3(.28*load_up+.31*step_in,0.,-.06*wind))
+	tilt(5,Vector3(-.44*load_up-.53*step_in,0.,0.))
+	tilt(7,Vector3(.26*load_up-.13*step_in,0.,.06*wind))
+	tilt(8,Vector3(-.51*load_up,0.,0.))
+	# The shield already has a left-hand IK target. Claws strike in
+	# a paired arc, while the wrench sweeps down from the right shoulder.
+	if not bash:
+		tilt(10,Vector3(.73*wind+(1.45 if claw else -.15)*swing_out,.16*wind,-.33*wind))
+		tilt(11,Vector3(.65*wind-.16*swing_out,0.,0.))
+	var lift:=(.53 if bash else (1.63 if claw else 1.99))*wind+(1.18 if bash else 1.31)*swing_out
+	tilt(13,Vector3(lift,.15*wind-.28*swing_out,.62*wind-.19*swing_out))
+	tilt(14,Vector3(.74*wind-.15*swing_out,.09*weight_shift,.28*wind))
+	tilt(15,Vector3(.32*wind-.42*swing_out,0.,-.26*weight_shift))
+
+func tilt(id: int,angles: Vector3) -> void:
+	bones.set_bone_pose_rotation(id,bones.get_bone_pose_rotation(id)*Quaternion.from_euler(angles))

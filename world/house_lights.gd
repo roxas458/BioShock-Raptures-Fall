@@ -79,6 +79,16 @@ func build() -> void:
 			D.rod(frame,Vector3(spread*s,.135,0),Vector3(s*(spread-.27),-.71,0),.036,"gilt")
 		D.box(frame,Vector3(0,-.8,0),Vector3(3.83,.49,.26),"gilt")
 		D.box(frame,Vector3(0,-.8,0),Vector3(3.76,.424,.29),finish)
+		# Stepped sockets and enamel inlays use the same material batches
+		# as the plate. A matched pair on the reverse faces the return route.
+		for side in [-1,1]:
+			for j in 3:
+				var x: float=side*(1.847+.087*j)
+				var h:=.62-.112*j
+				D.box(frame,Vector3(x,-.8,0),Vector3(.059,h,.306),"gilt")
+				D.box(frame,Vector3(x,-.8,0),Vector3(.036,h-.083,.318),finish)
+		for j in 2:
+			D.box(frame,Vector3(0,-1.085-j*.052,0),Vector3(3.43-.42*j,.026,.148),"gilt")
 		for s in [-1,1]:
 			D.sign_text(frame,Vector3(0,-.808,s*.152),entry[3],.168,"ivory",PI if s<0 else 0.)
 			D.disc(power,Vector3(1.776*s,-.80,0),.05,.32,lamp,AX)
@@ -119,7 +129,14 @@ func dial(n: Node3D,rot: Node3D,power: Node3D,hue: String,pressure: bool) -> voi
 		if thick: D.disc(power,rot.position+v*.789,.025,.02,hue,AX)
 	D.rod(rot,Vector3.DOWN*.15,Vector3.UP*.554,.023,"rose")
 	D.disc(rot,Vector3.ZERO,.063,.071,"brass",AX)
-	D.sign_text(n,Vector3(0,-.154,.20),"P S I" if pressure else "XIX",.103,"ink")
+	D.sign_text(n,Vector3(0,-.154,.20),"P S I" if pressure else "ORPHEUS",.073,"ink")
+	if not pressure:
+		# Raised quarter-hour indices. Keep them behind both moving hands.
+		for i in 4:
+			var a:=i*PI*.5
+			for sign_x in [-1,1]:
+				var offset:=Vector3(.028*sign_x,.467,.19).rotated(Vector3.FORWARD,a)
+				D.box(n,Vector3.UP*.15+offset,Vector3(.02,.104,.01),"ink",Vector3(0,0,-a))
 	if pressure:
 		for s in [-1,1]:
 			D.disc(n,Vector3(s*1.17,0,.15),.17,1.04,"patina")

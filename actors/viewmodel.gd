@@ -6,7 +6,9 @@ const AXIS := Vector3(PI/2,0,0)
 var right: Node3D
 var left: Node3D
 var gun: Node3D
+const REACH := [0.,.391,.62,.795,.871]
 var muzzle: OmniLight3D
+var tip: Node3D
 var selected := -1
 var power := -1
 var focus_power := false
@@ -25,7 +27,9 @@ func fittings(mask: int) -> void:
 	fitted=selected
 	parts=mask
 	if is_instance_valid(part_set): part_set.queue_free()
-	if selected<1 or mask==0: return
+	if selected<1: return
+	tip.position.z=-REACH[selected]-(.081 if mask&4 else .012)
+	if mask==0: return
 	part_set=mount(gun,selected,mask)
 	for part: MeshInstance3D in part_set.get_children():
 		part.layers=5
@@ -33,7 +37,7 @@ func fittings(mask: int) -> void:
 
 static func mount(root: Node3D,id: int,mask: int) -> Node3D:
 	var kit:=D.pivot(root)
-	var reach: float=[0.,.391,.62,.795,.871][id]
+	var reach: float=REACH[id]
 	var barrels:=2 if id==3 else 1
 	for j in barrels:
 		var x: float=(j*2-1)*.032 if barrels==2 else 0.
@@ -225,6 +229,8 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		selected = id
 		if gun: gun.queue_free()
 		gun = weapon_mesh(right,id)
+		tip=D.pivot(gun,Vector3(0,.083,-REACH[id]-.012)) if id>0 else null
+		if tip: tip.set_meta("first_person",true)
 		for part: GeometryInstance3D in gun.find_children("*","GeometryInstance3D",true,false):
 			part.layers = 5
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -243,6 +249,11 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 	var sway := minf(speed*.005,.03)*(1.-precision*.8)
 	var slide:=sin(PI*smoothstep(.04,.77,cycle))
 	var kick := sin(recoil*2.12)
+	if id>0:
+		# Each weapon settles at its own rate, with a damped return.
+		var age:=1.-recoil
+		var impulse:=recoil*recoil*cos(age*5.2)
+		kick=impulse*(.54+.64*Arsenal.KICK[id]/.1)*(1.-precision*.21)
 	right.position = Vector3(.337+sin(gait)*sway-.098*cycle,-.273+cos(gait*2)*sway*.56-.14*cycle-swap,-.548+kick*.061)
 	right.rotation = Vector3(.13*kick-.35*cycle-swap,.175,-.91*cycle)
 	if id==2:
@@ -274,4 +285,5 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		palm.set_blend_shape_value(0,clampf(cast+.041+.032*sin(gait*1.3),0.,1.))
 		veins.set_shader_parameter("pulse",cast*1.7)
 		aura.light_energy = .003+.046*cast+.001*sin(gait*8.)
+	if tip and recoil>.56: muzzle.global_position=tip.global_position
 	muzzle.light_energy = (4.5 if id>0 and recoil>.56 else 0.)

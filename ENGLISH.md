@@ -1,6 +1,6 @@
 # Rapture’s Fall · King Street
 
-**0.4.0-S2 Alpha · Survival for 1–4 players · Windows x64**
+**0.4.0-S2.1 Alpha · Survival for 1–4 players · Windows x64**
 
 [Russian guide](README.md) · [Credits and licences](THIRD_PARTY.md)
 
@@ -11,15 +11,19 @@ March 1959. The line to headquarters has gone dead. Your shift at the Orpheus ha
 ## Your first shift
 
 1. Extract the entire archive to a fresh folder. Keep **RapturesFall.exe** and **RapturesFall.pck** together. Start the EXE for Vulkan or use **Compatibility.bat** for OpenGL.
-2. New profiles start in English. Change the UI and captions independently under **Settings → Language and subtitles**. Existing preferences are preserved. Nina Hall's recordings are in Russian. Signs in the city are in English.
+2. New profiles start in English. Change the UI and captions independently under **Settings → Language and subtitles**. Older profiles with two Russian defaults start in English. Mixed language settings and all choices made in S2.1 are preserved. Nina Hall's recordings are in Russian. Signs in the city are in English.
 3. Choose **New game** for solo play or **Host game** for a group. Choose three, six, ten or endless waves, a difficulty level and friendly fire. Select **Start shift**.
 4. You can explore the district before the first attack. The bench on the hotel balcony sells weapons, ammunition and upgrades for cash. Spend ADAM at the gene station.
 5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
 6. In a finite shift, reach the green lights at Pier 9 within three minutes of the final wave. All survivors must stay on the platform together for three seconds.
 
+## Changes in S2.1
+
+Watch for the raised shoulder before a melee strike. Sidestep, move behind a wall or stun the attacker to avoid the blow. The revolver, shotgun and rifle remember one click in the last 95 ms of their firing interval. Switching weapons or reloading cancels it.
+
 ## The S2 shift
 
-Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. S1 saves still work. All peers must use S2 for co-op.
+Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. S1 saves still work. All peers must use S2.1 for co-op.
 
 - **Bulwark** guards his torso from the front. Aim high or low, flank him, load AP rounds or counter in the 1.16 seconds after a bash.
 - **Welder** lowers his mask and primes a blue arc. You have 1.28 seconds to break sight, interrupt him or get over twelve metres away.

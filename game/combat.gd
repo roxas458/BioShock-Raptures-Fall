@@ -44,11 +44,30 @@ func act(p: Resident,action: String,value: int) -> void:
 		"use": session.use(p,value)
 		"buy": session.buy(p,value)
 
+# Retain a single late semi-auto click. Never shorten the firing interval
+# or carry a trigger across a weapon change, a reload or a knockdown.
+const BUFFER_WINDOW:=.095
+func advance_trigger(p: Resident) -> void:
+	if p.buffered_weapon<0: return
+	if p.life!=Resident.Life.ALIVE or p.weapon!=p.buffered_weapon or p.reload_time>0.:
+		p.buffered_weapon=-1
+	elif p.delay<=0.:
+		p.buffered_weapon=-1
+		act(p,"fire",-1)
+
+static func shot_direction(frame: Basis,cone: float,radius: float,angle: float) -> Vector3:
+	# Spread lives on a disc perpendicular to the actual aim direction.
+	var r:=cone*sqrt(radius)
+	return (frame*Vector3(cos(angle)*r,sin(angle)*r,-1.)).normalized()
+
 func shoot(p: Resident) -> void:
-	if p.delay>0 or p.reload_time>0: return
-	for alert: Splicer in session.foes.values():
-		if alert.position.distance_to(p.position)<(6. if p.weapon==0 else 21.): alert.alert(p.position)
+	if p.reload_time>0: return
 	var w := p.weapon
+	if p.delay>0:
+		if session.watch and p.delay<=BUFFER_WINDOW and w in [1,3,4] and p.bag.ammo[w]>0:
+			p.buffered_weapon=w
+		return
+	p.buffered_weapon=-1
 	if w>0:
 		if p.bag.ammo[w]<=0:
 			p.start_reload()
@@ -57,18 +76,22 @@ func shoot(p: Resident) -> void:
 			p.delay = .38
 			return
 		p.bag.ammo[w] -= 1
+	# A dry click and an automatic reload should not alert the district.
+	var radius_sq:=36. if w==0 else 441.
+	for alert: Splicer in session.foes.values():
+		if alert.hp>0 and alert.position.distance_squared_to(p.position)<radius_sq: alert.alert(p.position)
 	p.delay = STATS.DELAY[w]
 	var start := p.eye()
 	var cone: float = STATS.SPREAD[w]*(1.4 if p.speed>5 else 1.)
 	var tune: int = p.gear.upgrades[w]
 	var ammo := 0
 	var mask := 1|4|8|16
-	var axis := p.direction()
+	var frame:=Basis.from_euler(Vector3(p.pitch,p.rotation.y,0.))
 	if session.watch:
 		mask |= 32
 		if session.watch.rules.friendly: mask |= 2
 		if w>0:
-			axis=Basis.from_euler(Vector3(p.pitch+p.recoil,p.rotation.y+p.drift,0))*Vector3.FORWARD
+			frame=Basis.from_euler(Vector3(p.pitch+p.recoil,p.rotation.y+p.drift,0))
 			if p.gear.charges>0:
 				ammo=p.gear.ammo_kind
 				p.gear.charges-=1
@@ -77,14 +100,27 @@ func shoot(p: Resident) -> void:
 			if p.buttons & Resident.InputFlag.DUCK: cone*=.81
 	var length := 2.46 if w==0 else 57.
 	var impact := false
-	var finish := start+axis*length
+	var trace:=start-frame.z*length
 	var mark := false
-	for i in (8 if w==3 else 1):
-		var dir := (axis+Vector3(randf_range(-cone,cone),randf_range(-cone,cone),randf_range(-cone,cone))).normalized()
-		var query:=PhysicsRayQueryParameters3D.create(start,start+dir*length,mask,[p.get_rid()])
+	var pellets:=8 if w==3 else 1
+	var angle:=randf()*TAU
+	var contact:=false
+	var closest:=INF
+	# All pellets use the same origin and exclusions. Rotate eight strata
+	# about the line of sight so a shotgun cannot randomly empty its centre.
+	var query:=PhysicsRayQueryParameters3D.create(start,trace,mask,[p.get_rid()])
+	for i in pellets:
+		var radial:=(i+randf())/pellets
+		var dir:=shot_direction(frame,cone,radial,angle+i*2.39996323)
+		query.to=start+dir*length
+		if i==0: trace=query.to
 		var result: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(query)
 		if result.is_empty(): continue
-		finish = result.position
+		var finish: Vector3=result.position
+		if radial<closest:
+			trace=finish
+			closest=radial
+			contact=true
 		var victim: Node3D = result.collider
 		if victim is Splicer:
 			if victim.deflects(dir,finish,ammo==1):
@@ -121,7 +157,7 @@ func shoot(p: Resident) -> void:
 			session.fx("dent",finish,result.normal)
 			mark=true
 	p.shot_count+=1
-	session.fx(STATS.SFX[w],start,finish,p.uid,1 if impact else 0,p.shot_count)
+	session.fx(STATS.SFX[w],start,trace,p.uid,1 if impact else (0 if contact else -1),p.shot_count)
 
 func cast(p: Resident) -> void:
 	if p.holding>=0:

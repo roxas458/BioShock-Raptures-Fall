@@ -26,6 +26,7 @@ var weapon := 1
 var ability := 0
 var reload_time := 0.
 var delay := 0.
+var buffered_weapon:=-1
 var power_delay := 0.
 var holding := -1
 var pitch := 0.0
@@ -87,11 +88,13 @@ func aim(yaw: float, vertical: float) -> void:
 func switch_to(id: int) -> void:
 	if id==weapon or id<0 or id>4: return
 	weapon = id
+	buffered_weapon=-1
 	reload_time = 0
 	delay = maxf(delay,.2)
 
 func start_reload() -> void:
 	if weapon>0 and reload_time<=0 and bag.supplies[weapon+1]>0 and bag.ammo[weapon]<Arsenal.CLIP[weapon]:
+		buffered_weapon=-1
 		reload_time = Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
 
 func simulate(dt: float) -> void:
@@ -140,6 +143,7 @@ func damage(amount: int,solo: bool) -> void:
 	flash = .58
 	if hp==0 and get_parent().watch: get_parent().watch.stats[slot][3]+=1
 	if hp==0:
+		buffered_weapon=-1
 		life = Life.DEAD if solo else Life.DOWN
 		timer = RETURN_SECONDS if solo else 16.
 
