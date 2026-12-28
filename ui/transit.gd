@@ -1,7 +1,7 @@
 extends Brass
 
 const COVER := preload("res://assets/art/transit.png")
-const PLATES := ["foyer","bay","lyre","market","hospital","lab","hospital","tunnel","tunnel","ocean","factory","vault","flood","radio","post","rex","baths","bell"]
+const PLATES := ["foyer","bay","lyre","market","hospital","lab","hospital","tunnel","tunnel","ocean","factory","vault","flood","radio","post","rex","baths","bell","post","factory","bay"]
 const METAL := preload("res://assets/art/metal.png")
 var place := 0
 var state := "load"

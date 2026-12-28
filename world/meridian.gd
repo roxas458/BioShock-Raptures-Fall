@@ -60,7 +60,9 @@ func _ready() -> void:
 	if post: post.build(self)
 	dressing()
 	for j in STATIONS.size(): resuscitator(j)
-	if post: post.fixtures(self)
+	if post:
+		post.fixtures(self)
+		post.garden.build(self)
 	else: call_boxes()
 	D.batch(scenery,22. if not sim else 0.)
 	if not post:
@@ -94,7 +96,7 @@ func section(centre: Vector3,indices: Array) -> void:
 	for i: int in indices:
 		var r: Rect2 = FloorPlan.FOOTPRINT[i]
 		var at := Vector3(r.get_center().x,0,r.get_center().y)
-		var floor_type: String = ["onyx","parquet","parquet","onyx","tiles","tiles","plate","plate","plate","plate","plate","onyx","plate","parquet","parquet","parquet","tiles","plate","onyx","plate"][i]
+		var floor_type: String = ["onyx","parquet","parquet","onyx","tiles","tiles","plate","plate","plate","plate","plate","onyx","plate","parquet","parquet","parquet","tiles","plate","onyx","plate","tiles"][i]
 		block(at+Vector3.DOWN*.22,Vector3(r.size.x,.44,r.size.y),floor_type)
 		if i not in [7,8,9]:
 			D.box(scenery,at+Vector3.UP*10.15,Vector3(r.size.x,.3,r.size.y),"patina" if i>=7 else "wood")
@@ -519,7 +521,7 @@ func hotel() -> void:
 func housing() -> void:
 	section(Vector3(-39,0,23),[1])
 	partition(4,44,-54,true,[[12,5,"MAIL"],[33,4,"PARCELS"]],"brick")
-	partition(-54,-23,44,false,[],"ruin")
+	partition(-54,-23,44,false,[[-35,5,"FINCH’S"]] if post else [],"ruin")
 	partition(4,44,-40,true,[[11,5,"WASH HOUSE"],[22,4,"16"],[32,4,"17"],[40,4,"18"]],"paper")
 	for z in [17,27,37]: partition(-54,-40,z,false,[[-50,3,""]],"stucco",0.,5.)
 	partition(16,44,-31,true,[[23,5,""],[36,6,""]],"ruin")
@@ -613,6 +615,7 @@ func bazaar() -> void:
 			props.sconce(Vector3(s*21.2,0,z-1.2))
 		partition(-24,4,16*s,true,[[-15,7,"ARCADE"],[-4,5,""]],"stucco")
 		for j in 3:
+			if post and s<0: continue # This is now the hospital approach.
 			var u: float = s*(24+j*11)
 			desk(Vector3(u,0,-20.4),7.3,"wood")
 			props.shelves(Vector3(u,0,-22.46),0,7.44,true)
@@ -639,6 +642,7 @@ func bazaar() -> void:
 
 func health() -> void:
 	section(Vector3(0,0,-42),[4,5,6])
+	if post: preload("res://finch/architecture.gd").ward(self)
 	for s in [-1,1]:
 		var lab: bool = s>0
 		var m := "patina" if lab else "tiles"
@@ -652,7 +656,7 @@ func health() -> void:
 		for i in 4:
 			var x: float = s*(17+i*9.8)
 			for z in [-55,-33]:
-				glow(Vector3(x,3.5,z),COOL if i%2 else WARM,3.93,11.,i==1)
+				glow(Vector3(x,3.5,z),COOL if i%2 else WARM,2.03 if post and not lab and z==-33 else 3.93,11.,i==1)
 				if z==-33 and i%2: props.scatter(Vector3(x,0,z),13)
 			var pos := Vector3(x,0,-44)
 			if lab:
@@ -1307,7 +1311,7 @@ func extensions() -> void:
 		var sign_x := -1 if i==14 else 1
 		var x := 68*sign_x
 		section(Vector3(x,0,9),[i])
-		partition(x-14,x+14,44,false,[],"paper")
+		partition(x-14,x+14,44,false,[[-78,4.2,"WEST GARDEN"]] if post and i==14 else [],"paper")
 		partition(x-14,x+14,-24,false,[],"brick")
 		window(Vector3(82*sign_x,0,10),-sign_x*PI/2,68,10)
 		for z in [-17,-4,12,25,38]:

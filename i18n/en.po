@@ -2531,3 +2531,69 @@ msgstr "Steam released   •   Collect your capsule"
 
 msgid "Состояние аппарата изменилось"
 msgstr "The station status has changed"
+
+msgid "Сад Финча   •   Поднимитесь на галерею"
+msgstr "Finch's   •   Go up to the gallery"
+
+msgid "Сорок долларов за пустую клетку. Так и записали. А двенадцать человек теперь плывут домой. Кто-то даже поёт."
+msgstr "Forty dollars for an empty cage. That's what they put down. Twelve people are on their way home now. Someone's even singing."
+
+msgid "У микрофона    ·    %d / 18 с"
+msgstr "At the mic    ·    %d / 18 s"
+
+msgid "Передать фамилии   •   18 с"
+msgstr "Read the names on air   •   18 s"
+
+msgid "На галерее два пути. Назовите жильцов в эфире и прикрывайте микрофон 18 секунд. Или заплатите грузчику 40 $ за тайный вывоз."
+msgstr "Two options on the gallery. Read the tenants' names on air and guard the mic for 18 seconds. Or pay the porter $40 to smuggle them out."
+
+msgid "На обороте — двенадцать фамилий. Порт даст им места, если прочтём в эфир. Только ведь и наши слушают."
+msgstr "Twelve names on the back. The harbor will find them seats if we read them over the air. Our people listen in too, though."
+
+msgid "Премия порта   •   По 35 $ каждому"
+msgstr "Harbor bonus   •   $35 each"
+
+msgid "Тихо. Слышите канарейку? Она каждый раз кашляет в одном и том же месте. У Финча в саду крутится пластинка."
+msgstr "Quiet. Hear that canary? It coughs in exactly the same place every time. There's a record playing in Finch's garden."
+
+msgid "Миссис Дин оставила ключи в доме «Мейсон». За прачечной в зимнем саду Финча до сих пор поёт её канарейка."
+msgstr "Mrs. Dean left her keys at the Mason. Her canary is still singing in Finch's Winter Garden, past the laundry."
+
+msgid "Передать"
+msgstr "Broadcast"
+
+msgid "Оплатить"
+msgstr "Pay"
+
+msgid "Переверните пластинку под часами в саду Финча. В канавке у самой этикетки процарапаны буквы."
+msgstr "Turn over the record under the clock at Finch's. There are letters scratched into the groove beside the label."
+
+msgid "Вывоз без имён   •   40 $"
+msgstr "Off the books   •   $40"
+
+msgid "В эфире   •   Прикройте микрофон"
+msgstr "On air   •   Guard the mic"
+
+msgid "Порт получил список. За двенадцать спасённых охране выдали премию. Теперь за пассажирами послали другой катер."
+msgstr "The harbor got the list. Security earned a bonus for twelve rescues. Now a second launch is after the passengers."
+
+msgid "Их приняли на борт. Уже отдали концы. А у меня на столе лежит приказ на арест. Все двенадцать, в том же порядке."
+msgstr "They're aboard. They've cast off. And there's an arrest warrant on my desk. All twelve names, in the same order."
+
+msgid "Перевернуть пластинку"
+msgstr "Turn the record over"
+
+msgid "Помощь жильцов   •   Аптечка, ЕВА и лечение"
+msgstr "From the tenants   •   First aid kit, EVE and healing"
+
+msgid "Пластинка миссис Дин"
+msgstr "Mrs. Dean's record"
+
+msgid "Зимний сад Финча"
+msgstr "Finch's Winter Garden"
+
+msgid "В манифесте одна пустая клетка. Двенадцать соседей вышли у родных. К утру на стойке оставили посылку для дежурных."
+msgstr "One empty cage on the manifest. Twelve neighbors reunited with family. By morning there was a package for us at the desk."
+
+msgid "Удерживайте площадку у микрофона наверху. Дежурные могут сменять друг друга. Если отойдёте, запись остановится."
+msgstr "Stay close to the microphone upstairs. You can take turns. If everyone steps away, the recording pauses."

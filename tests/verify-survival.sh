@@ -13,7 +13,7 @@ run() {
   if grep -qE 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$logs/$name.log"; then return 1; fi
   if [[ "$name" != import ]]; then grep -q '^PASS' "$logs/$name.log"; fi
 }
-run import godot --headless --import
+run import godot --headless --single-threaded-scene --import
 run catalog python3 tests/catalog.py
 run line9-stock godot --headless --script tests/line9_stock.gd
 run line9 godot --headless --fixed-fps 60 tests/line9.tscn
@@ -22,7 +22,7 @@ for test in mechanics persistence trial; do
   run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
 done
 if [[ -f tests/survival.tscn ]]; then
-  for test in features patrol; do
+  for test in features garden patrol; do
     run "$test" godot --headless --fixed-fps 60 tests/survival.tscn -- "$test"
   done
   if [[ -f tests/party.sh ]]; then run party bash tests/party.sh loss; fi

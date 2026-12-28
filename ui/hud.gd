@@ -286,9 +286,10 @@ func _draw() -> void:
 			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
 	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
-		var action: String = {"gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
+		var action: String = {"finch":"Осмотреть","gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
 			"board":"Укрепить","generator":"Починить","forge":"Улучшить","genes":"Купить","wire":"Прослушать",
 			"file":"Прочесть","parcel":"Взять","desk":"Обслужить","neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
+		if item.op=="finch": action=["Прослушать","Осмотреть","Передать","Оплатить"][item.id]
 		if item.op=="neighbour" and item.id in [2,5,13]: action = "Поговорить"
 		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
 		if item.op=="duty" and item.id%3==0: action = "Взять трубку"
@@ -307,6 +308,7 @@ func _draw() -> void:
 	if game.watch and game.watch.air>0:
 		var id: int=game.watch.radio
 		if id>=30: radio(Defence.TITLES[id-30],Defence.WORDS[id-30])
+		elif id>=26: radio(B.NAMES[0],Defence.Finch.LINES[id-26])
 		elif id>=20: radio(B.NAMES[0],Survival.WIRE[id-20])
 		else: radio("Пост № 4",Survival.ALERT[id])
 	elif chapter.ballot>=0: ballot(chapter)
@@ -640,6 +642,8 @@ func shift(p: Resident,w: Survival) -> void:
 		elif w.site.fault: status=tr("Сбой торговли")+"    ·    "+status
 		elif w.site.flood: status=tr("Затопление")+"    ·    "+status
 	lettering(status,1550,86,20,IVORY,1)
+	if w.site.finch.stage==Defence.Finch.Stage.LIVE:
+		lettering(tr("У микрофона    ·    %d / 18 с")%floori(w.site.finch.elapsed),1550,116,20,LIT,1)
 	if w.phase==Survival.Phase.PREP or game.story.alive_time<cash_until:
 		money(p,1407,211)
 		lettering(tr("АДАМ   %d")%p.gear.adam,1550,290,19,GOLD,1)
@@ -675,9 +679,12 @@ func briefing(p: Resident,w: Survival) -> void:
 
 func archive_notes(ch: Chapter,w: Survival) -> void:
 	var group: int=(dossier_page-1)/2
-	var known: int=[ch.archives,w.site.papers,w.site.reels][group]
-	var text: Array=[B.TAPES,Defence.WORDS,Survival.WIRE][group]
-	lettering(["Дневники Нины","Бумаги с постов","Линия типографии"][group],243,216,25,GOLD,0)
+	var known: int=[ch.archives,w.site.papers,w.site.reels,w.site.finch.heard][group]
+	var text: Array=[B.TAPES,Defence.WORDS,Survival.WIRE,Defence.Finch.LINES][group]
+	lettering(["Дневники Нины","Бумаги с постов","Линия типографии","Зимний сад Финча"][group],243,216,25,GOLD,0)
+	if group==3:
+		var hint:=wrap_words(Prefs.subtitle(Defence.Finch.NOTES[w.site.finch.stage]),1100,20)
+		for k in hint.size(): lettering(hint[k],244,717+24*k,20,GOLD,0,false,true)
 	for j in 4:
 		var i:=4*((dossier_page-1)%2)+j
 		if i>=text.size(): break
@@ -685,4 +692,4 @@ func archive_notes(ch: Chapter,w: Survival) -> void:
 		lettering("%02d"%(i+1),244,y,23,GOLD,0)
 		var rows:=wrap_words(Prefs.subtitle(text[i]) if known & (1<<i) else tr("Запись не найдена"),987,22)
 		for k in rows.size(): lettering(rows[k],327,y+k*28,22,IVORY,0,false,true)
-	lettering("←     %d / 6     →"%dossier_page,800,790,19,GOLD)
+	lettering("←     %d / 7     →"%dossier_page,800,790,19,GOLD)

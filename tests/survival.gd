@@ -45,7 +45,9 @@ func _ready() -> void:
 	g.automated=true
 	await ticks(5)
 	if "capture" in args: await pictures(g)
+	elif "tour" in args: await tour(g)
 	elif "patrol" in args: await patrol(g)
+	elif "garden" in args: await garden_checks(g)
 	elif "features" in args: await features(g)
 	if errors>0: get_tree().quit(1)
 	else: await Audio.shutdown()
@@ -398,3 +400,85 @@ func party(id: int) -> void:
 	if id==2: check(rejoined,"Rejoin occurred")
 	check(seen and max_roster==4 and max_foes>0,"Roster, live combat and final report")
 	if id==0: await ticks(120)
+
+func frame_at(g: Session,at: Vector3,to: Vector3,label: String) -> void:
+	g.me.position=at+Vector3.UP*.04
+	g.me.velocity=Vector3.ZERO
+	point(g.me,to)
+	await ticks(3)
+	await capture(label)
+
+func tour(g: Session) -> void:
+	g.watch.air=0.
+	await frame_at(g,Vector3(-29.5,0,-15.34),Vector3(-33,2.13,-23.9),"clinic")
+	await frame_at(g,Vector3(-48.4,0,45.98),Vector3(-56,2.43,53.35),"garden")
+	await frame_at(g,Vector3(-55.45,0,48.36),Vector3(-56,1.31,50.4),"needle")
+	g.command("use")
+	await frame_at(g,Vector3(-67.4,4,62.24),Vector3(-56,3.8,53.9),"bridge")
+	await frame_at(g,Vector3(-65.04,4,61.91),Vector3(-62.85,5.1,64.22),"mike")
+	await frame_at(g,Vector3(-72,0,-115),Vector3(-72,3.45,-134.1),"precinct")
+	await frame_at(g,Vector3(-72,0,-155),Vector3(-72,3.45,-169.),"press")
+	print("PASS  District captures")
+
+func garden_checks(g: Session) -> void:
+	await ticks(26)
+	var w:=g.watch
+	var p:=g.me
+	var f:=w.site.finch
+	var map:=p.get_world_3d().navigation_map
+	var disc:=Vector3(-56,0,48.2)
+	for pair in [[Vector3(-35,0,41),disc],[Vector3(-78,0,41),disc],[disc,Vector3(-63,4,62.63)],[disc,Vector3(-49,4,62.63)],[disc,Vector3(-56,0,63.26)],[Vector3(-28,0,-14),Vector3(-28,0,-28)],[Vector3(-46,0,-14),Vector3(-46,0,-28)]]:
+		var path:=NavigationServer3D.map_get_path(map,pair[0],pair[1],true)
+		print("Route ",pair," count ",path.size()," bounds ",path[0] if path.size() else null," end ",path[-1] if path.size() else null)
+		check(path.size()>0 and path[-1].distance_to(pair[1])<.56 and path[0].distance_to(pair[0])<.56,"Walkable %s -> %s"%pair)
+	check(FloorPlan.area(disc)==20 and FloorPlan.area(Vector3(-35,0,41))==1,"Garden map position")
+	var approach:=Vector3(0,0,-1.62)
+	check(await access(g,"finch",0,approach) and w.radio==26 and f.heard==1,"Side A starts the new recording")
+	g.command("use")
+	check(f.stage==1,"Double activation does not cut short the voice")
+	await ticks(604)
+	check(await access(g,"finch",1,approach) and w.radio==27 and f.stage==2,"Turn over the record")
+	await ticks(602)
+	var split:=w.pack().duplicate(true)
+	var wallet:=p.bag.money
+	p.bag.money=39
+	check(await access(g,"finch",3,approach) and p.bag.money==39 and f.stage==2,"Fare is checked before smuggling")
+	p.bag.money=wallet
+	g.combat.act(p,"use",2002)
+	check(f.stage==2 and p.bag.money==wallet,"Wrong or delayed intent cannot purchase freight")
+	g.command("use")
+	g.command("use")
+	check(f.stage==5 and p.bag.money==wallet-40 and f.heard==11 and w.radio==29 and p.bag.supplies[0]==3,"Unlisted passage once, shared medical aid")
+	w.unpack(split)
+	p.bag.money=wallet
+	check(await access(g,"finch",2,approach) and f.stage==3 and w.roster.size()==3,"Read the manifest and alert a patrol")
+	await ticks(64)
+	p.position=Defence.Finch.MIKE-Vector3.UP*4
+	await ticks(5)
+	var before:=f.elapsed
+	await ticks(60)
+	check(is_equal_approx(f.elapsed,before) and before>1.,"No radio progress through the gallery floor")
+	var peer:=g.join_player(231,1)
+	peer.position=Defence.Finch.MIKE+Vector3(1,.05,-1.74)
+	p.position=Defence.Finch.MIKE+Vector3(-1,.05,-1.74)
+	await ticks(60)
+	check(absf(f.elapsed-before-1.)<.051,"Two guards do not double the clock")
+	p.position=disc
+	check(SAVE.write(g,"user://finch.sav"),"Mid-broadcast checkpoint")
+	var snap:=SAVE.read("user://finch.sav")
+	var restored:=Survival.new()
+	restored.unpack(snap[8])
+	check(restored.site.finch.stage==3 and is_equal_approx(restored.site.finch.elapsed,f.elapsed),"Radio clock, outcome and log survive F5")
+	var old:=w.site.pack().duplicate(true)
+	old.pop_back()
+	restored.site.unpack(old)
+	check(restored.site.finch.stage==0,"Old S1 post data loads with no prior record")
+	await ticks(980)
+	check(f.stage==4 and f.heard==7 and w.radio==28 and p.bag.money==wallet+35 and peer.bag.money==117,"Relief guard completes broadcast, both players paid once")
+	var late:=Survival.new()
+	late.unpack(bytes_to_var(var_to_bytes(w.pack())))
+	check(late.site.finch.stage==4 and late.radio==28 and late.site.finch.heard==7,"Late join snapshot retains only the played ending")
+	for i in 4:
+		var file: AudioStream=load("res://assets/nina/finch%d.ogg"%i)
+		check(file and absf(file.get_length()-10.)<.04,"Decodable ten-second voice cue %d"%i)
+	g.depart(231)

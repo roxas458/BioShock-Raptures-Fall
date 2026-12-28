@@ -305,7 +305,11 @@ func treat(p: Resident) -> void:
 
 func use(p: Resident,order:=-1) -> void:
 	var item := focus(p)
-	if item.is_empty() or (order>=0 and not item.has("line9")): return
+	if item.is_empty(): return
+	if watch and item.op=="finch":
+		if order==Defence.Finch.REQUEST_BASE+item.id: watch.site.finch.operate(self,p,item.id)
+		return
+	if order>=0 and not item.has("line9"): return
 	if item.has("line9"):
 		level.line9.use(self,p,item,order)
 		return
@@ -473,6 +477,7 @@ func command(action: String,value:=-1) -> void:
 	if action=="use":
 		var target:=focus(me)
 		if target.has("line9"): value=level.line9.intent(self,me,target)
+		elif target.get("op")=="finch": value=Defence.Finch.REQUEST_BASE+target.id
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":
@@ -619,10 +624,12 @@ func _physics_process(dt: float) -> void:
 		if watch and transmission!=watch.transmission and watch.air>0.:
 			transmission=watch.transmission
 			live_wire.stop()
-			if watch.radio in range(20,26) and DisplayServer.get_name()!="headless":
-				live_wire.stream=load("res://assets/nina/wire%d.ogg"%(watch.radio-20))
+			if watch.radio in range(20,30) and DisplayServer.get_name()!="headless":
+				var garden:=watch.radio>=26
+				var take: String="finch%d"%(watch.radio-26) if garden else "wire%d"%(watch.radio-20)
+				live_wire.stream=load("res://assets/nina/%s.ogg"%take)
 				live_wire.volume_db=linear_to_db(maxf(.0001,Prefs.effects))
-				live_wire.play(maxf(0.,8.-watch.air))
+				live_wire.play(maxf(0.,(10. if garden else 8.)-watch.air))
 			else: Audio.play("radio")
 		danger = maxf(0.,danger-dt)
 		for hostile: Splicer in foes.values():
@@ -741,7 +748,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if journal:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
-			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),7 if watch else 8+story.stage)
+			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),8 if watch else 8+story.stage)
 		if e.is_action_pressed("ui_cancel"): journal = false
 		return
 	if e.is_action_pressed("ui_cancel"):

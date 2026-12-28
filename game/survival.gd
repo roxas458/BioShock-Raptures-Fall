@@ -255,6 +255,11 @@ func objective(from: Vector3) -> Vector3:
 	if phase==Phase.FIGHT and left<=3: return site.last_hostile
 	if site.blackout: return Defence.GENERATOR+Vector3.UP
 	if site.fault: return DESK+Vector3.UP
+	if site.finch.stage==Defence.Finch.Stage.LIVE: return Defence.Finch.MIKE+Vector3.UP
+	if from.z>44. and from.x< -30.:
+		if site.finch.stage in [0,1]: return Defence.Finch.DISC+Vector3.UP
+		if site.finch.stage==2:
+			return (Defence.Finch.MIKE if from.x< -56. else Defence.Finch.CARRIER)+Vector3.UP
 	if phase==Phase.PREP and packages==1: return CLINIC+Vector3.UP
 	if packages==2: return DESK+Vector3.UP
 	if phase==Phase.PREP:
