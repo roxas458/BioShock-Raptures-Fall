@@ -17,6 +17,14 @@ var me: Resident
 var uid := 1
 var next_enemy := 1
 var story := Chapter.new()
+var watch: Survival
+var archive := false
+var counter := 0
+var live_wire: AudioStreamPlayer
+var transmission := -1
+var participant := 0
+var assignments := {}
+var team := MatchRules.Team.WATCH
 var combat := Combat.new(self)
 var effects := Effects.new()
 var hud: Control
@@ -59,9 +67,20 @@ var heard := -1
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	uid = multiplayer.get_unique_id()
+	if not archive:
+		watch = Survival.new()
+		watch.begin()
+		live_wire=AudioStreamPlayer.new()
+		live_wire.process_mode=Node.PROCESS_MODE_PAUSABLE
+		add_child(live_wire)
+		if mode=="client": watch.air=0.
 	if not saved_game.is_empty():
 		story.unpack(saved_game[1])
-	elif mode!="client":
+		if watch:
+			watch.unpack(saved_game[8])
+			assignments=saved_game[9]
+			watch.ready_bits=0
+	elif mode!="client" and not watch:
 		story.begin()
 		story.opening = INTRO_SECONDS
 	Rig.prepare_cast()
@@ -91,7 +110,7 @@ func _ready() -> void:
 	if mode=="host":
 		multiplayer.peer_disconnected.connect(depart)
 	if mode=="client":
-		arrive.rpc_id(1)
+		arrive.rpc_id(1,Prefs.seat_id)
 	else:
 		join_player(uid,0)
 		if not saved_game.is_empty():
@@ -109,24 +128,41 @@ func join_player(id: int,slot: int) -> Resident:
 	players[id] = p
 	p.position = story.checkpoint+OFFSET[slot]
 	p.bag.money += mini(story.stage,15)*2
+	if watch and mode!="client": watch.loadout(p)
 	add_child(p)
-	if mode=="host" and not waiting.has(slot):
+	if mode=="host" and not watch and not waiting.has(slot):
 		for issued: int in Chapter.ISSUE:
 			if issued<=story.stage: story.issue(p,issued)
 	if p.local: me = p
 	elif mode=="host" and waiting.has(slot):
 		RECORD.restore_resident(p,waiting[slot])
+		if watch and watch.phase==Survival.Phase.PREP and p.life!=Resident.Life.ALIVE:
+			p.revive(true,story.checkpoint+OFFSET[p.slot])
 		waiting.erase(slot)
 	return p
 
 @rpc("any_peer","call_remote","reliable")
-func arrive() -> void:
+func arrive(seat: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode!="host" or players.has(id) or players.size()>=Prefs.capacity: return
 	var free_slots := [1,2,3]
 	for p: Resident in players.values(): free_slots.erase(p.slot)
-	join_player(id,free_slots[0])
-	notify(0,"Боец 0%d подключился",(free_slots[0]+1))
+	var picked: int = free_slots[0]
+	if watch:
+		for slot: int in free_slots:
+			if not waiting.has(slot):
+				picked=slot
+				break
+		if seat>0 and assignments.has(seat) and assignments[seat] in free_slots:
+			picked=assignments[seat]
+		var returning: bool=seat>0 and assignments.get(seat)==picked
+		var prior: Variant = assignments.find_key(picked)
+		if prior!=null: assignments.erase(prior)
+		if seat>0 and not assignments.has(seat): assignments[seat]=picked
+		if waiting.has(picked) and not returning:
+			waiting.erase(picked)
+	join_player(id,picked)
+	notify(0,"Боец 0%d подключился",picked+1)
 
 func depart(id: int) -> void:
 	if not players.has(id): return
@@ -134,6 +170,7 @@ func depart(id: int) -> void:
 	combat.drop(p,false)
 	if mode=="host": waiting[p.slot] = p.report().duplicate(true)
 	story.votes[p.slot] = -1
+	if watch: watch.ready_bits &= ~(1<<p.slot)
 	signals.erase(p.slot)
 	players.erase(id)
 	p.queue_free()
@@ -157,17 +194,35 @@ func ray(a: Vector3,b: Vector3,mask: int) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,mask))
 
 func reward(id: int,kind: int) -> void:
-	if not players.has(id): return
 	story.kills += 1
+	if watch: watch.payment(self,id,kind)
+
+func deal_damage(target: Node,amount: int,attacker: int,drop_id: int) -> void:
+	var harm: int = watch.rules.damage(attacker,target.team,amount) if watch else amount
+	if harm<=0: return
+	if target is Resident: target.damage(harm,players.size()==1)
+	elif target is Splicer: target.hurt(harm,drop_id)
+
 func attack(foe: Splicer,p: Resident,from: Vector3) -> void:
-	var cue: String = ["pipe","revolver","pipe","flame","smg"][foe.kind]
+	if not ray(from,p.eye(),1|8|32).is_empty(): return
+	var cue: String = ["pipe","revolver","pipe","flame","blast","gate","pipe","smg","rifle"][foe.kind]
+	var harm: int=Splicer.HARM[foe.kind]
+	if watch:
+		harm=roundi(harm*watch.rules.threat(watch.wave))
+		if foe.kind==Splicer.Kind.NITRO or (foe.kind==Splicer.Kind.RIGGER and foe.special<=0.):
+			if foe.kind==Splicer.Kind.RIGGER: foe.vulnerable=2.8
+			foe.special=5.1
+			watch.site.warn(p.position,1.65,harm+9,3.8)
+			fx("latch",from)
+			return
 	fx(cue,from,p.eye(),-foe.eid)
 	if p.invulnerable<=0:
-		p.damage(Splicer.HARM[foe.kind],players.size()==1)
+		deal_damage(p,harm,foe.team,-foe.eid)
 		fx("pain",p.position+Vector3.UP)
 
 func available(i: int) -> bool:
 	var item: Dictionary = level.things[i]
+	if watch and not watch.site.available(self,item.op,item.id): return false
 	match item.op:
 		"story":
 			if item.id%100!=story.stage or story.ballot>=0: return false
@@ -185,7 +240,7 @@ func focus(p: Resident) -> Dictionary:
 	for friend: Resident in players.values():
 		if friend==p or friend.life!=Resident.Life.DOWN: continue
 		var pt := friend.position+Vector3.UP*.74
-		if pt.distance_to(p.eye())<2.8 and ray(p.eye(),pt,1).is_empty():
+		if pt.distance_to(p.eye())<2.8 and ray(p.eye(),pt,1|32).is_empty():
 			return {"op":"revive","title":tr("Поднять бойца 0%d") % (friend.slot+1),"id":friend.uid}
 	var origin := p.eye()
 	var facing := p.direction()
@@ -249,6 +304,19 @@ func treat(p: Resident) -> void:
 func use(p: Resident) -> void:
 	var item := focus(p)
 	if item.is_empty(): return
+	if watch:
+		if item.op in ["shop","forge","genes"]:
+			if watch.site.fault or watch.site.blackout:
+				notify(p.uid,"Сеть торговли недоступна")
+				return
+			var page := ["shop","forge","genes"].find(item.op)
+			p.store=page
+			if p.uid==uid: open_shop(page)
+			else: open_shop.rpc_id(p.uid,page)
+			return
+		if item.op not in ["station","case","revive","take","tape","cache"]:
+			watch.site.operate(self,p,item.op,item.id)
+			return
 	match item.op:
 		"station": level.register_station(p,item.id)
 		"neighbour": Chapter.LOCAL_CASES.use(self,p,item.id)
@@ -256,6 +324,7 @@ func use(p: Resident) -> void:
 		"case": loot(p,item)
 		"revive":
 			players[item.id].revive(false)
+			if watch: watch.stats[p.slot][1]+=1
 			notify(0,"Боец вернулся в строй")
 			fx("action",p.eye())
 		"take":
@@ -267,7 +336,7 @@ func use(p: Resident) -> void:
 			fx("coin",item.p)
 			notify(p.uid,"Собрано   •   %s",item.title)
 		"tape":
-			if story.talk>0 or story.ballot>=0 or story.dispatch_timer>0.:
+			if story.talk>0 or story.ballot>=0 or story.dispatch_timer>0. or (watch and watch.air>0):
 				notify(p.uid,"Дождитесь конца разговора")
 				return
 			story.archives |= 1<<item.id
@@ -292,12 +361,16 @@ func use(p: Resident) -> void:
 			else: open_shop.rpc_id(p.uid)
 
 func buy(p: Resident,index: int) -> void:
-	if focus(p).get("op","")!="shop": return
-	var old := p.bag.money
-	var msg := p.bag.buy(index)
-	if old!=p.bag.money:
+	var current: String = focus(p).get("op","")
+	var page := ["shop","forge","genes"].find(current)
+	if page<0 or index<0 or index>=8: return
+	if watch and (watch.site.fault or watch.site.blackout): return
+	if page!=p.store: return
+	var old := p.bag.money+p.gear.adam
+	var msg := p.gear.buy(p,page,index) if watch else p.bag.buy(index)
+	if old!=p.bag.money+p.gear.adam:
 		fx("coin",p.eye())
-		notify(p.uid,msg,Arsenal.GOODS[index])
+		notify(p.uid,msg,Depot.PRODUCTS[page][index])
 	elif not msg.is_empty():
 		notify(p.uid,msg)
 
@@ -312,7 +385,8 @@ func play_record(index: int) -> void:
 		recorder.play()
 
 @rpc("authority","call_remote","reliable")
-func open_shop() -> void:
+func open_shop(page:=0) -> void:
+	counter=page
 	if not me or me.life!=Resident.Life.ALIVE: return
 	shop = true
 	paused = false
@@ -351,9 +425,14 @@ func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
 		if p.rig: p.rig.kick = 1.
 		if cue in Arsenal.SFX:
 			shots += 1
+			var kick: float=Arsenal.KICK[p.weapon]
+			if watch:
+				if p.gear.upgrades[p.weapon]&4: kick*=.65
+				if p.buttons&Resident.InputFlag.AIM: kick*=.72
+				p.drift=clampf(p.drift+kick*randf_range(-.34,.34),-.054,.054)
+			p.recoil = minf(.13,p.recoil+kick)
 			if p.local:
 				p.view.recoil = 1.
-				p.recoil = minf(.13,p.recoil+Arsenal.KICK[p.weapon])
 				if hit: p.hit_mark = .2
 		elif p.local: p.view.casting = 1.
 
@@ -380,6 +459,9 @@ func sync_signals(data: Dictionary) -> void:
 
 func command(action: String,value:=-1) -> void:
 	if me==null or story.opening>0: return
+	if action=="power" and watch and not me.gear.has_gene(value):
+		show_info("Плазмид не куплен")
+		return
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":
@@ -402,7 +484,7 @@ func steer(move: Vector2,flags: int,yaw: float,pitch: float) -> void:
 	var p: Resident = players[id]
 	p.last_input = 0
 	p.move = move.limit_length(1.)
-	p.buttons = flags&7
+	p.buttons = flags&15
 	p.aim(yaw,pitch)
 
 func broadcast() -> void:
@@ -414,7 +496,7 @@ func broadcast() -> void:
 	for b: RigidBody3D in level.crates: boxes.append(b.transform)
 	sent_frames += 1
 	# A complete checkpoint per packet also serves late joiners. Discard old ticks on receipt.
-	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken,signals,posts.aim])
+	var packets := Replication.encode([residents,enemies,boxes,story.pack(),level.opened,level.taken,signals,posts.aim,watch.pack() if watch else []])
 	for dest: int in players:
 		if dest==uid: continue
 		for i in packets.size():
@@ -424,7 +506,8 @@ func broadcast() -> void:
 func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 	if mode!="client": return
 	var rows := stream.accept(frame,index,count,packet)
-	if rows.size()!=8: return
+	if rows.size()!=9: return
+	if watch and rows[8].size()==27: watch.unpack(rows[8])
 	posts.aim = rows[7]
 	sync_signals(rows[6])
 	latest = frame
@@ -461,6 +544,7 @@ func inputs() -> void:
 	me.move = Input.get_vector("west","east","north","south")
 	if Input.is_action_pressed("run"): me.buttons |= Resident.InputFlag.RUN
 	if Input.is_action_pressed("duck"): me.buttons |= Resident.InputFlag.DUCK
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): me.buttons |= Resident.InputFlag.AIM
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and me.weapon==2: me.buttons |= Resident.InputFlag.TRIGGER
 
 func _physics_process(dt: float) -> void:
@@ -499,7 +583,7 @@ func _physics_process(dt: float) -> void:
 			if p.life==Resident.Life.DOWN and (p.timer<=0 or players.size()==1):
 				p.life = Resident.Life.DEAD
 				p.timer = 4
-			if p.life==Resident.Life.DEAD and p.timer<=0:
+			if p.life==Resident.Life.DEAD and p.timer<=0 and not watch:
 				p.revive(true,story.checkpoint+OFFSET[p.slot])
 			if p.buttons&Resident.InputFlag.TRIGGER and p.weapon==2: combat.act(p,"fire",-1)
 		combat.physics(dt)
@@ -509,22 +593,32 @@ func _physics_process(dt: float) -> void:
 				f.queue_free()
 				foes.erase(f.eid)
 		posts.think(self,dt)
-		story.update(dt,self)
+		if watch: watch.update(dt,self)
+		else: story.update(dt,self)
 	net_timer -= dt
 	if mode!="solo" and net_timer<=0:
 		net_timer = 1./30.
 		if mode=="host" and players.size()>1: broadcast()
 		if mode=="client" and me:
-			steer.rpc_id(1,me.move,me.buttons,me.rotation.y,me.pitch)
 			var connection := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
-			if connection: ping = roundi(connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+			if connection and connection.get_state()==ENetPacketPeer.STATE_CONNECTED:
+				steer.rpc_id(1,me.move,me.buttons,me.rotation.y,me.pitch)
+				ping = roundi(connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	if me:
+		if watch and transmission!=watch.transmission and watch.air>0.:
+			transmission=watch.transmission
+			live_wire.stop()
+			if watch.radio in range(20,26) and DisplayServer.get_name()!="headless":
+				live_wire.stream=load("res://assets/nina/wire%d.ogg"%(watch.radio-20))
+				live_wire.volume_db=linear_to_db(maxf(.0001,Prefs.effects))
+				live_wire.play(maxf(0.,8.-watch.air))
+			else: Audio.play("radio")
 		danger = maxf(0.,danger-dt)
 		for hostile: Splicer in foes.values():
-			if hostile.hp>0 and hostile.focused and hostile.position.distance_to(me.position)<20.:
+			if hostile.hp>0 and not hostile.guarding and hostile.focused and hostile.position.distance_to(me.position)<20.:
 				danger = 3.8
 				break
-		Audio.score(dt,danger>0,story.talk>0 or tape_time>0 or story.dispatch_timer>0,me.position.z)
+		Audio.score(dt,danger>0,story.talk>0 or tape_time>0 or story.dispatch_timer>0 or (watch and watch.air>0),me.position.z)
 		if DisplayServer.get_name()!="headless":
 			var lower := false
 			if danger<=0 and me.delay<=0. and me.view.precision<.01:
@@ -535,7 +629,7 @@ func _physics_process(dt: float) -> void:
 						break
 			me.view.rotation.x = move_toward(me.view.rotation.x,-.74 if lower else 0.,dt*3.4)
 		# Live traffic preempts tape without losing the recording position.
-		var interrupt := story.talk>0 or story.ballot>=0 or story.dispatch_timer>0.
+		var interrupt := story.talk>0 or story.ballot>=0 or story.dispatch_timer>0. or (watch and watch.air>0.)
 		if tape_time>0 and recorder.stream_paused!=interrupt: recorder.stream_paused = interrupt
 		if story.stage in [Chapter.Stage.MONTAGE,Chapter.Stage.PATCH] and not interrupt:
 			listen_at_desk(dt)
@@ -551,7 +645,7 @@ func _physics_process(dt: float) -> void:
 		for f: Splicer in foes.values(): f.visual(dt,mode=="client")
 		posts.display(self,dt)
 	level.update_location(story)
-	if story.talk<=0 and story.ballot<0 and story.dispatch_timer<=0: tape_time = maxf(0.,tape_time-dt)
+	if story.talk<=0 and story.ballot<0 and story.dispatch_timer<=0 and (not watch or watch.air<=0.): tape_time = maxf(0.,tape_time-dt)
 	info_time = maxf(0.,info_time-dt)
 	hud.queue_redraw()
 
@@ -591,6 +685,9 @@ var saving := false
 
 func save_shift() -> void:
 	if saving or not me or mode=="client": return
+	if watch and watch.phase!=Survival.Phase.PREP:
+		show_info("F5    Сохранить в перерыве между волнами")
+		return
 	if paused: close_panel()
 	saving = true
 	var card: CanvasLayer
@@ -613,6 +710,9 @@ func save_shift() -> void:
 
 func _input(e: InputEvent) -> void:
 	if saving: return
+	if watch and not paused and not shop and not journal and e is InputEventKey and e.pressed and not e.echo and (e.keycode==KEY_G or e.physical_keycode==KEY_G):
+		command("ready")
+		return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode!="client" and not shop and story.opening<=0:
 		save_shift()
 		return
@@ -630,7 +730,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if journal:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
-			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),8+story.stage)
+			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),7 if watch else 8+story.stage)
 		if e.is_action_pressed("ui_cancel"): journal = false
 		return
 	if e.is_action_pressed("ui_cancel"):
@@ -653,14 +753,14 @@ func _input(e: InputEvent) -> void:
 		match e.button_index:
 			MOUSE_BUTTON_LEFT: command("fire")
 			MOUSE_BUTTON_RIGHT: command("cast")
-			MOUSE_BUTTON_WHEEL_UP: command("weapon",posmod(me.weapon-1,5))
-			MOUSE_BUTTON_WHEEL_DOWN: command("weapon",(me.weapon+1)%5)
+			MOUSE_BUTTON_WHEEL_UP: command("weapon",me.gear.next(me.weapon,-1) if watch else posmod(me.weapon-1,5))
+			MOUSE_BUTTON_WHEEL_DOWN: command("weapon",me.gear.next(me.weapon,1) if watch else (me.weapon+1)%5)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		for key: String in ["use","reload","med","inject","jump"]:
 			if e.is_action_pressed(key): command(key)
 		if e.physical_keycode==KEY_T or e.keycode==KEY_T: command("treat")
 		if e.physical_keycode==KEY_B or e.keycode==KEY_B: command("signal")
-		if e.is_action_pressed("next_power"): command("power",(me.ability+1)%3)
+		if e.is_action_pressed("next_power"): command("power",me.gear.next(me.ability,1,true) if watch else (me.ability+1)%3)
 		for i in 5:
 			if e.is_action_pressed("weapon"+str(i+1)): command("weapon",i)
 		for i in 3:

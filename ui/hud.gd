@@ -137,6 +137,8 @@ func equipment(p: Resident) -> void:
 	var rounds := "%d - %d" % [p.bag.ammo[w],p.bag.supplies[w+1]] if w>0 else "∞"
 	lettering(rounds if p.reload_time<=0 else "Перезарядка",149,767,32,ink,0)
 	lettering(Arsenal.AMMO[w],149,797,23,ink,0)
+	if game.watch and p.gear.charges>0 and w>0:
+		lettering(tr("Бронебойные" if p.gear.ammo_kind==1 else "Зажигательные")+"   ×%d"%p.gear.charges,149,830,18,LIT,0)
 	if w>0 and p.bag.ammo[w]==0 and p.reload_time<=0:
 		lettering("R    Перезарядить" if p.bag.supplies[w+1]>0 else "Нет патронов",800,514,21,LIT)
 
@@ -187,7 +189,7 @@ func signal_marker(p: Resident, point: Vector3, slot: int, remaining: float, dow
 	lettering(tr("%d м")%ceili(dist),anchor.x,anchor.y+34,16,color)
 
 func target_marker(p: Resident) -> void:
-	var target: Vector3 = game.story.objective(p.position)
+	var target: Vector3 = game.watch.objective(p.position) if game.watch else game.story.objective(p.position)
 	if target==Vector3.INF or target.distance_to(p.eye())<3.12: return
 	var v := p.camera.to_local(target)
 	var dest := p.camera.unproject_position(target) if v.z<-.01 else Vector2(1470 if v.x>=0 else 130,440)
@@ -229,22 +231,26 @@ func _draw() -> void:
 		var hurt := p.life==Resident.Life.DOWN
 		lettering("ВЫ РАНЕНЫ" if hurt else "ВЫ ПОГИБЛИ",800,376,61,LIT,.5,true)
 		flourish(800,416,239)
+		if game.watch and not hurt:
+			lettering("Ожидайте окончания волны",800,482,30)
+			return
 		lettering("Позовите товарища. Чтобы поднять вас, ему нужно нажать E." if hurt else "Возвращение к контрольной точке",800,482,30)
 		lettering(str(ceili(p.timer)),800,563,52,GOLD)
 		return
 	meter(Vector2(92,134),p.eve/100.,p.bag.supplies[1],Color("264d90"),false)
 	meter(Vector2(112,93),p.hp/100.,p.bag.supplies[0],Color("a03b24"),true)
-	if chapter.stage!=last_stage and chapter.talk<=0:
+	if game.watch: shift(p,game.watch)
+	elif chapter.stage!=last_stage and chapter.talk<=0:
 		goal_until = chapter.alive_time+6.
 		last_stage = chapter.stage
-	if chapter.alive_time<goal_until and chapter.talk<=0:
+	if not game.watch and chapter.alive_time<goal_until and chapter.talk<=0:
 		var goal := tr(chapter.goal())
 		if chapter.stage in Chapter.PAIR: goal += "   %d / 2"%int(chapter.evidence>0)
 		lettering(goal,1519,94,21,IVORY,1)
 	if cash!=p.bag.money:
 		if cash!=-1: cash_until = chapter.alive_time+3.
 		cash = p.bag.money
-	if chapter.alive_time<cash_until: money(p,1382,211)
+	if not game.watch and chapter.alive_time<cash_until: money(p,1382,211)
 	if game.info_time>0: lettering(game.info,1486,175,20,IVORY,1)
 	if game.mode!="solo":
 		var ping := tr("Хост") if game.mode=="host" else tr("%d мс") % game.ping
@@ -263,14 +269,26 @@ func _draw() -> void:
 	equipment(p)
 	if Prefs.guide and chapter.talk<=0: target_marker(p)
 	reticle(p)
+	var strip:=56.
 	for f: Splicer in game.foes.values():
-		if f.kind==4 and f.hp>0 and f.position.distance_to(p.position)<35:
+		if game.watch and f.heavy() and f.hp>0 and f.position.distance_to(p.position)<33.:
+			var title:=tr("Бурильщик" if f.kind==4 else "Клепальщик")
+			var tint:=LIT if f.guarding else (Color("78e8fa") if f.vulnerable>0. else Color("da5a39"))
+			if f.guarding: title+="   ·   "+tr("Держите дистанцию")
+			elif f.vulnerable>0.: title+="   ·   "+tr("Уязвим")
+			lettering(title,800,strip,21,tint)
+			draw_rect(Rect2(630,strip+12,340,6),INK)
+			draw_rect(Rect2(630,strip+12,340.*f.hp/f.limit,6),tint)
+			strip+=48.
+		elif not game.watch and f.kind==4 and f.hp>0 and f.position.distance_to(p.position)<35:
 			lettering("Броня под давлением" if f.shield else "Бен Бек",800,56,22,LIT)
 			draw_rect(Rect2(630,71,340,6),INK)
 			draw_rect(Rect2(630,71,340.*f.hp/f.limit,6),Color("5af4ed" if f.shield else "c13423"))
 	var item: Dictionary = game.focus(p)
 	if not item.is_empty() and chapter.ballot<0 and (item.op!="story" or chapter.talk<=0):
-		var action: String = {"neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
+		var action: String = {"gate":"Открыть","trap":"Взвести","press":"Печатать","panel":"Взломать",
+			"board":"Укрепить","generator":"Починить","forge":"Улучшить","genes":"Купить","wire":"Прослушать",
+			"file":"Прочесть","parcel":"Взять","desk":"Обслужить","neighbour":"Осмотреть","station":"Привязать смену","duty":"Осмотреть","help":"Отдать аптечку","cache":"Открыть","case":"Обыскать","take":"Взять","shop":"Купить","revive":"Помочь","story":"Осмотреть","tape":"Прослушать"}[item.op]
 		if item.op=="neighbour" and item.id in [2,5,13]: action = "Поговорить"
 		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
 		if item.op=="duty" and item.id%3==0: action = "Взять трубку"
@@ -286,7 +304,12 @@ func _draw() -> void:
 			lettering(hint,x+10,361,20,IVORY,0)
 	elif game.mode!="solo" and p.bag.supplies[0]>0 and game.patient(p):
 		lettering("T    Перевязать товарища",800,564,22,GOLD)
-	if chapter.ballot>=0: ballot(chapter)
+	if game.watch and game.watch.air>0:
+		var id: int=game.watch.radio
+		if id>=30: radio(Defence.TITLES[id-30],Defence.WORDS[id-30])
+		elif id>=20: radio(B.NAMES[0],Survival.WIRE[id-20])
+		else: radio("Пост № 4",Survival.ALERT[id])
+	elif chapter.ballot>=0: ballot(chapter)
 	elif game.tape_time>0 and chapter.talk<=0 and chapter.dispatch_timer<=0: radio(B.NAMES[0],Chapter.TAPES[game.tape_id])
 	elif chapter.talk>0:
 		var part := chapter.current()
@@ -311,6 +334,9 @@ func pause_screen() -> void:
 
 func finale(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.84))
+	if game.watch:
+		report(game.watch)
+		return
 	lettering("1960   ·   ВОСТОРГ",800,121,25,GOLD,.5,true)
 	lettering(B.ENDING[ch.outcome],800,226,60,IVORY,.5,true)
 	flourish(800,268,274)
@@ -336,28 +362,41 @@ func storefront(p: Resident) -> void:
 		rim.append(dst.position+dst.size*uv[-1])
 	draw_polygon(rim,PackedColorArray([Color.WHITE]),uv,VENDOR)
 	var index: int = mini(game.menu_index,7)
+	var page: int=game.counter
+	var balance:=p.gear.adam if page==2 else p.bag.money
 	for i in 9:
 		var y := 160+i*69
 		var on: bool = i==game.menu_index and i<8
 		var box := Rect2(99,y-30,411,60)
 		slot_frame(box,on)
 		gear(Vector2(145,y),25,Color("674332"))
-		if i<Arsenal.GOODS.size():
-			var c := MILK if p.bag.money>=Arsenal.PRICE[i] and p.bag.supplies[i]<Arsenal.CAP[i] else Color("aa9987")
-			token(Vector2(145,y),i,22.)
-			lettering(Arsenal.GOODS[i],181,y+7,18,c,0)
-			lettering(str(Arsenal.PRICE[i]),481,y+8,24,c,1)
+		if i<8:
+			var owned:=p.gear.stock(p,page,i)
+			var c := MILK if balance>=Depot.PRICES[page][i] and owned.x<owned.y else Color("aa9987")
+			token(Vector2(145,y),icon(page,i),22.)
+			lettering(Depot.PRODUCTS[page][i],181,y+7,18,c,0)
+			lettering(str(Depot.PRICES[page][i]),481,y+8,24,c,1)
 	draw_texture_rect(METAL,Rect2(584,330,522,99),false,Color("706443"))
 	draw_rect(Rect2(584,330,522,99),BRONZE,false,1.5)
-	token(Vector2(657,380),index,46.)
+	token(Vector2(657,380),icon(page,index),46.)
+	var owned:=p.gear.stock(p,page,index)
 	lettering("У ВАС ЕСТЬ",937,371,22)
-	lettering("%d / %d" % [p.bag.supplies[index],Arsenal.CAP[index]],937,407,34,MILK)
-	var rows := wrap_words(tr(Arsenal.DETAILS[index]),494,24)
+	lettering("%d / %d" % [owned.x,owned.y],937,407,34,MILK)
+	var rows := wrap_words(tr(Depot.DETAILS[page][index]),494,24)
 	for i in rows.size(): lettering(rows[i],596,464+i*30,24,MILK,0)
 	if game.info_time>0: lettering(game.info,845,623,21,LIT)
 	lettering("Enter   /   Щелчок мышью     •     Купить",845,677,18,GOLD)
 	marquee("ЗАКРЫТЬ",838,791,30,LIT if game.menu_index==8 else MILK)
-	money(p,1371,362)
+	if page==2:
+		plaque(Rect2(1300,337,215,66),INK)
+		lettering(tr("АДАМ   %d")%balance,1407,380,27,LIT)
+	else: money(p,1371,362)
+	if page==1: lettering(Arsenal.NAMES[p.weapon],1390,449,23,IVORY)
+
+func icon(page: int,index: int) -> int:
+	if page==1: return [3,4,5,6,6,6,2,4][index]
+	if page==2: return 8 if index<4 else 1
+	return index
 
 func panel_input(e: InputEvent) -> void:
 	var accept := false
@@ -471,21 +510,26 @@ func prologue(remaining: float) -> void:
 func dossier(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color("030608bb"))
 	plaque(Rect2(144,54,1312,778),Color("0b191bfa"))
-	lettering(B.CHAPTERS[mini(ch.stage/7,7)],240,132,39,LIT,0,true)
+	lettering("МАРТ 1959   ·   ЧЕТВЁРТЫЙ ПОСТ" if game.watch else B.CHAPTERS[mini(ch.stage/7,7)],240,132,39,LIT,0,true)
 	lettering("Tab     /     ←   →",1366,129,20,GOLD,1)
 	draw_line(Vector2(237,159),Vector2(1363,159),BRONZE,1.)
+	if game.watch and dossier_page>0:
+		archive_notes(ch,game.watch)
+		return
 	if dossier_page==0:
 		var p: Resident = game.me
 		lettering(B.NAMES[10+p.slot],241,223,31,GOLD,0)
 		money(p,693,193)
-		var desc := wrap_words(tr(B.BIO[p.slot]),630,22)
-		for j in desc.size(): lettering(desc[j],241,266+j*30,22,MILK,0)
-		lettering("ТЕКУЩАЯ ЗАДАЧА",241,409,23,GOLD,0,true)
-		var goals := wrap_words(tr(ch.goal()),621,23)
-		for j in goals.size(): lettering(goals[j],241,450+j*29,23,MILK,0)
-		var start := maxi(0,ch.choices.size()-ch.choices.count(-1)-3)
-		for j in range(start,start+3):
-			if ch.choices[j]>=0: lettering("✓   "+tr(B.OPTIONS[2*j+ch.choices[j]]),242,535+(j-start)*36,22,GOLD,0)
+		if game.watch: briefing(p,game.watch)
+		else:
+			var desc := wrap_words(tr(B.BIO[p.slot]),630,22)
+			for j in desc.size(): lettering(desc[j],241,266+j*30,22,MILK,0)
+			lettering("ТЕКУЩАЯ ЗАДАЧА",241,409,23,GOLD,0,true)
+			var goals := wrap_words(tr(ch.goal()),621,23)
+			for j in goals.size(): lettering(goals[j],241,450+j*29,23,MILK,0)
+			var start := maxi(0,ch.choices.size()-ch.choices.count(-1)-3)
+			for j in range(start,start+3):
+				if ch.choices[j]>=0: lettering("✓   "+tr(B.OPTIONS[2*j+ch.choices[j]]),242,535+(j-start)*36,22,GOLD,0)
 		lettering(tr("Тайники   %d / %d")%[ch.collected,Meridian.CACHE.size()],242,673,21,IVORY,0)
 		lettering("Дела смены и записи    →",242,766,22,GOLD,0)
 		var origin := Vector2(1153,638)
@@ -505,7 +549,7 @@ func dossier(ch: Chapter) -> void:
 			var loc := origin+Vector2(spot.x,spot.z)*2.52
 			draw_arc(loc,9.,0.,TAU,24,SIGNAL_INK[slot],2.,true)
 			lettering(str(slot+1),loc.x,loc.y+4,13,SIGNAL_INK[slot])
-		var aim := ch.objective(p.position)
+		var aim: Vector3 = game.watch.objective(p.position) if game.watch else ch.objective(p.position)
 		if aim!=Vector3.INF:
 			var nav := p.get_world_3d().navigation_map
 			if NavigationServer3D.map_get_iteration_id(nav)>0:
@@ -514,6 +558,15 @@ func dossier(ch: Chapter) -> void:
 				for step in path: line.append(origin+Vector2(step.x,step.z)*2.52)
 				if line.size()>1: draw_polyline(line,Color(LIT,.74),1.7,true)
 			diamond(origin+Vector2(aim.x,aim.z)*2.52,9,LIT)
+		if game.watch:
+			for i in 3:
+				for place: Vector3 in [Defence.FORGES,Defence.GENES,Defence.GATES][i]:
+					diamond(origin+Vector2(place.x,place.z)*2.52,5,[Color("79f6dc"),Color("fa8c73"),IVORY][i])
+			lettering("Мастерская",242,714,19,Color("79f6dc"),0)
+			lettering("Генетика",431,714,19,Color("fa8c73"),0)
+			lettering("Гермодверь",625,714,19,IVORY,0)
+			lettering("Вы и отряд    •    Цель отмечена золотом",1150,795,18,IVORY)
+			return
 		for i in Chapter.DUTIES.size():
 			if ch.pending(i):
 				var call: Vector3 = Chapter.DUTIES[i]
@@ -566,3 +619,70 @@ func dossier(ch: Chapter) -> void:
 			for j in rows.size(): lettering(rows[j],468,y+29*j,22,IVORY,0,false,true)
 			y += 47+rows.size()*29
 		lettering("←    %d / %d    →"%[idx+1,ch.stage],800,776,21,GOLD)
+
+func shift(p: Resident,w: Survival) -> void:
+	var total:=str(w.rules.total) if w.rules.total else "∞"
+	var wave:=w.wave+1 if w.phase==Survival.Phase.PREP else w.wave
+	lettering(tr("Волна %d / %s")%[wave,total],1550,50,24,LIT,1)
+	var status: String
+	if w.phase==Survival.Phase.PREP:
+		var n:=0
+		for unit: Resident in game.players.values(): n+=int(bool(w.ready_bits & (1<<unit.slot)))
+		status=tr("G    Снять готовность" if w.ready_bits & (1<<p.slot) else "G    Готов к волне")
+		status+="    %d / %d"%[n,game.players.size()]
+		if w.timer>0.: status+="    ·    %d"%ceili(w.timer)
+	elif w.phase==Survival.Phase.EXIT:
+		status=tr("Причал № 9    ·    %d с")%ceili(w.timer)
+		if w.hold>0: status+="    %d / 3"%floori(w.hold)
+	else:
+		status=tr(Survival.TYPES[w.kind])+"    ·    "+tr("Осталось %d")%w.left
+		if w.site.blackout: status=tr("Нет питания")+"    ·    "+status
+		elif w.site.fault: status=tr("Сбой торговли")+"    ·    "+status
+		elif w.site.flood: status=tr("Затопление")+"    ·    "+status
+	lettering(status,1550,86,20,IVORY,1)
+	if w.phase==Survival.Phase.PREP or game.story.alive_time<cash_until:
+		money(p,1407,211)
+		lettering(tr("АДАМ   %d")%p.gear.adam,1550,290,19,GOLD,1)
+
+func report(w: Survival) -> void:
+	lettering("МАРТ 1959   ·   ЧЕТВЁРТЫЙ ПОСТ",800,114,25,GOLD,.5,true)
+	lettering("СМЕНА ЭВАКУИРОВАНА" if w.win else "СВЯЗЬ ПОТЕРЯНА",800,209,59,IVORY,.5,true)
+	flourish(800,248,274)
+	lettering(tr(MatchRules.LEVELS[w.rules.difficulty])+"   ·   "+tr("Волна %d")%w.wave+"   ·   %02d:%02d   ·   "%[floori(w.time/60.),int(w.time)%60]+tr("Защитники   %d")%w.bosses,800,305,23,LIT)
+	for j in 4: lettering(["Победы","Помощь","Доход, $","Падения"][j],660+j*185,380,21,GOLD)
+	for i in 4:
+		if not w.seats & (1<<i): continue
+		lettering(B.NAMES[10+i],353,426+i*49,24,SIGNAL_INK[i],0)
+		for j in 4: lettering(str(w.stats[i][j]),660+j*185,426+i*49,23,IVORY)
+	choice("В ГЛАВНОЕ МЕНЮ",686,true)
+
+func briefing(p: Resident,w: Survival) -> void:
+	var prompt: String
+	if w.phase==Survival.Phase.EXIT: prompt="На девятом причале соберитесь вместе и удерживайте площадку три секунды."
+	elif w.site.blackout: prompt="Верните питание у генератора на нижнем этаже гостиницы."
+	elif w.site.fault: prompt="Замените реле на стойке гостиницы. Тогда автоматы заработают."
+	elif w.phase==Survival.Phase.FIGHT: prompt="Держите проходы. Жёлтые огни означают, что защитник ещё не видит в вас угрозу."
+	elif w.packages==1: prompt="По просьбе фельдшера заберите лекарства из больницы."
+	elif w.packages==2: prompt="Доставьте лекарства на стойку отеля"
+	else: prompt="Осмотрите отель. Купите оружие или плазмид. Когда смена соберётся, каждый нажимает G."
+	var lines:=wrap_words(tr(prompt),612,23)
+	for i in lines.size(): lettering(lines[i],242,275+i*30,23,MILK,0)
+	lettering("ВЕЧЕРНИЙ ВЫПУСК",242,404,24,GOLD,0,true)
+	var copy:=wrap_words(tr("С выхода к типографии сняли оцепление. Найдите письмо у станка и запись в архиве участка, чтобы исправить тираж." if not w.site.printed else "Исправленный выпуск разошёлся по городу."),612,22)
+	for i in copy.size(): lettering(copy[i],242,446+i*29,22,IVORY,0)
+	lettering(tr("АДАМ   %d")%p.gear.adam+"     ·     "+tr("Оружие   %d / 5")%String.num_uint64(p.gear.weapons,2).count("1"),242,580,22,LIT,0)
+	if game.mode!="client": lettering("F5    Сохранить в перерыве между волнами",242,627,20,GOLD,0)
+
+func archive_notes(ch: Chapter,w: Survival) -> void:
+	var group: int=(dossier_page-1)/2
+	var known: int=[ch.archives,w.site.papers,w.site.reels][group]
+	var text: Array=[B.TAPES,Defence.WORDS,Survival.WIRE][group]
+	lettering(["Дневники Нины","Бумаги с постов","Линия типографии"][group],243,216,25,GOLD,0)
+	for j in 4:
+		var i:=4*((dossier_page-1)%2)+j
+		if i>=text.size(): break
+		var y:=273+122*j
+		lettering("%02d"%(i+1),244,y,23,GOLD,0)
+		var rows:=wrap_words(Prefs.subtitle(text[i]) if known & (1<<i) else tr("Запись не найдена"),987,22)
+		for k in rows.size(): lettering(rows[k],327,y+k*28,22,IVORY,0,false,true)
+	lettering("←     %d / 6     →"%dossier_page,800,790,19,GOLD)

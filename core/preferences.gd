@@ -6,6 +6,10 @@ var music := .68
 var effects := .86
 var ambience := .8
 var capacity := 4
+var seat_id := 0
+var difficulty := 1
+var duration := 1
+var friendly := false
 var tags := true
 var invert := false
 var guide := true
@@ -41,6 +45,7 @@ func _ready() -> void:
 		InputMap.action_add_event(action, event)
 	var data := ConfigFile.new()
 	if data.load(FILE) == OK:
+		seat_id = int(data.get_value("net","seat",0))
 		sensitivity = clampf(data.get_value("play","sensitivity",sensitivity),0.0005,0.008)
 		fov = clampf(data.get_value("play","fov",fov),60,100)
 		volume = clampf(data.get_value("play","volume",volume),0,1)
@@ -57,6 +62,9 @@ func _ready() -> void:
 		for key: String in GRAPHICS.slice(3): set(key,bool(data.get_value("video",key,true)))
 	TranslationServer.set_locale(language)
 	apply()
+	if seat_id<=0:
+		seat_id = randi_range(1,2147483646)
+		save()
 
 func apply() -> void:
 	AudioServer.set_bus_volume_db(0,linear_to_db(maxf(volume,0.00001)))
@@ -69,6 +77,7 @@ func apply() -> void:
 
 func save() -> void:
 	var data := ConfigFile.new()
+	data.set_value("net","seat",seat_id)
 	for key: String in ["sensitivity","volume","fov","fullscreen","language","subs","music","effects","ambience","invert"]:
 		data.set_value("play",key,get(key))
 	for key: String in GRAPHICS: data.set_value("video",key,get(key))

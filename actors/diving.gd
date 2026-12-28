@@ -1,0 +1,272 @@
+extends Node3D
+const D=preload("res://world/deco.gd")
+const AX=Vector3(PI/2,0,0)
+var ports: Array[MeshInstance3D]=[]
+var bit: Node3D
+var child: Rig
+var visor: OmniLight3D
+var rotor: Node3D
+var time:=0.
+var escaped:=0.
+var escape:=Vector3.INF
+var last_state:=-1
+var insects: Node3D
+var frost: Node3D
+
+func build(f: Splicer) -> void:
+	var r:=f.rig
+	if f.heavy(): suit(r,f.kind==4)
+	elif f.kind==7:
+		r.visible=false
+		rotor=D.pivot(self,Vector3.UP*1.35)
+		D.ball(rotor,Vector3.ZERO,Vector3(.68,.46,.74),"patina")
+		D.disc(rotor,Vector3(0,.01,-.33),.16,.19,"brass",AX)
+		D.ball(rotor,Vector3(0,.01,-.438),Vector3(.26,.26,.081),"alarm")
+		D.disc(rotor,Vector3.UP*.28,.061,.24,"steel")
+		bit=D.pivot(rotor,Vector3.UP*.4)
+		for j in 3:
+			var n:=D.pivot(bit,Vector3.ZERO,j*TAU/3.)
+			D.box(n,Vector3(.37,0,0),Vector3(.76,.028,.102),"brass",Vector3(.18,0,0))
+		for k in [-1,1]:
+			D.disc(rotor,Vector3(k*.24,-.18,-.21),.056,.61,"iron",AX)
+		D.contact(self,Vector3.ZERO,Vector2(.94,.94))
+	elif f.kind==5:
+		var hand:=r.attach(15)
+		for j in 3:
+			D.disc(hand,Vector3(.051*(j-1),-.14,0),.029,.274,"red")
+			D.disc(hand,Vector3(.051*(j-1),-.14,0),.033,.087,"coal")
+		D.ball(hand,Vector3(0,.03,0),Vector3.ONE*.065,"flame")
+	elif f.kind==6:
+		r.scale=Vector3(1.25,1.06,1.25)
+		var chest:=r.attach(1)
+		for j in 5: D.box(chest,Vector3(0,.295-j*.069,-.145),Vector3(.425,.072,.16),"patina")
+		for side in [-1,1]: D.ball(chest,Vector3(.239*side,.283,0),Vector3(.22,.235,.31),"iron")
+
+# Rigid gear is batched per joint, never across bones. Portholes and drill
+# remain independent so their materials and angles can follow the fight.
+func suit(r: Rig,ram: bool) -> void:
+	var body:=r.attach(1)
+	r.scale=Vector3(1.43,1.14,1.48)
+	D.ball(body,Vector3(0,.068,.04),Vector3(.79,.96,.72),"hide")
+	D.ball(body,Vector3(0,.175,-.06),Vector3(.864,.78,.743),"patina")
+	D.disc(body,Vector3(0,-.057,0),.391,.095,"iron")
+	D.disc(body,Vector3(0,-.016,0),.397,.017,"steel")
+	for j in 17:
+		var a:=TAU*j/17.
+		D.ball(body,Vector3(.395*sin(a),-.063,.395*cos(a)),Vector3.ONE*.027,"gilt")
+	D.box(body,Vector3(0,-.08,-.403),Vector3(.135,.095,.023),"brass")
+	D.box(body,Vector3(0,-.08,-.421),Vector3(.098,.053,.024),"iron")
+	var helmet:=D.pivot(body,Vector3(0,.5,-.221))
+	D.ball(helmet,Vector3.ZERO,Vector3(.697,.732,.765),"iron" if ram else "patina")
+	for j in 4:
+		D.disc(helmet,Vector3(0,-.154-j*.034,.024),.374+j*.007,.029,"steel" if j==1 else ("gilt" if j==3 else "iron"))
+	for side in [-1,1]:
+		var shoulder:=r.attach(10 if side<0 else 13)
+		var upper:=D.pivot(shoulder,Vector3(side*.131,0,0))
+		D.ball(upper,Vector3(.048*side,-.053,0),Vector3(.453,.54,.508),"hide")
+		D.ball(upper,Vector3(.056*side,.06,0),Vector3(.491,.38,.536),"patina")
+		D.disc(upper,Vector3(side*.056,-.014,0),.26,.051,"steel")
+		D.disc(upper,Vector3(.063*side,.019,0),.251,.027,"brass")
+		for j in 5: D.disc(upper,Vector3(.044*side,-.097-j*.061,0),.182-j*.009,.046,"iron" if j%2==0 else "hide")
+		for j in 11:
+			var a:=j*TAU/11.
+			D.ball(upper,Vector3(side*.056+.259*sin(a),-.014,.259*cos(a)),Vector3.ONE*.029,"brass")
+		var sleeve:=r.attach(11 if side<0 else 14)
+		D.ball(sleeve,Vector3(.071*side,0.,0),Vector3(.341,.275,.322),"patina")
+		D.ball(sleeve,Vector3(.075*side,-.122,0),Vector3(.302,.484,.369),"hide")
+		for j in 4: D.disc(sleeve,Vector3(.056*side,-.198-j*.034,0),.156,.027,"steel" if j in [0,3] else "iron")
+		D.ball(sleeve,Vector3(.047*side,-.37,0),Vector3(.231,.34,.233),"hide")
+		for j in 4:
+			D.ball(sleeve,Vector3(.015*side,-.477,.051*j-.083),Vector3(.098,.184,.073),"iron")
+		var leg:=r.attach(4 if side<0 else 7)
+		D.ball(leg,Vector3(.023*side,-.18,0),Vector3(.334,.708,.377),"hide")
+		for j in 5:
+			D.disc(leg,Vector3(.015*side,-.102-.067*j,0),.17-j*.005,.052,"hide" if j!=2 else "iron")
+		var shin:=r.attach(5 if side<0 else 8)
+		D.ball(shin,Vector3(0,-.19,0),Vector3(.323,.59,.357),"hide")
+		D.ball(shin,Vector3(0,-.005,-.107),Vector3(.276,.291,.205),"patina")
+		for j in 4: D.disc(shin,Vector3(0,-.126-.06*j,0),.159,.042,"steel" if not j else "iron")
+		var boot:=r.attach(6 if side<0 else 9)
+		D.ball(boot,Vector3(0,.032,-.054),Vector3(.364,.287,.516),"iron")
+		D.ball(boot,Vector3(0,-.004,-.189),Vector3(.352,.218,.36),"patina")
+		D.ball(boot,Vector3(0,-.072,-.084),Vector3(.393,.122,.592),"iron")
+		D.disc(boot,Vector3(0,.114,0),.177,.049,"steel")
+		for node in [shoulder,sleeve,leg,shin,boot]: D.batch(node)
+		D.disc(body,Vector3(.183*side,.324,.349),.152,.966,"patina")
+		D.ball(body,Vector3(.183*side,.812,.349),Vector3(.305,.264,.307),"iron")
+		for y in [-.103,.24,.709]: D.disc(body,Vector3(.183*side,y,.349),.166,.049,"steel")
+		var path:=Curve3D.new()
+		path.add_point(Vector3(.19*side,.824,.34),Vector3.ZERO,Vector3(.039*side,.284,0))
+		path.add_point(Vector3(.516*side,.48,.074),Vector3(.024*side,.37,.11),Vector3(-.021*side,-.14,-.12))
+		path.add_point(Vector3(.273*side,.316,-.32),Vector3(.142*side,.017,.024))
+		for j in 32:
+			var d:=path.get_baked_length()/32.
+			D.rod(body,path.sample_baked(j*d),path.sample_baked((j+1)*d),.042 if j%2 else .037,"coal" if j%2 else "iron")
+		D.disc(helmet,Vector3(.368*side,.027,0),.089,.172,"gilt",Vector3(0,0,PI/2))
+		D.disc(helmet,Vector3(.451*side,.027,0),.064,.042,"iron",Vector3(0,0,PI/2))
+	# Three protective rails, with a brass collar and a cross brace.
+	for ring in [-1,0,1]:
+		for j in 23:
+			var a:float=TAU*j/23.
+			var b:float=TAU*(j+1)/23.
+			var rot:=Basis(Vector3.UP,ring*.91) if ring else Basis(Vector3.FORWARD,PI*.5)
+			D.rod(helmet,rot*Vector3(0,.435*sin(a),.455*cos(a)),rot*Vector3(0,.435*sin(b),.455*cos(b)),.014,"steel")
+	var mounts: Array[Node3D]=[]
+	var points: Array=[Vector2(0,.91),Vector2(.6,.58),Vector2(-.6,.58),Vector2(0,.34),Vector2(-.41,-.184),Vector2(.41,-.184),Vector2(1.09,.22),Vector2(-1.09,.22)]
+	if not ram: points=[Vector2(0,.49),Vector2(.45,-.08),Vector2(-.45,-.08)]
+	for angle: Vector2 in points:
+		var n:=D.pivot(helmet,Vector3.ZERO,angle.x)
+		n.rotation.x=angle.y
+		D.disc(n,Vector3.FORWARD*.36,.086,.084,"iron",AX)
+		D.disc(n,Vector3.FORWARD*.401,.078,.018,"gilt",AX)
+		D.disc(n,Vector3.FORWARD*.413,.069,.018,"coal",AX)
+		mounts.append(n)
+	D.batch(body)
+	for n in mounts: ports.append(D.ball(n,Vector3.FORWARD*.42,Vector3(.12,.12,.038),"bulb"))
+	visor=D.lamp(helmet,Vector3(0,.078,-.601),"f5dd42",.41,1.1)
+	visor.light_specular=0.
+	var hand:=r.attach(15)
+	bit=D.pivot(hand,Vector3(.054,-.082,0))
+	if ram:
+		D.disc(bit,Vector3.UP*.021,.186,.23,"iron")
+		D.disc(bit,Vector3.DOWN*.054,.203,.053,"brass")
+		D.draw(bit,Vector3.DOWN*.491,Vector3(.36,.88,.36),"iron","cone",Vector3(PI,0,0))
+		D.batch(bit)
+		var blade:=SurfaceTool.new()
+		blade.begin(Mesh.PRIMITIVE_TRIANGLES)
+		blade.set_material(D.material("steel"))
+		for j in 193:
+			var u:=j/192.
+			var a:=u*TAU*4.25
+			var radius:=(1.-u)*.173
+			for k in 3:
+				var breadth: float=[-.018,.064*(1.-u)+.01,-.018][k]
+				blade.add_vertex(Vector3(cos(a)*(radius+breadth),-.1-u*.807-k*.027,sin(a)*(radius+breadth)))
+			if j:
+				for k in 2:
+					var v:=j*3+k
+					for i in [v-3,v-2,v,v,v-2,v+1]: blade.add_index(i)
+		blade.generate_normals()
+		var spiral:=MeshInstance3D.new()
+		spiral.mesh=blade.commit()
+		bit.add_child(spiral)
+	else:
+		D.box(bit,Vector3.DOWN*.144,Vector3(.23,.36,.25),"steel")
+		D.disc(bit,Vector3.DOWN*.42,.083,.73,"iron")
+		for j in 4: D.disc(bit,Vector3.DOWN*(.36+j*.1),.093,.035,"brass")
+		for j in 7: D.disc(bit,Vector3(.11,-.19,.048*j-.11),.027,.276,"gilt")
+		D.batch(bit)
+	sister()
+
+func sister() -> void:
+	child=Rig.new()
+	add_child(child)
+	child.build(8,false,true)
+	child.scale=Vector3(.695,.673,.695)
+	child.position=Vector3(1.36,0,-.56)
+	child.bones.set_bone_pose_scale(3,Vector3(1.43,1.34,1.42))
+	var dress:=child.attach(0)
+	D.disc(dress,Vector3.UP*.066,.19,.075,"wine")
+	D.disc(dress,Vector3.UP*.037,.194,.015,"ivory")
+	for side in [-1,1]:
+		D.ball(dress,Vector3(.071*side,.074,.164),Vector3(.167,.107,.099),"rose")
+		D.ball(child.neck,Vector3(.121*side,.025,.073),Vector3(.134,.162,.126),"3a231b")
+		D.draw(child.neck,Vector3(.106*side,.148,.019),Vector3(.121,.06,.054),"wine","ball",Vector3(0,0,.51*side))
+		var collar:=child.attach(1)
+		D.draw(collar,Vector3(.072*side,.326,-.137),Vector3(.147,.104,.045),"ivory","ball",Vector3(0,0,.21*side))
+		var sleeve:=child.attach(10 if side<0 else 13)
+		D.ball(sleeve,Vector3(0,-.057,0),Vector3(.185,.222,.189),"822b34")
+		D.disc(sleeve,Vector3.DOWN*.134,.077,.022,"ivory")
+		var foot:=child.attach(6 if side<0 else 9)
+		D.ball(foot,Vector3(0,-.058,-.064),Vector3(.118,.108,.237),"bf967a")
+		for j in 5:
+			D.ball(foot,Vector3((j-2)*.021*side,-.08,-.18+.007*j),Vector3(.034-j*.002,.047,.061-j*.004),"bf967a")
+		D.batch(foot)
+	for e in child.eyes:
+		var iris:=D.ball(e,Vector3(0,0,-.015),Vector3(.03,.022,.01),"bulb")
+		var glow:=D.material("bulb").duplicate() as StandardMaterial3D
+		glow.albedo_color=Color("ffbb3c")
+		glow.emission=Color("ff8b18")
+		glow.emission_energy_multiplier=3.1
+		iris.material_override=glow
+	var hand_l:=child.attach(12)
+	D.disc(hand_l,Vector3.DOWN*.037,.048,.495,"brass")
+	D.disc(hand_l,Vector3.DOWN*.07,.05,.22,"alarm")
+	D.disc(hand_l,Vector3.UP*.223,.051,.041,"iron")
+	D.rod(hand_l,Vector3.DOWN*.257,Vector3.DOWN*.59,.008,"steel")
+
+func animate(f: Splicer,dt: float) -> void:
+	time+=dt
+	if f.swarm>0 and not insects:
+		insects=D.pivot(self,Vector3.UP*1.32)
+		for j in 17:
+			D.ball(insects,Vector3(.51*sin(j*2.7),.48*cos(j*2.31),.47*cos(j*2.7)),Vector3(.059,.034,.04),"ochre")
+	if insects:
+		insects.visible=f.swarm>0
+		insects.rotation.y=time*6.3
+	if f.freezing>0 and not frost:
+		frost=D.pivot(self)
+		for k in 8:
+			var a:=k*TAU/8.
+			D.draw(frost,Vector3(.26*sin(a),.49,.22*cos(a)),Vector3(.226,1.19+.44*sin(3.*a),.204),"89cded","cone",Vector3(.16*cos(a),0,-.17*sin(a)))
+	if frost: frost.visible=f.freezing>0
+	if rotor:
+		bit.rotation.y+=dt*31.
+		rotor.position.y=1.34+.096*sin(time*4.)-minf(1.19,f.tomb*3.4)
+		rotor.rotation.z=.13*sin(time*2.7)+minf(f.tomb,1.65)
+	if not child: return
+	var state:=0 if f.guarding else (2 if f.vulnerable>0. else 1)
+	if last_state!=state:
+		last_state=state
+		visor.light_color=Color(["ffe62f","ff3219","70dbff"][state])
+		var glow:=D.material(["bulb","alarm","arc"][state]).duplicate() as StandardMaterial3D
+		glow.emission=visor.light_color
+		glow.albedo_color=visor.light_color
+		glow.emission_energy_multiplier=3.1
+		for lens in ports: lens.material_override=glow
+	if f.kind==4: bit.rotation.y+=dt*(2. if f.guarding else 16.)
+	if f.guarding:
+		child.pose(dt,f.speed*1.39,false,false,-1,-.28+.18*sin(time*.95))
+		child.rotation.y=.27*sin(time*1.34)
+		child.rotate_joint(10,.47+.092*sin(time*1.8),0.,-.18)
+		child.rotate_joint(11,.99,0.,-.21)
+		child.rotate_joint(13,.31,0.,.26)
+	else:
+		if escape==Vector3.INF:
+			# Detach from the attacker's movement and run away on level ground.
+			var start:=child.global_position
+			var way:=f.global_basis.z
+			var hit: Dictionary=f.get_parent().ray(start+Vector3.UP,start+Vector3.UP+way*5.7,1|32)
+			var dist:=5.6 if hit.is_empty() else maxf(0.,start.distance_to(hit.position)-.72)
+			escape=start+dist*way
+			child.top_level=true
+			child.global_position=start
+			child.rotation.y=f.rotation.y+PI
+			child.scale=Vector3(.695,.673,.695)
+		escaped+=dt
+		var walking:=child.global_position.distance_to(escape)>.12
+		if walking:
+			var dest:=child.global_position.move_toward(escape,dt*3.1)
+			var floor_hit: Dictionary=f.get_parent().ray(dest+Vector3.UP*.5,dest-Vector3.UP*.6,1)
+			if not floor_hit.is_empty(): child.global_position=floor_hit.position
+			else: escape=child.global_position
+		child.pose(dt,3.1 if walking else 0.,not walking,false,-1)
+		child.visible=escaped<2.8
+	if f.hp<=0: visor.light_energy=0.
+
+func brace(f: Splicer) -> void:
+	if not child: return
+	var r:=f.rig
+	var charge:=1. if f.vulnerable>1.84 or f.kind==8 and not f.guarding else 0.
+	var swing:=sin(r.step)*r.swing
+	for j in 2:
+		var side:=1. if j else -1.
+		var leg:=4+j*3
+		var arm:=10+j*3
+		r.bones.set_bone_pose_position(leg,Vector3(.169*side,-.012,0.))
+		r.bones.set_bone_pose_position(arm,Vector3(.296*side,.281,.003))
+		r.rotate_joint(leg,swing*side*.78+.23,0.,.104*side)
+		r.rotate_joint(leg+1,-.38-maxf(0.,cos(r.step)*side)*r.swing*.62)
+		r.rotate_joint(leg+2,.16,side*.11,-.1*side)
+		r.rotate_joint(arm,.22+(.58*charge if j else 0.)-swing*side*.36+.29*r.kick,0.,.44*side)
+		r.rotate_joint(arm+1,(.91 if j else .38)+r.kick*.24,0.,-.54*side)

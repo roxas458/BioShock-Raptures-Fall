@@ -16,6 +16,35 @@ var gait := 0.0
 var swap := 0.0
 var precision := 0.
 var drum: Node3D
+var part_set: Node3D
+var parts:=-1
+var fitted:=-1
+
+func fittings(mask: int) -> void:
+	if fitted==selected and mask==parts: return
+	fitted=selected
+	parts=mask
+	if is_instance_valid(part_set): part_set.queue_free()
+	if selected<1 or mask==0: return
+	part_set=D.pivot(gun)
+	var reach: float=[0.,.391,.62,.795,.871][selected]
+	var barrels:=2 if selected==3 else 1
+	for j in barrels:
+		var x: float=(j*2-1)*.032 if barrels==2 else 0.
+		for k in (mask&3):
+			D.disc(part_set,Vector3(x,.083,-reach+.085+.028*k),.039,.014,"brass",AXIS)
+		if mask&4:
+			D.disc(part_set,Vector3(x,.083,-reach-.027),.045,.082,"iron",AXIS)
+			for k in 4:
+				D.disc(part_set,Vector3(x,.083,-reach-k*.021),.048,.009,"steel",AXIS)
+			D.disc(part_set,Vector3(x,.083,-reach-.069),.032,.005,"coal",AXIS)
+	if mask&8:
+		D.disc(part_set,Vector3(0,.075,.05),.031,.016,"brass",AXIS)
+		for j in 6:
+			D.box(part_set,Vector3(.022*sin(j*TAU/6),.075+.022*cos(j*TAU/6),.06),Vector3(.005,.005,.006),"coal")
+	for part: MeshInstance3D in part_set.get_children():
+		part.layers=5
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func weapon_mesh(root: Node3D,id: int) -> Node3D:
 	var g := D.pivot(root)
@@ -132,7 +161,7 @@ var palm: MeshInstance3D
 var veins: ShaderMaterial
 var aura: OmniLight3D
 var raised := 0.
-const TINT := [Color("365aff"),Color("ff4d13"),Color("b636ff")]
+const TINT := [Color("365aff"),Color("ff4d13"),Color("b636ff"),Color("7be5fc"),Color("fdbe33")]
 
 func hand(side: int) -> Node3D:
 	var pivot := D.pivot(self)
@@ -184,10 +213,20 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 	swap = maxf(0,swap-dt*1.4)
 	gait += dt*(1.8+speed*2.86)
 	var cycle := .0 if loading<=0 else sin(PI*loading/Arsenal.RELOAD[id])
-	var sway := minf(speed*.005,.03)
+	var sway := minf(speed*.005,.03)*(1.-precision*.8)
+	var slide:=sin(PI*smoothstep(.04,.77,cycle))
 	var kick := sin(recoil*2.12)
 	right.position = Vector3(.337+sin(gait)*sway-.098*cycle,-.273+cos(gait*2)*sway*.56-.14*cycle-swap,-.548+kick*.061)
 	right.rotation = Vector3(.13*kick-.35*cycle-swap,.175,-.91*cycle)
+	if id==2:
+		right.rotation.z+=cycle*.42
+		right.position.x+=slide*.061
+	elif id==3:
+		right.rotation.y+=.19*cycle
+		right.position.y+=.034*cycle*cos(4.*TAU*loading/Arsenal.RELOAD[3])
+	elif id==4:
+		right.rotation.z+=cycle*.72
+		right.position.z+=.082*slide
 	if drum:
 		drum.position.x = -.089*cycle
 		drum.rotation.z = TAU*cycle+kick*.96

@@ -5,6 +5,8 @@ var immediate := DisplayServer.get_name()=="headless"
 var ticket: CanvasLayer
 var screen: Node
 var connecting := false
+var archive := false
+var connect_port:=Events.PORT
 var connect_deadline := 0
 var peer: ENetMultiplayerPeer
 
@@ -43,7 +45,7 @@ func start(mode: String, address: String) -> void:
 	if mode in ["resume","resume_host"]:
 		const SAVE = preload("res://game/record.gd")
 		data = SAVE.read(SAVE.SLOT if mode=="resume" else SAVE.TEAM)
-		if data.is_empty():
+		if data.is_empty() or (not archive and data.size()!=10):
 			home("Не удалось прочитать сохранение")
 			return
 		if mode=="resume":
@@ -54,7 +56,7 @@ func start(mode: String, address: String) -> void:
 		enter(mode)
 		return
 	peer = ENetMultiplayerPeer.new()
-	var result := peer.create_server(Events.PORT,Prefs.capacity-1) if mode=="host" else peer.create_client(address,Events.PORT)
+	var result := peer.create_server(Events.PORT,Prefs.capacity-1) if mode=="host" else peer.create_client(address,connect_port)
 	if result!=OK:
 		home(tr("Не удалось открыть UDP %d. Код %d") % [Events.PORT,result])
 		return
@@ -90,6 +92,7 @@ func enter(mode: String,data: Array=[]) -> void:
 	switch("res://game/session.tscn")
 	screen.saved_game = data
 	screen.mode = mode
+	screen.archive = archive
 	add_child(screen)
 	if cover:
 		await RenderingServer.frame_post_draw

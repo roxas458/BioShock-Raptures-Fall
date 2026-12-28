@@ -72,6 +72,7 @@ func _ready() -> void:
 			t[0] += 33*signi(t[0])
 		if t[1]<-60 and t[1]>-103 and absi(t[0])>30 and absi(t[0])<59:
 			t[0] += 25*signi(t[0])
+		if t[0]<-46 and t[0]>-101 and t[1]<-94 and t[1]>-186: t[0]-=54
 		landmark(t)
 
 	for link: Array in LINKS:

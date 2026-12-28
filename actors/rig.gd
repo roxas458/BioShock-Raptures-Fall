@@ -85,15 +85,17 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 	bones.reset_bone_poses()
 	var body := MeshInstance3D.new()
 	bones.add_child(body)
+	var little:=civilian and index==8
 	var formal := civilian and index in [0,4,8]
 	var clothes: ArrayMesh = DRESS if formal else (JACKET if civilian or (enemy and index in [1,3]) else SUIT)
-	body.mesh = Portrait.character(clothes,identity,shape,enemy or (civilian and index in [2,3,6]),formal)
+	body.mesh = Portrait.character(clothes,identity,shape,enemy or (civilian and index in [2,3,6]),formal and not little)
 	body.skeleton = NodePath("..")
 	body.scale = Vector3.ONE
 	body.skin = bones.create_skin_from_rest_transforms()
 	var shade: String = SUITS[actor]
 	if enemy and serial%3!=0: shade = SUITS[4+(identity+serial%3)%10]
-	if civilian: shade = ["89424e","c7cab4","6b4f39","284051","1f6965","5b5248","736b47"][index%7]
+	if little: shade="c44550"
+	elif civilian: shade = ["89424e","c7cab4","6b4f39","284051","1f6965","5b5248","736b47"][index%7]
 	var coat := D.fabric("denim_fabric_04",shade)
 	var face := StandardMaterial3D.new()
 	face.vertex_color_use_as_albedo = true
@@ -102,6 +104,10 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 	var layers := {"face":face,"coat":coat,"pants":D.fabric("denim_fabric_04","373736"),
 		"leather":D.fabric("fabric_leather_01","512f20"),"shirt":D.material("ivory"),
 		"band":D.material("wine" if enemy else ("ivory" if civilian else "blue"))}
+	if little:
+		face.albedo_color=Color("dfbea3")
+		layers.leather=D.material("bc9179")
+		layers.pants=layers.leather
 	for j in clothes.get_surface_count():
 		body.set_surface_override_material(j,layers[clothes.surface_get_name(j)])
 	var chest := attach(1)
@@ -111,6 +117,7 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 		D.ball(chest,Vector3(.201*s,.28,0),Vector3(.155,.146,.17),shade)
 	var metal := "steel" if hostile else "gilt"
 	for s in [-1,1]:
+		if little: continue
 		if formal:
 			for bead in 7:
 				var t := bead/6.
@@ -123,7 +130,8 @@ func build(index: int, enemy: bool, bystander:=false, serial:=0) -> void:
 		for y in range(3):
 			D.ball(chest,Vector3(.047*s,.012+y*.073,-.147),Vector3.ONE*.016,metal)
 	D.box(belt,Vector3(0,.081,-.149),Vector3(.089,.058,.022),metal)
-	if formal:
+	if little: pass
+	elif formal:
 		D.disc(chest,Vector3(0,.199,-.184),.022,.012,"brass",Vector3(PI/2,0,0))
 		D.ball(chest,Vector3(.109,.246,-.15),Vector3(.083,.064,.051),"rose" if index==0 else "sea")
 		scale = Vector3(.94,.944,.94)

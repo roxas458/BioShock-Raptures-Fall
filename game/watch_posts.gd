@@ -47,8 +47,14 @@ static func policy(ch: Chapter) -> int:
 	if ch.stage<=Chapter.Stage.OFFLINE or ch.choices[2]<0: return 1
 	return 2+ch.choices[2]
 
+func state_for(s: Node) -> int:
+	if not s.watch: return policy(s.story)
+	if s.watch.phase!=Survival.Phase.FIGHT and s.watch.phase!=Survival.Phase.EXIT: return 0
+	if s.watch.site.blackout: return 1
+	return 2 if s.watch.site.hacked else 3
+
 func display(s: Node,dt: float) -> void:
-	var state := policy(s.story)
+	var state := state_for(s)
 	var changed: bool = active!=state or hits!=s.story.disabled
 	active = state
 	hits = s.story.disabled
@@ -73,7 +79,7 @@ func display(s: Node,dt: float) -> void:
 		rotor.rotation.x = lerpf(rotor.rotation.x, -1.32 if broken else tilt,minf(dt*6.,1.))
 
 func think(s: Node,dt: float) -> void:
-	var state := policy(s.story)
+	var state := state_for(s)
 	if state<2 or s.story.stage==Chapter.Stage.WON: return
 	var hostile := state==3
 	for i in POINTS.size():
@@ -88,7 +94,7 @@ func think(s: Node,dt: float) -> void:
 		var end := Vector3.ZERO
 		var lock_id := 0
 		for victim: Node3D in (s.players.values() if hostile else s.foes.values()):
-			if victim.hp<=0: continue
+			if victim.hp<=0 or (victim is Splicer and victim.guarding): continue
 			var to: Vector3 = victim.eye() if hostile else victim.position+Vector3.UP*1.28
 			var d := at.distance_squared_to(to)
 			if d>best or (hostile and victim.lean>.75 and d>36.): continue
@@ -106,6 +112,6 @@ func think(s: Node,dt: float) -> void:
 			cooldown[i] = 1.62
 			if hostile:
 				var p: Resident = s.players[lock_id]
-				p.damage(5,s.players.size()==1)
+				s.deal_damage(p,5,MatchRules.Team.MACHINES,0)
 			else:
 				s.foes[-lock_id].hurt(19,s.uid)

@@ -69,14 +69,21 @@ static func material(key: String) -> StandardMaterial3D:
 	library[key] = m
 	return m
 
+# Static dressing is authored with the same helpers as dynamic actors. Store
+# local transforms until batch() instead of entering thousands of disposable
+# MeshInstance3Ds into the renderer. Real pivots can still move before batching.
+class Layout extends Node3D:
+	var pieces: Array = []
+
 static func pivot(root: Node3D,p:=Vector3.ZERO, yaw:=0.0) -> Node3D:
-	var n := Node3D.new()
+	var n := Layout.new() if root is Layout else Node3D.new()
+	if n is Layout: n.pieces = root.pieces
 	root.add_child(n)
 	n.position = p
 	n.rotation.y = yaw
 	return n
 
-static func draw(root: Node3D,p: Vector3,d: Vector3,col: String,kind: String,ang:=Vector3.ZERO) -> MeshInstance3D:
+static func draw(root: Node3D,p: Vector3,d: Vector3,col: String,kind: String,ang:=Vector3.ZERO,orient:=Quaternion.IDENTITY) -> MeshInstance3D:
 	var key := kind+":"+col
 	if not models.has(key):
 		var geo: PrimitiveMesh
@@ -96,10 +103,15 @@ static func draw(root: Node3D,p: Vector3,d: Vector3,col: String,kind: String,ang
 				geo = s
 		geo.material = material(col)
 		models[key] = geo
+	var basis := Basis.from_euler(ang) if orient==Quaternion.IDENTITY else Basis(orient)
+	var placement := Transform3D(basis.scaled_local(d),p)
+	if root is Layout:
+		root.pieces.append([root,placement,models[key]])
+		return null
 	var n := MeshInstance3D.new()
 	n.mesh = models[key]
+	n.transform = placement
 	root.add_child(n)
-	n.transform = Transform3D(Basis.from_euler(ang).scaled_local(d),p)
 	return n
 
 static func box(root: Node3D,p: Vector3,d: Vector3,col: String,ang:=Vector3.ZERO) -> MeshInstance3D:
@@ -112,9 +124,7 @@ static func disc(root: Node3D,p: Vector3,r: float,h: float,col: String,ang:=Vect
 	return draw(root,p,Vector3(2*r,h,2*r),col,"tube",ang)
 
 static func rod(root: Node3D,a: Vector3,b: Vector3,r: float,col: String) -> MeshInstance3D:
-	var n := disc(root,(a+b)*.5,r,a.distance_to(b),col)
-	n.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
-	return n
+	return draw(root,(a+b)*.5,Vector3(2*r,a.distance_to(b),2*r),col,"tube",Vector3.ZERO,Quaternion(Vector3.UP,(b-a).normalized()))
 
 static func collider(root: CollisionObject3D,p: Vector3,d: Vector3) -> CollisionShape3D:
 	var volume := CollisionShape3D.new()
@@ -177,20 +187,26 @@ static func palette(model: PrimitiveMesh) -> PrimitiveMesh:
 		matte[key] = copy
 	return matte[key]
 
+static func collect(groups: Dictionary,cell: float,xform: Transform3D,source: Mesh) -> void:
+	var grid := Vector3i.ZERO
+	if cell>0.:
+		grid = Vector3i(floori(xform.origin.x/cell),0,floori(xform.origin.z/cell))
+	if not groups.has(grid): groups[grid] = {}
+	var local: Dictionary = groups[grid]
+	var model := palette(source) if cell>0 and source is PrimitiveMesh else source
+	if not local.has(model): local[model] = []
+	local[model].append([xform,source])
+
 static func batch(root: Node3D, cell:=0.) -> void:
 	var groups := {}
 	var inverse := root.global_transform.affine_inverse()
+	if root is Layout:
+		for piece: Array in root.pieces:
+			var parent: Node3D = piece[0]
+			collect(groups,cell,inverse*parent.global_transform*piece[1],piece[2])
+		root.pieces.clear()
 	for mesh: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
-		var xform := inverse*mesh.global_transform
-		var grid := Vector3i.ZERO
-		if cell>0.:
-			grid = Vector3i(floori(xform.origin.x/cell),0,floori(xform.origin.z/cell))
-		if not groups.has(grid): groups[grid] = {}
-		var local: Dictionary = groups[grid]
-		var model := mesh.mesh
-		if cell>0 and model is PrimitiveMesh: model = palette(model)
-		if not local.has(model): local[model] = []
-		local[model].append([xform, mesh.mesh])
+		collect(groups,cell,inverse*mesh.global_transform,mesh.mesh)
 		mesh.free()
 	for local: Dictionary in groups.values():
 		for model: Mesh in local:

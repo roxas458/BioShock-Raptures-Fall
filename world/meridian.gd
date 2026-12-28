@@ -22,7 +22,7 @@ var clock := 0.
 var residents := {}
 var calls: Array[Node3D] = []
 var contacts := {}
-var cart := Node3D.new()
+var cart: Node3D
 var train: Node3D
 var escape := StaticBody3D.new()
 var may: Node3D
@@ -34,9 +34,13 @@ var stage := 0
 var collector := false
 var transport := Node3D.new()
 var sim := false
+var post: Node3D
 
 func _ready() -> void:
 	sim = DisplayServer.get_name()=="headless"
+	if get_parent().watch:
+		post=preload("res://world/outpost.gd").new()
+		add_child(post)
 	rng.seed = 31121958
 	props.rng.seed = 31
 	props.level = self
@@ -52,12 +56,15 @@ func _ready() -> void:
 	factory()
 	quay()
 	extensions()
+	if post: post.build(self)
 	dressing()
 	for j in STATIONS.size(): resuscitator(j)
-	call_boxes()
+	if post: post.fixtures(self)
+	else: call_boxes()
 	D.batch(scenery,22. if not sim else 0.)
-	actors()
-	Chapter.LOCAL_CASES.dress(self)
+	if not post:
+		actors()
+		Chapter.LOCAL_CASES.dress(self)
 	boxes(CRATES)
 	FloorPlan.navigation(self,shell)
 	if not sim:
@@ -67,7 +74,9 @@ func _ready() -> void:
 		train.position = Vector3(0,-2.14,-73.)
 		add_child(may)
 		may.position = Vector3(47,0,35)
+		may.visible=not post
 		for lamp: OmniLight3D in find_children("*","OmniLight3D",true,false):
+			if post and lamp.position.y>3.5 and lamp.get_parent()!=post.emergency: post.lamps.append(lamp)
 			lamp.distance_fade_enabled = true
 			lamp.distance_fade_begin = 28.
 			lamp.distance_fade_shadow = 16.
@@ -75,7 +84,7 @@ func _ready() -> void:
 
 func section(centre: Vector3,indices: Array) -> void:
 	if not sections.is_empty(): D.batch(scenery,22. if not sim else 0.)
-	scenery = Node3D.new()
+	scenery = D.Layout.new()
 	add_child(scenery)
 	props.scene = scenery
 	sections.append(scenery)
@@ -83,7 +92,7 @@ func section(centre: Vector3,indices: Array) -> void:
 	for i: int in indices:
 		var r: Rect2 = FloorPlan.FOOTPRINT[i]
 		var at := Vector3(r.get_center().x,0,r.get_center().y)
-		var floor_type: String = ["onyx","parquet","parquet","onyx","tiles","tiles","plate","plate","plate","plate","plate","onyx","plate","parquet","parquet","parquet","tiles","plate"][i]
+		var floor_type: String = ["onyx","parquet","parquet","onyx","tiles","tiles","plate","plate","plate","plate","plate","onyx","plate","parquet","parquet","parquet","tiles","plate","onyx","plate"][i]
 		block(at+Vector3.DOWN*.22,Vector3(r.size.x,.44,r.size.y),floor_type)
 		if i not in [7,8,9]:
 			D.box(scenery,at+Vector3.UP*10.15,Vector3(r.size.x,.3,r.size.y),"patina" if i>=7 else "wood")
@@ -744,7 +753,8 @@ func transit() -> void:
 func factory() -> void:
 	section(Vector3(-23,0,-121),[10])
 	partition(-54,4,-103,false,[[-44,6,"BRIGHTON"],[-24,9,"PUMP WORKS"]],"brick")
-	window(Vector3(-54,0,-121),PI/2,36.,10.)
+	if post: partition(-139,-103,-54,true,[[-109,5,"PRECINCT  4"]],"brick")
+	else: window(Vector3(-54,0,-121),PI/2,36.,10.)
 	partition(-139,-103,4,true,[[-131,7,"VAULTS"],[-112,7,"OFFICES"]],"brick")
 	partition(-54,4,-139,false,[[-45,6,"REFUGE"],[-14,8,"OLD QUAY"]],"ruin")
 	partition(-54,-11,-123,false,[[-44,5,"SHIFT LOG"],[-20,7,"BOILER  3"]],"patina",0.,5.8)
@@ -811,7 +821,8 @@ func quay() -> void:
 	partition(-172,-139,4,true,[[-158,6,"ON AIR"],[-145,4,""]],"brick")
 	partition(-172,-139,-31,true,[[-159,7,"BERTH  9"],[-146,4,"MAINTENANCE"]],"ruin")
 	partition(-54,-31,-152,false,[[-44,6,"PONTOON"]],"patina")
-	window(Vector3(-54,0,-155.5),PI/2,33.,10.)
+	if post: partition(-172,-139,-54,true,[[-164,5,"COURIER"],[-145,5,"NEWSROOM"]],"patina")
+	else: window(Vector3(-54,0,-155.5),PI/2,33.,10.)
 	window(Vector3(-25,0,-172),0,58.,10.)
 	shell.add_child(escape)
 	escape.position = Vector3(-31,0,-146)
@@ -958,10 +969,14 @@ func wet(x: float,z: float,w: float,d: float,h: float) -> void:
 	scenery.add_child(surface)
 
 func underwater(p: Vector3) -> bool:
-	if p.y>.56: return false
-	for pool in pools:
-		if pool.has_point(p): return true
-	return false
+	return pool_id(p)>=0
+
+func pool_id(p: Vector3) -> int:
+	if p.y>.56: return -1
+	if post and get_parent().watch.site.flood and Defence.FLOOD_ZONE.has_point(p): return pools.size()
+	for i in pools.size():
+		if pools[i].has_point(p): return i
+	return -1
 
 func leak(p: Vector3) -> void:
 	if sim: return
@@ -1050,6 +1065,7 @@ func actors() -> void:
 			if n.get_meta("centre").z> -103.: continue
 			for lamp: Light3D in n.find_children("*","Light3D",true,false):
 				if lamp.position.y>3.9: blackout.append(lamp)
+	cart=Node3D.new()
 	add_child(cart)
 	for x in [-.54,.54]:
 		for z in [-.42,.42]:
@@ -1119,6 +1135,9 @@ func update_location(story: Chapter) -> void:
 	if not sim: train.move(story.alive_time)
 	if opened[0]!=(escape.position.y>1.):
 		escape.position.y = 4.3 if opened[0] else 0.
+	if post:
+		post.sync(self,get_parent().watch)
+		return
 	if cart.position!=story.cart_position(): cart.position = story.cart_position()
 	if story.departure>0.: transport.position.x = -31.-maxf(0.,story.alive_time-story.departure)*2.
 	if sim: return
@@ -1181,8 +1200,8 @@ func _physics_process(dt: float) -> void:
 			var lid: Node3D = item.hinge
 			lid.rotation.x = move_toward(lid.rotation.x,-1.83,dt*4.6)
 	var story: Chapter = get_parent().story
-	move_companion(4,Chapter.PATIENT_ROUTE,story.swimmer,stage==26,dt)
-	move_companion(0,Chapter.NINA_ROUTE,story.team_route,stage==49,dt)
+	if not post: move_companion(4,Chapter.PATIENT_ROUTE,story.swimmer,stage==26,dt)
+	if not post: move_companion(0,Chapter.NINA_ROUTE,story.team_route,stage==49,dt)
 	for id: int in contacts:
 		var unit: Rig = contacts[id]
 		var to := observer-unit.position
@@ -1201,7 +1220,7 @@ func _physics_process(dt: float) -> void:
 			n.rotation.y = lerp_angle(n.rotation.y,atan2(-delta.x,-delta.z),minf(dt*4.,1.))
 		rig.speaking = story.talk>0 and story.current()[0]==Chapter.PEOPLE[id]
 		rig.pose(dt,0.,false,false,-1)
-	if observer.distance_squared_to(may.position)<46.*46.: may.idle(dt,story.rescued)
+	if not post and observer.distance_squared_to(may.position)<46.*46.: may.idle(dt,story.rescued)
 	for i in lamps.size():
 		if observer.distance_squared_to(lamps[i].global_position)>38.*38.: continue
 		var t := fmod(clock+i*1.954,8.2)

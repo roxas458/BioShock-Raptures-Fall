@@ -1,0 +1,230 @@
+extends RefCounted
+## The host runs perception at 5–8 Hz. Physics and attacks still advance each tick.
+var decision := 0.
+var wander := 0.
+var drive := Vector3.ZERO
+var last := Vector3.INF
+var stuck := 0.
+var dodge := 0.
+var hide := 0.
+var cover := Vector3.INF
+var guard_time := 0.
+var board := -1
+var target := 0
+var sight := false
+
+func scan(f: Splicer,s: Node) -> void:
+	var origin:=f.position+Vector3.UP*1.35
+	var priority:=INF
+	var selected: Resident
+	var had_sight:=sight
+	sight=false
+	for p: Resident in s.players.values():
+		if p.life!=Resident.Life.ALIVE: continue
+		var distance:=p.position.distance_to(f.position)
+		var visible=distance<31. and s.ray(origin,p.eye(),1|8|32).is_empty()
+		var weight:=distance+(.0 if visible else 26.)- (3.3 if p.uid==target else 0.)
+		if p.uid==f.seek_id: weight-=2.2
+		if f.kind in [2,3] and p.hp<40: weight-=4.
+		if weight<priority:
+			priority=weight
+			selected=p
+			sight=visible
+		f.focused=not f.guarding and (visible or distance<12.)
+	if not selected:
+		target=0
+		return
+	target=selected.uid
+	if sight:
+		f.alert(selected.position)
+		if f.guarding and selected.position.distance_to(f.position)<4.8:
+			f.angered(s)
+		if not had_sight and not f.guarding:
+			for ally: Splicer in s.foes.values():
+				if ally!=f and ally.hp>0 and not ally.guarding and ally.position.distance_squared_to(f.position)<64.:
+					ally.alert(selected.position)
+	elif f.sense<=0. or selected.speed>4.5: f.memory=selected.position
+	if f.guarding or not sight: return
+	if f.wound>.1 and dodge<=-1.6 and f.kind in [1,2,3,5]:
+		dodge=.39
+	if f.kind in [1,3,5] and f.hp*2<f.limit and hide< -2. and f.cooldown>.4:
+		find_cover(f,selected,s)
+
+func find_cover(f: Splicer,p: Resident,s: Node) -> void:
+	var nav=s.get_world_3d().navigation_map
+	var away:=p.position.direction_to(f.position)
+	for turn in [.91,-.91,1.56,-1.56,.0]:
+		var aim:=NavigationServer3D.map_get_closest_point(nav,f.position+away.rotated(Vector3.UP,turn)*4.7)
+		var test:=aim+Vector3.UP*1.3
+		if aim.distance_to(f.position)>5.5 or s.watch.site.locked(aim): continue
+		if s.ray(f.position+Vector3.UP*1.3,test,1).is_empty() and not s.ray(test,p.eye(),1).is_empty():
+			cover=aim
+			hide=1.96
+			return
+	hide=0.
+
+func steer(f: Splicer,s: Node,p: Resident,dist: float,line: Vector3) -> Vector3:
+	var ranged:=f.kind in [1,3,5,7,8]
+	var origin:=f.position+Vector3.UP*1.29
+	var side:=line.cross(Vector3.UP).normalized()*(1. if f.eid%2 else -1.)
+	var destination:=f.memory
+	if hide>0.: destination=cover
+	elif dodge>0. and sight and s.ray(origin,origin+side*2.,1).is_empty(): return side*1.43
+	elif sight and ranged and dist<4.2 and not f.heavy() and s.ray(origin,origin-line*2.7,1).is_empty(): return -line*.81
+	elif sight and dist<=Splicer.DIST[f.kind] and absf(p.position.y-f.position.y)<2.6:
+		if ranged and f.cooldown>.49 and s.ray(origin,origin+side*1.9,1).is_empty(): return side*.52
+		return Vector3.ZERO
+	elif sight and dist<3.1 and absf(p.position.y-f.position.y)<1.4: return line
+	elif sight and dist>5. and dist<16. and f.kind in [0,2,6]:
+		var flank:=p.position+side*minf(3.6,dist*.32)
+		if s.ray(p.eye(),flank+Vector3.UP,1).is_empty(): destination=flank
+	if f.nav_delay<=0.:
+		f.agent.target_position=destination
+		f.nav_delay=.38+.05*(f.eid%4)
+	var path:=f.agent.get_next_path_position() if not f.agent.is_navigation_finished() else destination
+	var delta:=path-f.position
+	delta.y=0.
+	if delta.length_squared()<.02 and not sight:
+		f.sense=0.
+		f.nav_delay=0.
+	return delta.normalized()
+
+func step(f: Splicer,s: Node,dt: float) -> void:
+	wander+=dt
+	decision-=dt
+	hide-=dt
+	dodge-=dt
+	f.stun=maxf(0.,f.stun-dt*(3.25 if f.heavy() else 1.))
+	f.freezing=maxf(0.,f.freezing-dt)
+	f.swarm=maxf(0.,f.swarm-dt)
+	f.wound=maxf(0.,f.wound-dt*3.)
+	f.sense-=dt
+	f.cooldown-=dt
+	f.special-=dt
+	f.nav_delay-=dt
+	f.vulnerable=maxf(0.,f.vulnerable-dt)
+	if f.burn>0 or f.swarm>0:
+		f.tick-=dt
+		f.burn=maxf(0.,f.burn-dt)
+		if f.tick<=0.:
+			f.hurt((12 if f.burn>0 else 0)+(8 if f.swarm>0 else 0),f.source)
+			f.tick=.44
+			if f.hp<=0: return
+	var consider:=decision<=0.
+	if consider:
+		scan(f,s)
+		decision=.123+.018*(f.eid%5)
+		if last!=Vector3.INF and drive.length_squared()>.08 and f.position.distance_squared_to(last)<.015 and f.stun<=0. and f.freezing<=0.:
+			stuck+=decision
+		else: stuck=maxf(0.,stuck-decision*1.6)
+		last=f.position
+	var p: Resident=s.players.get(target)
+	var heading:=Vector3.ZERO
+	f.mind=Splicer.Mind.LISTEN
+	if f.guarding:
+		guard_time+=dt
+		if p:
+			# Approach the contested passage slowly. Stop short of the
+			# warning radius so the squad can choose to give way.
+			var gaze:=p.position-f.position
+			if guard_time>1.3 and (not sight or gaze.length()>7.6) and stuck<.94:
+				if f.nav_delay<=0.:
+					f.agent.target_position=p.position
+					f.nav_delay=.81
+				if not f.agent.is_navigation_finished():
+					gaze=f.agent.get_next_path_position()-f.position
+					gaze.y=0.
+					heading=gaze.normalized()*.58
+			drive=heading
+			f.rotation.y=lerp_angle(f.rotation.y,atan2(-gaze.x,-gaze.z),minf(1.,dt*5.))
+		# A pair left in peace can withdraw once the rest of the raid is over.
+		if guard_time>10. and s.watch.roster.is_empty():
+			var safe:=true
+			for other: Splicer in s.foes.values():
+				if other.hp>0 and not other.guarding: safe=false
+			if safe:
+				s.fx("gate",f.position)
+				f.hp=0
+				f.collision_layer=0
+				f.collision_mask=0
+				f.tomb=2.44
+				s.notify(0,"Сестричка и защитник ушли через шлюз")
+				return
+	elif f.stun>0 or f.freezing>0:
+		f.mind=Splicer.Mind.STUN
+	elif p and p.life==Resident.Life.ALIVE:
+		var delta:=p.position-f.position
+		delta.y=0.
+		var dist:=delta.length()
+		var line:=delta.normalized()
+		if consider:
+			drive=steer(f,s,p,dist,line)
+			if f.swarm>0 and not f.heavy(): drive=-line*.54
+			# Repulsion is local to this floor. Do not push an agent off a stair.
+			if drive.length_squared()>.05 and absf(p.position.y-f.position.y)<1.:
+				for ally: Splicer in s.foes.values():
+					if f==ally or ally.hp<=0: continue
+					var away:=f.position-ally.position
+					if away.length_squared()<1.52: drive+=away*.46
+			drive=drive.limit_length(1.3)
+			var block: Dictionary=s.ray(f.position+Vector3.UP,f.position+Vector3.UP+drive.normalized()*1.8,1|32)
+			board=-1
+			if not block.is_empty():
+				if block.collider.has_meta("board"): board=block.collider.get_meta("board")
+				if block.collider.has_meta("fuel") and stuck>.45: s.watch.site.explode(s,block.collider.get_meta("fuel"),s.uid)
+		heading=drive
+		var look:=line if sight else heading
+		if look.length_squared()>.001: f.rotation.y=lerp_angle(f.rotation.y,atan2(-look.x,-look.z),minf(1.,dt*10.))
+		f.mind=Splicer.Mind.PURSUE
+		if board>=0 and s.watch.site.boards[board]>0:
+			if f.cooldown<=0.:
+				s.watch.site.boards[board]=maxi(0,s.watch.site.boards[board]-(88 if f.heavy() else 26))
+				f.cooldown=1.17
+				s.fx("pipe",f.position+Vector3.UP,Vector3.ZERO,-f.eid)
+			stuck=0.
+		elif sight and f.swarm<=0. and hide<=0. and dist<=Splicer.DIST[f.kind] and absf(f.position.y-p.position.y)<2.65:
+			f.mind=Splicer.Mind.STRIKE
+			if f.cooldown<=0:
+				s.attack(f,p,f.position+Vector3.UP*1.35)
+				f.cooldown=Splicer.GAP[f.kind]*(.78 if f.hp*2<f.limit and f.heavy() else 1.)
+		if sight and f.special<=0 and f.swarm<=0.:
+			if f.kind==4 and dist>2.6 and dist<14:
+				f.shove=line*11.3
+				f.special=5.1
+				f.vulnerable=2.48
+				s.fx("wheels",f.position)
+			elif f.kind==2 and dist>2.3 and dist<8 and f.is_on_floor():
+				f.velocity.y=5.1
+				f.shove=line*5.61
+				f.special=3.41
+			elif f.kind==3:
+				f.special=5.6
+				var nav=s.get_world_3d().navigation_map
+				var spot:=NavigationServer3D.map_get_closest_point(nav,p.position+line.rotated(Vector3.UP,1.8)*4.)
+				if spot.distance_to(f.position)<12 and not s.watch.site.locked(spot) and s.ray(p.eye(),spot+Vector3.UP,1).is_empty():
+					s.fx("blink",f.position+Vector3.UP,spot+Vector3.UP)
+					f.position=spot+Vector3.UP*.1
+		if stuck>1.3:
+			heading=heading.rotated(Vector3.UP,1.04 if f.eid%2 else -1.)
+			f.nav_delay=0.
+		if stuck>4. or f.position.y< -4. or (not sight and f.position.distance_to(p.position)>72. and wander>20.):
+			# Re-enter through a different unseen approach, retaining wounds and drops.
+			var at=s.watch.spawn_point(s,p)
+			if at!=Vector3.INF:
+				f.position=at+Vector3.UP*.1
+				f.velocity=Vector3.ZERO
+				f.cooldown=maxf(1.,f.cooldown)
+				f.alert(p.position)
+			wander=0.
+			stuck=0.
+	var move=heading*Splicer.SPEED[f.kind]+f.shove
+	f.shove=f.shove.move_toward(Vector3.ZERO,dt*13.)
+	f.velocity.x=move.x
+	f.velocity.z=move.z
+	f.velocity.y-=dt*18.
+	f.move_and_slide()
+	f.speed=Vector2(f.velocity.x,f.velocity.z).length()
+	f.pace+=f.speed*dt
+	if f.pace>2.35:
+		f.pace=0.
+		if f.kind!=7: s.fx("gate" if f.heavy() else "step",f.position)

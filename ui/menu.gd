@@ -4,7 +4,9 @@ const SKY := preload("res://assets/art/title.png")
 const RECORD := preload("res://game/record.gd")
 const OPTIONS := ["Язык и субтитры","Графика","Звук","Управление","Кооператив","Назад"]
 const TABS := ["language","video","audio","control","net"]
+var host := false
 const SETTINGS := {
+	"match":["Начать смену","Число волн","Сложность","Огонь по своим"],
 	"language":["Язык интерфейса","Язык субтитров","Показывать субтитры"],
 	"video":["Яркость","Масштаб 3D","Сглаживание","Свечение","Тени","Отражения SSR","Верт. синхронизация","Полный экран"],
 	"audio":["Громкость","Музыка","Окружение","Звуковые эффекты"],
@@ -18,7 +20,7 @@ const GUIDE := [
 	["ЛКМ   /   R","Атака   /   перезарядка"],["1 – 5   /   колесо","Смена оружия"],
 	["ПКМ   /   Q","Плазмид   /   сменить"],["Z   X   C","Ток   /   огонь   /   телекинез"],
 	["F   /   V","Аптечка   /   инъекция ЕВЫ"],["E","Действие   /   поднять товарища"],
-	["СКМ","Прицеливание"],["T","Перевязать товарища"],["Tab","Карта и записи"],["G   /   H","Голосование"],["B","Поставить метку"],["Esc","Пауза   /   закрыть окно"]]
+	["СКМ","Прицеливание"],["T","Перевязать товарища"],["Tab","Карта и записи"],["G","Готовность к волне"],["B","Поставить метку"],["Esc","Пауза   /   закрыть окно"]]
 var selected := 0
 var page := "main"
 var ip := LineEdit.new()
@@ -88,6 +90,9 @@ func value(label: String) -> String:
 	if label in TOGGLES: return tr("Вкл." if Prefs.get(TOGGLES[label]) else "Выкл.")
 	if label in SOUND: return "%d %%"%roundi(Prefs.get(SOUND[label])*100)
 	match label:
+		"Число волн": return str(MatchRules.LENGTHS[Prefs.duration]) if Prefs.duration!=3 else tr("Без конца")
+		"Сложность": return tr(MatchRules.LEVELS[Prefs.difficulty])
+		"Огонь по своим": return tr("Вкл." if Prefs.friendly else "Выкл.")
 		"Язык интерфейса": return "English" if Prefs.language=="en" else "Русский"
 		"Язык субтитров": return "English" if Prefs.subs=="en" else "Русский"
 		"Яркость": return "%d %%"%Prefs.brightness
@@ -111,16 +116,21 @@ func _draw() -> void:
 	else:
 		draw_rect(Rect2(0,0,1600,900),Color(0,0,0,.37))
 		plaque(Rect2(77,71,714,765),Color("0a1416eb"))
-		var title: String = {"credits":"Авторы","load":"Загрузить игру","guide":"Схема управления","join":"Подключиться","wait":"Подключение…","settings":"Настройки"}.get(page,OPTIONS[maxi(0,TABS.find(page))])
+		var title: String = {"match":"Выживание","credits":"Авторы","load":"Загрузить игру","guide":"Схема управления","join":"Подключиться","wait":"Подключение…","settings":"Настройки"}.get(page,OPTIONS[maxi(0,TABS.find(page))])
 		lettering(tr(title).to_upper(),142,165,42,GOLD,0,true)
 		draw_line(Vector2(142,194),Vector2(716,194),BRONZE,1.)
 		if page=="credits":
 			marquee("Rapture’s Fall",431,303,56,LIT)
-			lettering("ПО ДОВЕРЕННОСТИ",431,364,27,MILK,.5,true)
+			lettering("ОБОРОНА КИНГ-СТРИТ",431,364,27,MILK,.5,true)
 			lettering("roxas458    /    Godot Engine 4.7.2",431,467,27,GOLD)
 			lettering("MakeHuman    •    Poly Haven",431,530,23)
 			lettering("Jost    •    Poiret One",431,573,23)
 			lettering("THIRD_PARTY.md    /    Godot-Licenses.txt",431,677,20,GOLD)
+		if page=="match":
+			lettering("RYAN SECURITY    /    KING STREET    /    1959",146,602,18,GOLD,0)
+			lettering("Отряд по сети" if host else "Одиночная смена",146,653,23,IVORY,0)
+			lettering("G    Подтвердите готовность на посту",146,707,21,IVORY,0)
+			lettering("Эвакуация после последней волны" if Prefs.duration!=3 else "Продержитесь как можно дольше",146,747,21,IVORY,0)
 		if page=="load":
 			if slots.size()==1: lettering("Здесь появятся сохранения ночной смены.",146,257,22,IVORY,0)
 			else:
@@ -177,13 +187,23 @@ func activate(index: int, step:=1) -> void:
 			"Авторы": goto("credits")
 			"Загрузить игру": goto("load")
 			"Схема управления": goto("guide")
-			"Новая игра": Events.play.emit("solo","")
+			"Новая игра":
+				host=false
+				goto("match")
 			"Продолжить": Events.play.emit("resume","")
 			"Продолжить с отрядом": Events.play.emit("resume_host","")
-			"Создать игру": Events.play.emit("host","")
+			"Создать игру":
+				host=true
+				goto("match")
 			"Подключиться": goto("join")
 			"Настройки": goto("settings")
 			"Выход": Audio.shutdown()
+	elif page=="match":
+		match index:
+			0: Events.play.emit("host" if host else "solo","")
+			1: Prefs.duration=posmod(Prefs.duration+step,4)
+			2: Prefs.difficulty=posmod(Prefs.difficulty+step,3)
+			3: Prefs.friendly=not Prefs.friendly
 	elif page=="join":
 		if ip.text.strip_edges().is_valid_ip_address():
 			Prefs.address = ip.text.strip_edges()
@@ -231,5 +251,5 @@ func _input(e: InputEvent) -> void:
 			KEY_ENTER,KEY_KP_ENTER:
 				if not ip.has_focus(): activate(selected)
 			KEY_LEFT,KEY_RIGHT:
-				if page in TABS and value(rows()[selected])!="": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
+				if (page in TABS or page=="match") and value(rows()[selected])!="": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
 	if old!=selected: Audio.play("tick")

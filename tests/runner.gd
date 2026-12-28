@@ -181,6 +181,7 @@ func mechanics() -> void:
 
 func _ready() -> void:
 	app.immediate = true
+	app.archive = not "survival" in args
 	await ticks(1)
 	if "en" in args:
 		Prefs.language = "en"

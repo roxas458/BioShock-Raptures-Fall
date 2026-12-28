@@ -133,8 +133,7 @@ func palm(p: Vector3,scale_factor:=1.) -> void:
 		var last := b
 		for j in 4:
 			var end := b+Vector3((j+1)*.19,(j+1)*(.18-j*.051),0)
-			var leaf := D.ball(s,(last+end)*.5,Vector3(.32,.048,.12+.113*sin(j*1.24)),"2d6549" if i%2 else "577349")
-			leaf.rotation.z = atan2(end.y-last.y,.19)
+			D.draw(s,(last+end)*.5,Vector3(.32,.048,.12+.113*sin(j*1.24)),"2d6549" if i%2 else "577349","ball",Vector3(0,0,atan2(end.y-last.y,.19)))
 			last = end
 
 func relief(p: Vector3,yaw: float,w: float) -> void:

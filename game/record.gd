@@ -1,10 +1,11 @@
 extends RefCounted
-const SLOT := "user://proxy-04.sav"
-const TEAM := "user://proxy-04-team.sav"
-const FORMAT := "RF-04-1"
+const SLOT := "user://survival-04.sav"
+const TEAM := "user://survival-04-team.sav"
+const FORMAT := "RF-S1"
 
 static func write(s: Node,path:=SLOT) -> bool:
 	if s.mode not in ["solo","host"] or s.story.opening>0 or s.me.life!=Resident.Life.ALIVE or s.story.stage==Chapter.Stage.WON: return false
+	if s.watch and (s.watch.phase!=Survival.Phase.PREP or s.watch.site.hazards.size()>0): return false
 	var enemies := []
 	for f: Splicer in s.foes.values():
 		if f.hp>0: enemies.append([f.report(),f.detail,f.cooldown,f.special,f.anchor,f.sense,f.memory])
@@ -14,6 +15,9 @@ static func write(s: Node,path:=SLOT) -> bool:
 	for p: Resident in s.players.values():
 		if p.slot>0: guests[p.slot] = p.report()
 	var state := [FORMAT,s.story.pack(),s.me.report(),s.level.opened,s.level.taken,enemies,cargo,guests]
+	if s.watch:
+		state.append(s.watch.pack())
+		state.append(s.assignments)
 	var file := FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not file: return false
 	file.store_var(state,false)
@@ -28,15 +32,16 @@ static func read(path:=SLOT) -> Array:
 	if not file or file.get_length()>1048576: return []
 	var data: Variant = file.get_var(false)
 	file.close()
-	if not data is Array or data.size()!=8 or data[0]!=FORMAT: return []
+	if not data is Array or data.size() not in [8,10] or data[0]!=FORMAT: return []
+	if data.size()==10 and (not data[8] is Array or data[8].size()!=27 or data[8][1]!=Survival.Phase.PREP or not data[9] is Dictionary): return []
 	if not data[1] is Array or data[1].size()!=40 or data[1][0]<0 or data[1][0]>=Chapter.Stage.WON: return []
 	if not data[1][10] is Array or data[1][10].size()!=5 or data[1][11] not in [-1,0,1,2,3,4]: return []
-	if not data[2] is Array or data[2].size()!=18 or data[2][14].size()!=8: return []
+	if not data[2] is Array or data[2].size()!=20 or data[2][14].size()!=8: return []
 	if not data[3] is Array or data[3].size()!=1 or not data[4] is Dictionary: return []
 	if not data[5] is Array or not data[6] is Array or data[6].size()!=Meridian.CRATES.size(): return []
 	if not data[7] is Dictionary or data[7].size()>3: return []
 	for slot: Variant in data[7]:
-		if slot not in [1,2,3] or not data[7][slot] is Array or data[7][slot].size()!=18 or data[7][slot][0]!=slot: return []
+		if slot not in [1,2,3] or not data[7][slot] is Array or data[7][slot].size()!=20 or data[7][slot][0]!=slot: return []
 	return data
 
 static func restore_resident(p: Resident,row: Array) -> void:

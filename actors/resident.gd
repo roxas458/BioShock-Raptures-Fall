@@ -3,7 +3,7 @@ extends CharacterBody3D
 
 const VIEW := preload("res://actors/viewmodel.tscn")
 enum Life { ALIVE, DOWN, DEAD }
-enum InputFlag { RUN=1, DUCK=2, TRIGGER=4 }
+enum InputFlag { RUN=1, DUCK=2, TRIGGER=4, AIM=8 }
 var uid := 1
 var local := false
 var slot := 0
@@ -13,6 +13,13 @@ var life := Life.ALIVE
 var timer := 0.0
 var invulnerable := 0.0
 var bag := Arsenal.new()
+var gear := Depot.new()
+var store := 0
+var team := MatchRules.Team.WATCH
+var drift := 0.
+var muzzle := 0.
+var backoff := 0.
+var shot_count := 0
 var weapon := 1
 var ability := 0
 var reload_time := 0.
@@ -41,7 +48,7 @@ var recoil := 0.0
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1|4|8
+	collision_mask = 1|4|8|32
 	capsule.radius = .34
 	capsule.height = 1.83
 	volume.shape = capsule
@@ -83,12 +90,15 @@ func switch_to(id: int) -> void:
 
 func start_reload() -> void:
 	if weapon>0 and reload_time<=0 and bag.supplies[weapon+1]>0 and bag.ammo[weapon]<Arsenal.CLIP[weapon]:
-		reload_time = Arsenal.RELOAD[weapon]
+		reload_time = Arsenal.RELOAD[weapon]*(.75 if gear.upgrades[weapon]&8 else 1.)
 
 func simulate(dt: float) -> void:
 	invulnerable = maxf(0,invulnerable-dt)
 	delay = maxf(0,delay-dt)
 	power_delay = maxf(0,power_delay-dt)
+	if not local:
+		recoil=maxf(0.,recoil-dt*.42)
+		drift=move_toward(drift,0.,dt*.17)
 	last_input += dt
 	if last_input>.5 or life!=Life.ALIVE:
 		move = Vector2.ZERO
@@ -126,6 +136,7 @@ func damage(amount: int,solo: bool) -> void:
 	if life!=Life.ALIVE or invulnerable>0: return
 	hp = maxi(0,hp-roundi(amount*.75 if bag.supplies[6] else amount))
 	flash = .58
+	if hp==0 and get_parent().watch: get_parent().watch.stats[slot][3]+=1
 	if hp==0:
 		life = Life.DEAD if solo else Life.DOWN
 		timer = 4. if solo else 16.
@@ -166,10 +177,20 @@ func visual(dt: float,client: bool) -> void:
 		camera.rotation.x = pitch+recoil
 		camera.rotation.z = lerpf(camera.rotation.z,.26 if life!=Life.ALIVE else 0.,minf(1,dt*6))
 		view.visible = life==Life.ALIVE
-		view.motion(dt,weapon,ability,speed,reload_time,holding>=0)
+		var wall: Dictionary=get_parent().ray(eye(),eye()+direction()*1.04,1|8)
+		var lower: float=1.-clampf(eye().distance_to(wall.position)-.05,0.,1.) if not wall.is_empty() else 0.
+		backoff=move_toward(backoff,lower,dt*9.)
+		camera.rotation.y=drift
+		drift=move_toward(drift,0.,dt*.17)
+		view.motion(dt,weapon,ability,speed,reload_time/(.75 if gear.upgrades[weapon]&8 else 1.),holding>=0)
+		view.fittings(gear.upgrades[weapon])
+		if backoff>.01:
+			view.right.position.z+=backoff*.29
+			view.right.rotation.x-=backoff*1.12
+			view.right.position.y-=backoff*.13
 
 func report() -> Array:
-	return [slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay]
+	return [slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay,gear.pack(),power_delay]
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
@@ -193,3 +214,6 @@ func receive(row: Array,first: bool) -> void:
 	bag.money = row[15]
 	holding = row[16]
 	delay = row[17]
+	if row.size()>=20:
+		gear.unpack(row[18])
+		power_delay=row[19]

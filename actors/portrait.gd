@@ -17,6 +17,7 @@ static func character(source: ArrayMesh, id: int, shape: int, beard: bool, makeu
 		var a := source.surface_get_arrays(i)
 		var surface := source.surface_get_name(i)
 		if surface=="face": sculpt(a,SHAPES[shape],beard,makeup)
+		if id==28: hem(a,surface)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 		mesh.surface_set_name(i,surface)
 	skins[id] = mesh
@@ -151,3 +152,28 @@ static func tube(b: SurfaceTool,start: int,path: PackedVector3Array,r: float,c: 
 			b.add_vertex(path[j]+lateral.rotated(axis,TAU*i/7.)*radius)
 			if i and j: quad(b,start+j*8+i,8)
 	return start+path.size()*8
+
+# Dress, sleeves, gloves and boots share a weighted base mesh. Retain the
+# joint weights and reshape the hem, cuffs and feet for this smaller figure.
+static func hem(data: Array,layer: String) -> void:
+	var v: PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var p:=v[i]
+		var side:=signf(p.x)
+		if layer=="coat" and p.y<.94:
+			var a:=atan2(p.x,p.z)
+			p*=Vector3(1.,0.,1.)*(1.+(.16+.064*cos(a*14.))*smoothstep(.0,.44,.94-v[i].y))
+			p.y=.94-(.94-v[i].y)*.87
+		elif layer=="coat" and p.y>1.08 and absf(p.x)<.22:
+			p.z*=.86
+		elif layer=="leather" and p.y<.32:
+			p.x=side*.108+(p.x-side*.108)*.69
+			p.y=.028+p.y*.73
+			p.z*=.81
+		elif layer=="leather":
+			p.x=side*.261+(p.x-side*.261)*.86
+			p.z*=.79
+		elif layer=="face":
+			p.x*=1.+.118*(1.-smoothstep(1.59,1.66,p.y))
+		v[i]=p
+	data[Mesh.ARRAY_VERTEX]=v

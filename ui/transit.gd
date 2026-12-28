@@ -42,7 +42,7 @@ func _draw() -> void:
 	draw_texture_rect(COVER,Rect2(0,0,1600,900),false)
 	var status := "Сохранение" if state=="save" else ("Подключение" if state=="client" else "Загрузка")
 	marquee(tr(status)+".".repeat(1+floori(time*4)%3),800,125,23,GOLD)
-	marquee("ПО ДОВЕРЕННОСТИ" if state=="client" else FloorPlan.PLACES[place],800,196,57,Color("f7c36e"))
+	marquee("ОБОРОНА КИНГ-СТРИТ" if state=="client" else FloorPlan.PLACES[place],800,196,57,Color("f7c36e"))
 	var lines: Array
 	match state:
 		"save": lines = ["Идёт запись смены на диск.","Пожалуйста, не закрывайте игру."]

@@ -1,0 +1,400 @@
+extends Node
+
+@onready var app := $RapturesFall
+var args := OS.get_cmdline_user_args()
+
+func capture(label: String) -> void:
+	for frame in (1 if "press" in args and app.screen is Session and label!="vendor" else 2):
+		await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var out := OS.get_environment("CAPTURE_DIR").path_join(label+".png")
+	print("CAPTURE ",out," ",img.save_png(out))
+
+var errors := 0
+
+func check(ok: bool,detail: String) -> void:
+	if not ok:
+		errors += 1
+		printerr("FAIL  ",detail)
+	else: print("PASS  ",detail)
+
+func point(p: Resident,to: Vector3) -> void:
+	var direction := (to-p.eye()).normalized()
+	p.aim(atan2(-direction.x,-direction.z),asin(direction.y))
+
+func member(g: Session,index: int) -> Resident:
+	for player: Resident in g.players.values():
+		if player.slot==index: return player
+	return null
+
+func ticks(n: int) -> void:
+	for i in n: await get_tree().physics_frame
+
+
+func _ready() -> void:
+	await ticks(2)
+	app.immediate=true
+	Prefs.difficulty=0
+	Prefs.duration=0
+	if "party" in args:
+		await party(int(args[-1]))
+		get_tree().quit(errors)
+		return
+	app.start("solo","")
+	var g: Session=app.screen
+	g.automated=true
+	await ticks(5)
+	if "capture" in args: await pictures(g)
+	elif "patrol" in args: await patrol(g)
+	elif "features" in args: await features(g)
+	if errors>0: get_tree().quit(1)
+	else: await Audio.shutdown()
+
+func pictures(g: Session) -> void:
+	var p:=g.me
+	g.watch.air=0.
+	var f:=g.spawn(4,Vector3(.0,4.07,32.8))
+	f.rotation.y=PI
+	f.brain.decision=10.
+	p.position=Vector3(-.38,4.02,35.65)
+	point(p,Vector3(-.57,5.1,32.8))
+	await ticks(3)
+	await capture("pair")
+	f.angered(g)
+	await ticks(5)
+	await capture("alert")
+
+const SAVE=preload("res://game/record.gd")
+var route:=PackedVector3Array()
+var idx:=0
+var idle:=0
+var walked:=0.
+
+func walk(g: Session,goal: Vector3,frame: int) -> void:
+	var p:=g.me
+	if frame%70==0 or idx>=route.size():
+		route=NavigationServer3D.map_get_path(p.get_world_3d().navigation_map,p.position,goal,true)
+		idx=0
+	while idx<route.size() and Vector2(route[idx].x-p.position.x,route[idx].z-p.position.z).length()<.39: idx+=1
+	var go:=route[idx] if idx<route.size() else goal
+	if go.y>.48 and go.y<4.2:
+		if go.z< -105. and go.z> -120.: go.x=20. if go.x<30. else 40.
+		if go.z>14. and go.z<27.: go.x=signf(go.x)*10.
+	point(p,go+Vector3.UP*1.6)
+	p.move=Vector2.UP
+	p.buttons=Resident.InputFlag.RUN
+	if p.speed<.22:
+		idle+=1
+		if idle>35:
+			p.move.x=1 if idle%145<72 else -1
+			if idle%44==0: g.command("jump")
+			if idle%250==0: print("Stuck ",p.position," next ",go)
+	else: idle=0
+	walked+=p.speed/60.
+
+func defend(g: Session,frame: int) -> void:
+	var p:=g.me
+	p.last_input=0
+	p.move=Vector2.ZERO
+	p.buttons=Resident.InputFlag.AIM
+	if p.life!=Resident.Life.ALIVE: return
+	if p.hp<50 and p.bag.supplies[0]>0: g.command("med")
+	if p.eve<23 and p.bag.supplies[1]>0: g.command("inject")
+	var enemy: Splicer
+	var best:=INF
+	for f: Splicer in g.foes.values():
+		if f.hp<=0 or f.guarding: continue
+		var distance:=f.position.distance_to(p.position)
+		if distance>=best: continue
+		if g.ray(p.eye(),f.position+Vector3.UP*1.47,1|32|8).is_empty():
+			enemy=f
+			best=distance
+	if not enemy:
+		if p.bag.ammo[p.weapon]==0: g.command("reload")
+		return
+	point(p,enemy.position+Vector3.UP*(1.9 if enemy.heavy() else (1.3 if enemy.kind==7 else 1.595)))
+	if best<9 and p.power_delay<=0. and p.eve>=22: g.command("cast")
+	if p.weapon==1 and p.bag.ammo[1]+p.bag.supplies[2]==0:
+		g.command("weapon",0)
+	if p.delay<=0. and p.reload_time<=0 and (p.weapon or best<2.4) and frame%3==0: g.command("fire")
+
+func patrol(g: Session) -> void:
+	var p:=g.me
+	var w:=g.watch
+	w.roll.seed=831043
+	var stage:=-1
+	var frame_exit:=0
+	for frame in 24000:
+		await ticks(1)
+		if stage!=w.phase:
+			stage=w.phase
+			print("SHIFT ",stage," wave ",w.wave," elapsed ",roundi(w.time)," kills ",g.story.kills," HP ",p.hp," ammo ",p.bag.ammo[1]+p.bag.supplies[2])
+		if stage==Survival.Phase.REPORT: break
+		if stage==Survival.Phase.PREP:
+			g.command("ready")
+		elif stage==Survival.Phase.EXIT:
+			p.last_input=0
+			if p.position.distance_to(w.EXIT_POINT)>3.:
+				walk(g,w.EXIT_POINT,frame_exit)
+				if p.hp<44 and p.bag.supplies[0]>0: g.command("med")
+				frame_exit+=1
+			else: defend(g,frame)
+		else:
+			defend(g,frame)
+			if frame%1200==1199:
+				print("PROGRESS ",w.wave," remaining ",w.left," spawn queue ",w.roster.size()," p ",p.position)
+				for f: Splicer in g.foes.values():
+					if f.hp>0: print("  active ",f.kind," ",f.position," HP ",f.hp," stuck ",f.brain.stuck," target ",f.memory)
+	print("RUN ",w.stats," distance ",walked," seconds ",w.time)
+	check(w.win and w.wave==3 and walked>150. and g.story.kills>15,"Solo patrol, three fights, physical evacuation and debrief")
+
+func access(g: Session,op: String,id: int,offset:=Vector3(0,0,1.9)) -> bool:
+	var p:=g.me
+	for item: Dictionary in g.level.things:
+		if item.op!=op or item.id!=id: continue
+		p.position=Vector3(item.p.x,4.05 if item.p.y>3 else .05,item.p.z)+offset
+		p.velocity=Vector3.ZERO
+		point(p,item.p)
+		await ticks(4)
+		var focus:=g.focus(p)
+		if focus.get("op","")!=op or focus.id!=id: print("FOCUS ",op," ",id," ",focus," ",p.position)
+		if focus.get("op","")!=op or focus.id!=id: return false
+		g.command("use")
+		await ticks(2)
+		return true
+	return false
+
+func features(g: Session) -> void:
+	var w:=g.watch
+	var p:=g.me
+	var site:=w.site
+	var path:="user://survival-test.sav"
+	g.command("weapon",4)
+	g.command("power",3)
+	check(p.weapon==1 and p.ability==0,"Host rejects unowned gun and gene")
+	check(await access(g,"forge",0,Vector3(1.81,0,0)) and g.shop and g.counter==1,"Armory reachable using E")
+	g.command("buy",0)
+	g.command("buy",0)
+	check(p.gear.has_gun(2) and p.weapon==2 and p.bag.money==27,"Single purchase and duplicate rejection")
+	g.close_panel()
+	check(await access(g,"genes",0,Vector3(-1.81,0,0)) and g.shop and g.counter==2,"Gene station reachable using E")
+	g.command("buy",0)
+	g.command("buy",2)
+	check(p.gear.powers==3 and p.gear.adam==4,"ADAM and insufficient funds")
+	g.close_panel()
+	p.bag.money=1600
+	p.gear.adam=500
+	for i in range(1,8): p.gear.buy(p,2,i)
+	for i in range(1,8): p.gear.buy(p,1,i)
+	check(p.gear.weapons==31 and p.gear.powers==31 and p.gear.upgrades[4]==13 and p.gear.charges==18 and p.gear.perks==15,"Weapons, perks, ammo and attachments")
+	for j in 3:
+		var pos: Vector3=Defence.GATES[j]+Vector3.UP*1.24
+		check(not g.ray(pos+Vector3.RIGHT,pos+Vector3.LEFT,1).is_empty(),"Gate %d blocks passage"%j)
+		check(await access(g,"gate",j,Vector3(1.45,0,0)) and g.ray(pos+Vector3.RIGHT,pos+Vector3.LEFT,1).is_empty(),"Gate %d opens"%j)
+	check(await access(g,"board",0) and site.boards[0]==150,"Rebuild barrier")
+	check(await access(g,"panel",0) and site.hacked,"Camera circuit")
+	check(await access(g,"trap",0) and site.armed==1,"Arm discharge plate")
+	for i in [6,7]: check(await access(g,"file",i) and site.papers&(1<<i),"Document %d"%i)
+	check(await access(g,"wire",0) and site.reels==1,"Press recording")
+	check(await access(g,"press",0) and site.alarm and not site.printed,"Wrong plate sets alarm")
+	check(await access(g,"press",1) and site.printed,"Publish correction")
+	w.packages=1
+	check(await access(g,"parcel",0) and w.packages==2,"Medical parcel")
+	check(await access(g,"desk",-1) and w.packages==3,"Deliver parcel")
+	site.blackout=true
+	check(await access(g,"generator",0) and not site.blackout,"Restore power")
+	site.flood=true
+	check(g.level.pool_id(Vector3(0,.1,14))>=0 and g.level.pool_id(Vector3(0,.1,2))<0,"Flood conductivity is local")
+	w.site.flood=false
+	check(SAVE.write(g,path),"Save at prep")
+	var data:=SAVE.read(path)
+	check(data.size()==10 and data[8][24]==site.pack() and data[2][18]==p.gear.pack(),"Round trip defensive state and gear")
+	var nav:=p.get_world_3d().navigation_map
+	for at: Vector3 in [Defence.PAPERS[6],Defence.PAPERS[7],Vector3(-67,0,-118),w.EXIT_POINT]:
+		var steps:=NavigationServer3D.map_get_path(nav,FloorPlan.START,at,true)
+		check(steps.size()>1 and steps[-1].distance_to(at)<2.2,"Nav path "+str(at))
+	p.position=Vector3(0,4.05,36)
+	var foe:=g.spawn(6,Vector3(0,4.05,34.2))
+	await ticks(3)
+	point(p,foe.position+Vector3.UP*1.21)
+	g.command("power",3)
+	g.command("cast")
+	check(foe.freezing>2.,"Freeze enemy")
+	g.command("weapon",0)
+	var before:=foe.hp
+	p.delay=0.
+	g.command("fire")
+	check(before-foe.hp>=129 and foe.freezing==0,"Shatter ice with wrench")
+	foe.hurt(999,1)
+	var boss:=g.spawn(4,Vector3(0,4.03,30.8))
+	await ticks(16)
+	check(boss.guarding,"Guardian tolerates distance")
+	boss.hurt(5,1)
+	check(not boss.guarding and boss.hp<boss.limit,"Guardian defends on damage")
+	var target:=g.spawn(0,Vector3(0,4.05,33.8))
+	await ticks(3)
+	g.command("power",4)
+	p.power_delay=0.
+	point(p,target.position+Vector3.UP)
+	g.command("cast")
+	check(target.swarm>0.,"Swarm applied")
+	g.command("power",1)
+	p.position=Vector3(3,.1,15.2)
+	await ticks(3)
+	p.power_delay=0.
+	p.eve=99.
+	point(p,Defence.FUEL[0]+Vector3.UP)
+	g.command("cast")
+	check(site.fuel&1,"Ignite fuel")
+	w.roster.clear()
+	g.command("ready")
+	await ticks(3)
+	check(w.phase==Survival.Phase.FIGHT and not SAVE.write(g,path),"No save in combat")
+	p.invulnerable=0.
+	p.damage(1000,true)
+	await ticks(3)
+	check(not p.gear.perks&8 and p.hp>0 and w.phase==Survival.Phase.FIGHT,"Extra life consumed")
+	p.invulnerable=0.
+	p.damage(1000,true)
+	await ticks(3)
+	check(w.phase==Survival.Phase.REPORT and not w.win,"Team wipe")
+
+func enter_party(id: int) -> Session:
+	app.connect_port=24558+id if "loss" in args else 24558
+	app.start("host" if id==0 else "client","127.0.0.1")
+	var until:=Time.get_ticks_msec()+40000
+	while Time.get_ticks_msec()<until:
+		await ticks(1)
+		if app.screen is Session:
+			app.screen.automated=true
+			if app.screen.me: return app.screen
+	return null
+
+func party(id: int) -> void:
+	Prefs.capacity=4
+	Prefs.seat_id=406500+id
+	Prefs.language="ru" if id==0 else "en"
+	TranslationServer.set_locale(Prefs.language)
+	var g:=await enter_party(id)
+	check(g!=null,"Connected %d"%id)
+	if not g: return
+	if id==0:
+		g.watch.roll.seed=79021
+		print("READY FOR GUESTS")
+	if id==3: check(g.watch.wave>0 and g.watch.site.boards[0]>0,"Late join receives wave and barricade")
+	var start:=Time.get_ticks_msec()
+	var seen:=false
+	var fell:=false
+	var recovered:=false
+	var rejoined:=false
+	var ready_wave:=-1
+	var max_roster:=0
+	var max_foes:=0
+	var ping_sum:=0
+	var pings:=0
+	var evac:=false
+	var server_id:=0
+	var early:=false
+	var other:=0
+	for frame in 20000:
+		await ticks(1)
+		if Time.get_ticks_msec()>start+200000 or not is_instance_valid(g): break
+		var p:=g.me
+		var w:=g.watch
+		var n:=g.players.size()
+		max_foes=maxi(max_foes,g.foes.size())
+		max_roster=maxi(max_roster,n)
+		if frame%60==0 and g.ping>0:
+			ping_sum+=g.ping
+			pings+=1
+		if frame%720==0: print("PROGRESS ",id," n ",n," wave ",w.wave," left ",w.left," ms ",g.ping," HP ",p.hp," t ",roundi(w.time))
+		if w.phase==Survival.Phase.REPORT:
+			seen=true
+			print("NET RESULT ",id," ",w.stats," kills ",g.story.kills," max active ",max_foes," frames ",g.latest," mean RTT ",ping_sum/maxi(1,pings))
+			check(w.win and w.wave==3 and w.seats==15 and w.stats[0][1]>=1 and g.story.kills>15,"Shared evacuation and stats")
+			break
+		if w.wave==0:
+			if id==0 and n>=3 and not fell:
+				fell=true
+				check(await access(g,"board",0) and w.site.boards[0]==150,"Paid barricade synchronizes")
+				p.position=FloorPlan.START
+				p.velocity=Vector3.ZERO
+				await ticks(8)
+				var friend:=member(g,1)
+				friend.invulnerable=0.
+				w.rules.friendly=false
+				g.deal_damage(friend,45,p.team,p.uid)
+				check(friend.hp==100,"Friendly fire off")
+				w.rules.friendly=true
+				g.deal_damage(friend,40,p.team,p.uid)
+				check(friend.hp==86,"Friendly fire on")
+				w.rules.friendly=false
+				friend.damage(200,false)
+				await ticks(46)
+				g.command("use")
+				check(friend.life==Resident.Life.ALIVE,"Help fallen officer")
+				server_id=g.assignments.get(406502,-1)
+			if id!=0 and member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
+			if w.stats[0][1]>0 and n>=3 and ready_wave<0:
+				if id==2:
+					for attempt in 5:
+						var aim:=Defence.FORGES[0]+Vector3.UP*1.35
+						point(p,aim)
+						if p.position.distance_to(Defence.FORGES[0])>2.65:
+							p.move=Vector2.UP
+							await ticks(25)
+							p.move=Vector2.ZERO
+							await ticks(24)
+						point(p,aim)
+						await ticks(15)
+						print("STORE ",p.slot," ",p.position," ",g.focus(p).get("op","none")," ",p.bag.money)
+						if not g.shop: g.command("use")
+						await ticks(36)
+						if g.shop:
+							g.command("buy",0)
+							await ticks(42)
+							g.close_panel()
+						if p.gear.has_gun(2): break
+					check(p.gear.has_gun(2),"Remote armory purchase")
+				g.command("ready")
+				ready_wave=0
+			continue
+		if w.wave==1 and not early:
+			early=true
+			if id==0: print("LATE GUEST MAY JOIN")
+			if id in [1,2]: check(fell and w.stats[0][1]==1,"Down and revival replicated")
+		if id==2 and not rejoined and w.wave>=1 and max_roster==4:
+			var slot:=p.slot
+			var money:=p.bag.money
+			g.set_physics_process(false)
+			app.peer.get_peer(1).peer_disconnect()
+			await ticks(33)
+			app.home("")
+			await ticks(50)
+			g=await enter_party(id)
+			if not g:
+				check(false,"Reconnected")
+				return
+			rejoined=true
+			check(g.me.slot==slot and g.me.gear.has_gun(2) and g.me.bag.money>=money,"Rejoin same slot and inventory")
+			continue
+		if id==0 and max_roster==4:
+			if n<4: other=1
+			if n==4 and other>0: recovered=member(g,server_id)!=null and member(g,server_id).gear.has_gun(2)
+		if w.phase==Survival.Phase.PREP and ready_wave!=w.wave and n==4:
+			ready_wave=w.wave
+			g.command("ready")
+		elif w.phase==Survival.Phase.FIGHT:
+			defend(g,frame)
+		elif w.phase==Survival.Phase.EXIT and id==0 and not evac:
+			# Physical traversal is exercised separately by patrol(). Isolate
+			# the four-party hold and authoritative outcome here.
+			evac=true
+			for member_p: Resident in g.players.values():
+				member_p.position=w.EXIT_POINT+Session.OFFSET[member_p.slot]
+				member_p.velocity=Vector3.ZERO
+		if p.life==Resident.Life.ALIVE and g.patient(p) and frame%20==0: g.command("use")
+	if id==0: check(recovered,"Host observed disconnect and resume after late join")
+	if id==2: check(rejoined,"Rejoin occurred")
+	check(seen and max_roster==4 and max_foes>0,"Roster, live combat and final report")
+	if id==0: await ticks(120)
