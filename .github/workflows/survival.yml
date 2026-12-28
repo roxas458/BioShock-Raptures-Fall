@@ -1,0 +1,85 @@
+name: Survival S1 · Godot tests and Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [survival-line9]
+permissions:
+  contents: read
+concurrency:
+  group: survival-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Check offline snapshot on a disposable working tree
+        run: python3 tests/line9_preserve.py
+      - name: Install official Godot 4.7.2 and matching Windows export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          v=4.7.2-stable
+          url="https://github.com/godotengine/godot/releases/download/$v"
+          engine="Godot_v${v}_linux.x86_64"
+          template="Godot_v${v}_export_templates.tpz"
+          for file in SHA512-SUMS.txt "$engine.zip" "$template"; do
+            curl -fsSL --retry 3 "$url/$file" -o "$file"
+          done
+          sha512sum -c SHA512-SUMS.txt --ignore-missing
+          unzip -q "$engine.zip"
+          chmod +x "$engine"
+          ln -s "$RUNNER_TEMP/$engine" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dir"
+          unzip -j "$template" 'templates/windows_release_x86_64.exe' -d "$dir"
+      - name: Run import and game checks
+        run: bash tests/verify-survival.sh
+      - name: Capture the in-game counter in OpenGL
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CAPTURE_DIR="$RUNNER_TEMP/line9-shots"
+          export XDG_DATA_HOME="$RUNNER_TEMP/line9-capture-profile"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          mkdir -p "$CAPTURE_DIR"
+          xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --windowed tests/line9_gallery.tscn |& tee check-logs/capture.log
+          grep -q '^PASS Line 9 in-game captures' check-logs/capture.log
+          if grep -qE 'SCRIPT ERROR:|^ERROR:' check-logs/capture.log; then exit 1; fi
+          test "$(find "$CAPTURE_DIR" -name '*.jpg' | wc -l)" = 5
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Line9-screens
+          path: ${{ runner.temp }}/line9-shots/*.jpg
+          if-no-files-found: error
+      - name: Export Windows x64
+        run: |
+          set -euo pipefail
+          bash tests/package.sh |& tee build.log
+          if grep -qE 'SCRIPT ERROR:|^ERROR:' build.log; then exit 1; fi
+          dest="$RUNNER_TEMP/line9-win64"
+          unzip -q build/*-win64.zip -d "$dest"
+          git rev-parse HEAD > "$dest/source-commit.txt"
+          cd "$dest"
+          sha256sum RapturesFall.exe RapturesFall.pck > CHECKSUMS.txt
+          sha256sum -c CHECKSUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RapturesFall-Survival-S1-Windows
+          path: ${{ runner.temp }}/line9-win64/
+          compression-level: 5
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-logs
+          path: |
+            build.log
+            check-logs/
