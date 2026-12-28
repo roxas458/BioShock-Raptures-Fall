@@ -242,6 +242,8 @@ func focus(p: Resident) -> Dictionary:
 		var pt := friend.position+Vector3.UP*.74
 		if pt.distance_to(p.eye())<2.8 and ray(p.eye(),pt,1|32).is_empty():
 			return {"op":"revive","title":tr("Поднять бойца 0%d") % (friend.slot+1),"id":friend.uid}
+	var parcel:=level.line9.focus(self,p)
+	if not parcel.is_empty(): return parcel
 	var origin := p.eye()
 	var facing := p.direction()
 	for i: int in level.nearby(origin):
@@ -301,9 +303,12 @@ func treat(p: Resident) -> void:
 	notify(recipient.uid,"Товарищ перевязал вас")
 	notify(p.uid,"Вы перевязали товарища")
 
-func use(p: Resident) -> void:
+func use(p: Resident,order:=-1) -> void:
 	var item := focus(p)
-	if item.is_empty(): return
+	if item.is_empty() or (order>=0 and not item.has("line9")): return
+	if item.has("line9"):
+		level.line9.use(self,p,item,order)
+		return
 	if watch:
 		if item.op in ["shop","forge","genes"]:
 			if watch.site.fault or watch.site.blackout:
@@ -361,7 +366,9 @@ func use(p: Resident) -> void:
 			else: open_shop.rpc_id(p.uid)
 
 func buy(p: Resident,index: int) -> void:
-	var current: String = focus(p).get("op","")
+	var target:=focus(p)
+	if target.has("line9"): return
+	var current: String = target.get("op","")
 	var page := ["shop","forge","genes"].find(current)
 	if page<0 or index<0 or index>=8: return
 	if watch and (watch.site.fault or watch.site.blackout): return
@@ -418,7 +425,8 @@ func fx(cue: String,a: Vector3,b:=Vector3.ZERO,actor:=0,hit:=0) -> void:
 @rpc("authority","call_remote","unreliable",1)
 func play_fx(cue: String,a: Vector3,b: Vector3,actor: int,hit: int) -> void:
 	fx_count += 1
-	effects.show_fx(cue,a,b)
+	var hand: Node3D=me.view.left if cue=="shock" and actor==uid and me and me.view else null
+	effects.show_fx(cue,a,b,hand)
 	if actor<0 and foes.has(-actor): foes[-actor].rig.kick = 1.
 	if players.has(actor):
 		var p: Resident = players[actor]
@@ -462,6 +470,9 @@ func command(action: String,value:=-1) -> void:
 	if action=="power" and watch and not me.gear.has_gene(value):
 		show_info("Плазмид не куплен")
 		return
+	if action=="use":
+		var target:=focus(me)
+		if target.has("line9"): value=level.line9.intent(self,me,target)
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":
@@ -756,6 +767,7 @@ func _input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_UP: command("weapon",me.gear.next(me.weapon,-1) if watch else posmod(me.weapon-1,5))
 			MOUSE_BUTTON_WHEEL_DOWN: command("weapon",me.gear.next(me.weapon,1) if watch else (me.weapon+1)%5)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if story.ballot<0 and mode!="solo" and preload("res://line9/hand.gd").key(self,e): return
 		for key: String in ["use","reload","med","inject","jump"]:
 			if e.is_action_pressed(key): command(key)
 		if e.physical_keycode==KEY_T or e.keycode==KEY_T: command("treat")

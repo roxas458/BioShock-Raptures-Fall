@@ -11,6 +11,7 @@ func _init(owner: Node) -> void:
 func act(p: Resident,action: String,value: int) -> void:
 	if p.life!=Resident.Life.ALIVE or session.story.stage==Chapter.Stage.WON: return
 	match action:
+		"handoff": preload("res://line9/hand.gd").exchange(session,p,value)
 		"signal": session.signal_target(p)
 		"ready":
 			if session.watch: session.watch.ready(p)
@@ -40,7 +41,7 @@ func act(p: Resident,action: String,value: int) -> void:
 		"cast": cast(p)
 		"fire": shoot(p)
 		"treat": session.treat(p)
-		"use": session.use(p)
+		"use": session.use(p,value)
 		"buy": session.buy(p,value)
 
 func shoot(p: Resident) -> void:
@@ -143,7 +144,9 @@ func cast(p: Resident) -> void:
 		session.notify(p.uid,"ПКМ   •   Бросить ящик")
 	else:
 		var focused: Dictionary = session.focus(p)
-		if focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
+		if p.ability==0 and session.level.line9.surge(session,p,focused):
+			end=focused.p
+		elif focused.get("op","")=="duty" and Chapter.POWERS.has(focused.id):
 			end = focused.p
 			session.story.duty(session,p,focused.id,p.ability)
 		elif focused.get("op","")=="story" and focused.id==Chapter.Stage.FROST:

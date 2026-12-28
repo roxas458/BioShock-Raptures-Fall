@@ -2474,3 +2474,60 @@ msgstr "and read the case files."
 
 msgid "…канал Атласа. Не переключайте. Только что в обращении он назвал себя Фрэнком Фонтейном. Повторяю, Фонтейн жив."
 msgstr "…Atlas’s channel. Stay on it. He just identified himself as Frank Fontaine in a transmission. I repeat, Fontaine is alive."
+
+msgid "Наведитесь на напарника в трёх шагах"
+msgstr "Aim at a nearby teammate"
+
+msgid "Напарник вне досягаемости"
+msgstr "Teammate out of reach"
+
+msgid "Возьмите оружие и закончите перезарядку"
+msgstr "Equip a firearm and finish reloading"
+
+msgid "В запасе ничего нет"
+msgstr "No spare supplies"
+
+msgid "У напарника нет места"
+msgstr "Teammate cannot carry any more"
+
+msgid "Передано   •   %s"
+msgstr "Given   •   %s"
+
+msgid "От напарника   •   %s"
+msgstr "From teammate   •   %s"
+
+msgid "Капсула в пути   •   %d с"
+msgstr "Capsule in transit   •   %d s"
+
+msgid "Набор давления   •   %d с"
+msgstr "Restoring pressure   •   %d s"
+
+msgid "Аптечки ×%d   •   ЕВА ×%d"
+msgstr "Kits ×%d   •   EVE ×%d"
+
+msgid "Аптечка и ЕВА"
+msgstr "First aid and EVE"
+
+msgid "Сначала выберите оружие"
+msgstr "Equip a firearm first"
+
+msgid "За счёт участка"
+msgstr "On the house"
+
+msgid "Ускорение   •   Электрошок по щитку"
+msgstr "Use Electro Bolt on the panel for express service"
+
+msgid "Ждите восстановления давления"
+msgstr "Wait for pressure to build up"
+
+msgid "Припасы получены"
+msgstr "Supplies collected"
+
+msgid "Подача через 12 с   •   Ускорить электрошоком"
+msgstr "Delivery in 12 s   •   Use Electro Bolt to speed it up"
+
+msgid "Сброс пара   •   Заберите капсулу"
+msgstr "Steam released   •   Collect your capsule"
+
+msgid "Состояние аппарата изменилось"
+msgstr "The station status has changed"
