@@ -175,6 +175,41 @@ static func lamp(root: Node3D,p: Vector3,c: String,energy: float,r: float,shadow
 # Normalized fittings with the same finish differ only by tint. Batch within
 # one spatial cell or animated pivot, never across independently moving bones.
 static var finishes := {}
+static var flat_boxes := {}
+
+static func orthogonal_faces(frame: Basis) -> bool:
+	for i in 3:
+		var axis:=frame[i].normalized().abs()
+		if not axis.is_equal_approx(Vector3.RIGHT) and not axis.is_equal_approx(Vector3.UP) and not axis.is_equal_approx(Vector3.BACK):
+			return false
+	return true
+
+static func planar_box(model: BoxMesh,frame: Basis) -> BoxMesh:
+	var source:=model.material as StandardMaterial3D
+	if not source or not model.has_meta(&"deco_shape") or not source.uv1_triplanar: return model
+	# Bevels, tilted walls and curves must retain the full three-way blend.
+	if source.uv1_world_triplanar and not orthogonal_faces(frame): return model
+	if flat_boxes.has(model): return flat_boxes[model]
+	var flat:=ShaderMaterial.new()
+	if source.normal_enabled and source.roughness_texture and source.uv1_world_triplanar:
+		flat.shader=preload("res://world/planar.gdshader")
+		flat.set_shader_parameter("relief",source.normal_texture)
+		flat.set_shader_parameter("finish",source.roughness_texture)
+		flat.set_shader_parameter("strength",source.normal_scale)
+	elif source.albedo_texture and not source.normal_enabled:
+		flat.shader=preload("res://world/veneer.gdshader")
+		flat.set_shader_parameter("in_world",source.uv1_world_triplanar)
+	else: return model
+	flat.set_shader_parameter("tint",source.albedo_color)
+	flat.set_shader_parameter("paint",source.albedo_texture)
+	flat.set_shader_parameter("frequency",source.uv1_scale.x)
+	flat.set_shader_parameter("metal",source.metallic)
+	flat.set_shader_parameter("rough",source.roughness)
+	var box:=model.duplicate() as BoxMesh
+	box.material=flat
+	flat_boxes[model]=box
+	return box
+
 static func palette(model: PrimitiveMesh) -> PrimitiveMesh:
 	if not model.has_meta(&"deco_shape"): return model
 	var material_3d := model.material as StandardMaterial3D
@@ -199,12 +234,20 @@ static func palette(model: PrimitiveMesh) -> PrimitiveMesh:
 static func collect(groups: Dictionary,cell: float,xform: Transform3D,source: Mesh) -> void:
 	var grid := Vector3i.ZERO
 	if cell>0.:
-		grid = Vector3i(floori(xform.origin.x/cell),0,floori(xform.origin.z/cell))
+		# Shadow cubes cull an entire MultiMesh at a time. Keep cheap boxes
+		# together, but don't submit a floor's worth of curved fittings
+		# to all six faces of a light on the floor above it.
+		var curved:=source is SphereMesh or source is CylinderMesh
+		var span:=minf(cell,9.) if curved else cell
+		var floor_id:=floori(xform.origin.y/4.) if curved else 0
+		grid = Vector3i(floori(xform.origin.x/span),floor_id,floori(xform.origin.z/span))
 	if not groups.has(grid): groups[grid] = {}
 	var local: Dictionary = groups[grid]
 	var model := palette(source) if source is PrimitiveMesh else source
+	var tinted:=model!=source
+	if cell>0. and model is BoxMesh: model=planar_box(model,xform.basis)
 	if not local.has(model): local[model] = []
-	local[model].append([xform,source])
+	local[model].append([xform,source,tinted])
 
 static func batch(root: Node3D, cell:=0.) -> void:
 	var groups := {}
@@ -220,16 +263,16 @@ static func batch(root: Node3D, cell:=0.) -> void:
 	for local: Dictionary in groups.values():
 		for model: Mesh in local:
 			var list: Array = local[model]
+			var tinted: bool=list[0][2]
 			if list.size()==1:
 				var single := MeshInstance3D.new()
-				single.mesh = list[0][1]
+				single.mesh = list[0][1] if tinted else model
 				single.transform = list[0][0]
 				root.add_child(single)
 				continue
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = model
-			var tinted: bool = list[0][1]!=model
 			mm.use_colors = tinted
 			mm.instance_count = list.size()
 			for i in list.size():

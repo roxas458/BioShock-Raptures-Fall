@@ -10,16 +10,80 @@ const CHEST := preload("res://assets/art/walnut.png")
 var game: Node
 var center := Vector2(800,450)
 
-func gear(c: Vector2,r: float,fill: Color=INK) -> void:
+# Each child keeps a native CanvasItem command list at the current display
+# resolution. The main surface still tracks world-space markers every frame.
+enum Surface { MAIN, VITALS, EQUIPMENT, RETICLE, RADIO }
+var surface:=Surface.MAIN
+var panels: Array[Control]=[]
+var last_values: Array=[]
+
+func _ready() -> void:
+	if surface!=Surface.MAIN: return
+	panels.append(self)
+	for id in [Surface.VITALS,Surface.EQUIPMENT,Surface.RETICLE,Surface.RADIO]:
+		var child: Control=get_script().new()
+		child.name=Surface.keys()[id].to_pascal_case()
+		child.surface=id
+		child.game=game
+		child.show_behind_parent=id!=Surface.RADIO
+		child.hide()
+		panels.append(child)
+		add_child(child)
+
+func refresh(values: Array) -> void:
+	if not visible: show()
+	if last_values!=values:
+		last_values=values
+		queue_redraw()
+
+func instruments(p: Resident) -> void:
+	var playing: bool=p!=null and p.life==Resident.Life.ALIVE and game.story.stage!=Chapter.Stage.WON and game.story.opening<=0 and not (game.paused or game.shop or game.journal)
+	if not playing:
+		for i in range(1,panels.size()): panels[i].hide()
+		return
+	var w:=p.weapon
+	panels[Surface.VITALS].refresh([p.flash,p.eve,p.hp,p.bag.supplies[1],p.bag.supplies[0]])
+	panels[Surface.EQUIPMENT].refresh([w,p.view.focus_power,p.holding>=0,p.ability,p.bag.ammo[w],p.bag.supplies[w+1],p.reload_time>0,p.gear.charges,p.gear.ammo_kind,Prefs.language])
+	panels[Surface.RETICLE].refresh([w,p.view.focus_power,p.recoil,p.hit_mark>0])
+
+# Reuse the two-tone brass ring across the HUD and shop. The teeth form a
+# single triangle list, followed by the same antialiased edge strokes.
+static var rings: Dictionary={}
+
+func make_ring(r: float) -> Array:
 	var points := PackedVector2Array()
 	for i in 48:
-		points.append(c+Vector2.RIGHT.rotated(i*TAU/48)*(r+(5 if i%2==0 else -2)))
-	draw_colored_polygon(points,Color("9d815e"))
-	for k in range(0,48,2):
-		draw_colored_polygon(PackedVector2Array([points[k],points[k-1],c]),Color("f9d79c") if k>=24 else Color("c0a789"))
-		draw_line(points[k],points[(k+1)%48],Color("291b12"),1.3,true)
+		points.append(Vector2.RIGHT.rotated(i*TAU/48)*(r+(5 if i%2==0 else -2)))
+	var faces:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var edges:=PackedVector2Array()
+	for k in 48:
+		var color:=Color("9d815e")
+		if k%2==0:
+			color=Color("f9d79c") if k>=24 else Color("c0a789")
+			edges.append(points[k])
+			edges.append(points[k+1])
+		faces.append(points[k])
+		faces.append(points[k-1])
+		faces.append(Vector2.ZERO)
+		for i in 3: colors.append(color)
+	var mesh:=ArrayMesh.new()
+	var arrays:=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=faces
+	arrays[Mesh.ARRAY_COLOR]=colors
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	points.append(points[0])
-	draw_polyline(points,Color("eed7b2"),1.05,true)
+	return [mesh,edges,points]
+
+func gear(c: Vector2,r: float,fill: Color=INK) -> void:
+	if not rings.has(r): rings[r]=make_ring(r)
+	var ring: Array=rings[r]
+	draw_set_transform(c)
+	draw_mesh(ring[0],null)
+	draw_multiline(ring[1],Color("291b12"),1.3,true)
+	draw_polyline(ring[2],Color("eed7b2"),1.05,true)
+	draw_set_transform(Vector2.ZERO)
 	draw_circle(c,r-2,Color("422a18"))
 	draw_circle(c,r-4,fill)
 	draw_arc(c,r-3,0,TAU,56,GOLD,2.,true)
@@ -95,6 +159,9 @@ func meter(pos: Vector2,fraction: float,count: int,tone: Color,med: bool) -> voi
 		draw_set_transform(Vector2.ZERO,0.)
 
 func radio(speaker: String,message: String) -> void:
+	panels[Surface.RADIO].refresh([speaker,message,Prefs.subs,Prefs.captions])
+
+func draw_radio(speaker: String,message: String) -> void:
 	var nameplate := Prefs.subtitle(speaker)
 	var id := B.NAMES.find(speaker)
 	if id<0: id = 9
@@ -208,6 +275,18 @@ func target_marker(p: Resident) -> void:
 
 func _draw() -> void:
 	var p: Resident = game.me
+	if surface!=Surface.MAIN:
+		if not p or last_values.is_empty(): return
+		match surface:
+			Surface.VITALS:
+				if p.flash>0: draw_rect(Rect2(0,0,1600,900),Color(.55,.02,.01,p.flash*.42))
+				meter(Vector2(92,134),p.eve/100.,p.bag.supplies[1],Color("264d90"),false)
+				meter(Vector2(112,93),p.hp/100.,p.bag.supplies[0],Color("a03b24"),true)
+			Surface.EQUIPMENT: equipment(p)
+			Surface.RETICLE: reticle(p)
+			Surface.RADIO: draw_radio(last_values[0],last_values[1])
+		return
+	instruments(p)
 	if not p:
 		lettering("ПОДКЛЮЧЕНИЕ…",800,460,35,GOLD,.5,true)
 		return
@@ -227,9 +306,8 @@ func _draw() -> void:
 	if game.journal:
 		dossier(chapter)
 		return
-	if p.flash>0:
-		draw_rect(Rect2(0,0,1600,900),Color(.55,.02,.01,p.flash*.42))
 	if p.life!=Resident.Life.ALIVE:
+		if p.flash>0: draw_rect(Rect2(0,0,1600,900),Color(.55,.02,.01,p.flash*.42))
 		draw_rect(Rect2(0,0,1600,900),Color(.14,0,.01,.58))
 		var hurt := p.life==Resident.Life.DOWN
 		lettering("ВЫ РАНЕНЫ" if hurt else "ВЫ ПОГИБЛИ",800,376,61,LIT,.5,true)
@@ -243,8 +321,6 @@ func _draw() -> void:
 		lettering("Позовите товарища. Чтобы поднять вас, ему нужно нажать E." if hurt else "Возвращение к контрольной точке",800,482,30)
 		lettering(str(ceili(p.timer)),800,563,52,GOLD)
 		return
-	meter(Vector2(92,134),p.eve/100.,p.bag.supplies[1],Color("264d90"),false)
-	meter(Vector2(112,93),p.hp/100.,p.bag.supplies[0],Color("a03b24"),true)
 	if game.watch: shift(p,game.watch)
 	elif chapter.stage!=last_stage and chapter.talk<=0:
 		goal_until = chapter.alive_time+6.
@@ -272,9 +348,7 @@ func _draw() -> void:
 	for slot: int in game.signals:
 		var marker: Array = game.signals[slot]
 		signal_marker(p,marker[0],slot,marker[1]-chapter.alive_time,false)
-	equipment(p)
 	if Prefs.guide and chapter.talk<=0: target_marker(p)
-	reticle(p)
 	var strip:=56.
 	for f: Splicer in game.foes.values():
 		if game.watch and f.heavy() and f.hp>0 and f.position.distance_to(p.position)<33.:
@@ -318,7 +392,9 @@ func _draw() -> void:
 		elif id>=26: radio(B.NAMES[0],Defence.Finch.LINES[id-26])
 		elif id>=20: radio(B.NAMES[0],Survival.WIRE[id-20])
 		else: radio("Пост № 4",Survival.ALERT[id])
-	elif chapter.ballot>=0: ballot(chapter)
+	elif chapter.ballot>=0:
+		panels[Surface.RADIO].hide()
+		ballot(chapter)
 	elif game.tape_time>0 and chapter.talk<=0 and chapter.dispatch_timer<=0: radio(B.NAMES[0],Chapter.TAPES[game.tape_id])
 	elif chapter.talk>0:
 		var part := chapter.current()
@@ -327,6 +403,7 @@ func _draw() -> void:
 		var id := chapter.dispatch
 		if id>=12: radio(Chapter.LOCAL_CASES.speaker(id-12),Chapter.LOCAL_CASES.WORDS[id-12])
 		else: radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
+	else: panels[Surface.RADIO].hide()
 
 func pause_screen() -> void:
 	if game.video_open:

@@ -22,6 +22,7 @@ for test in mechanics persistence trial; do
   run "$test" godot --headless --fixed-fps 60 tests/runner.tscn -- "$test"
 done
 if [[ -f tests/survival.tscn ]]; then
+  run smooth env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- smooth
   run skins env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- skins
   run timing env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- timing
   run reloads env CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/survival.tscn -- reloads

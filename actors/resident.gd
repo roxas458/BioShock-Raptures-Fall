@@ -50,6 +50,18 @@ var target: Vector3
 var yaw_goal := 0.0
 var recoil := 0.0
 
+# The client sends controls, never a position. Frame numbers are local to
+# one connection. Only the guest keeps displacements still in flight.
+const LEAD_LIMIT:=30
+var input_frame:=0
+var held_frames:=0
+var steps: Array[Vector3]=[]
+var correction:=Vector3.ZERO
+var missing_ticks:=0
+var eye_height:=1.63
+var last_eye:=Vector3.INF
+var eye_step:=Vector3.ZERO
+
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1|4|8|32
@@ -85,6 +97,7 @@ func direction() -> Vector3:
 func aim(yaw: float, vertical: float) -> void:
 	rotation.y = wrapf(yaw,-PI,PI)
 	pitch = clampf(vertical,-1.47,1.47)
+	if camera and not inspection: camera.rotation.x=pitch+recoil
 
 func switch_to(id: int) -> void:
 	if id==weapon or id<0 or id>4: return
@@ -140,6 +153,10 @@ func simulate(dt: float) -> void:
 	elif power_delay<=0 and holding<0:
 		eve = minf(100,eve+dt*2.7*(1+int(bag.supplies[7])))
 	advance_reload(dt)
+	if not local and input_frame>0: held_frames=mini(held_frames+1,LEAD_LIMIT)
+	walk_body(dt)
+
+func walk_body(dt: float) -> void:
 	var duck := (buttons & InputFlag.DUCK)!=0 or life!=Life.ALIVE
 	lean = move_toward(lean,1.0 if duck else 0.,dt*6.6)
 	if not is_equal_approx(capsule.height,1.83-lean*.55):
@@ -158,6 +175,48 @@ func simulate(dt: float) -> void:
 	move_and_slide()
 	speed = Vector2(velocity.x,velocity.z).length() if is_on_floor() else 0.
 
+func predict(dt: float) -> void:
+	input_frame+=1
+	if life!=Life.ALIVE: return
+	# Don't keep walking away from the last known world on a broken link.
+	missing_ticks+=1
+	if missing_ticks>LEAD_LIMIT:
+		speed=0.
+		velocity=Vector3.ZERO
+		steps.clear()
+		correction=Vector3.ZERO
+		jump=false
+		return
+	var origin:=position
+	walk_body(dt)
+	steps.append(position-origin)
+	if steps.size()>LEAD_LIMIT: steps.pop_front()
+	# Corrections are not inputs and must never be replayed as steps.
+	if not correction.is_zero_approx():
+		var adjust:=correction*minf(1.,dt*16.) if correction.length_squared()>.0001 else correction
+		var before:=position
+		if move_and_collide(adjust): correction=Vector3.ZERO
+		else: correction-=position-before
+
+func reconcile(row: Array,first: bool) -> void:
+	var warp: bool=first or life!=row[8] or target.distance_squared_to(position)>9. or missing_ticks>LEAD_LIMIT
+	missing_ticks=0
+	if warp:
+		last_eye=Vector3.INF
+		eye_step=Vector3.ZERO
+		steps.clear()
+		correction=Vector3.ZERO
+		position=target
+		velocity=Vector3.ZERO
+		jump=false
+		return
+	if life!=Life.ALIVE or row.size()<24: return
+	var unconfirmed:=clampi(input_frame-int(row[23]),0,steps.size())
+	while steps.size()>unconfirmed: steps.pop_front()
+	var expected:=target
+	for displacement in steps: expected+=displacement
+	correction=expected-position
+
 func damage(amount: int,solo: bool) -> void:
 	if life!=Life.ALIVE or invulnerable>0: return
 	hp = maxi(0,hp-roundi(amount*.75 if bag.supplies[6] else amount))
@@ -174,6 +233,8 @@ func kitchen_aid() -> bool:
 	return get_parent().watch.site.lyre.meal==Defence.Lyre.Meal.KITCHEN
 
 func revive(respawn: bool,at:=Vector3.ZERO) -> void:
+	last_eye=Vector3.INF
+	eye_step=Vector3.ZERO
 	if respawn:
 		position = at
 		velocity = Vector3.ZERO
@@ -204,6 +265,8 @@ func recover_after_wave(checkpoint: Vector3) -> void:
 func inspect_body(enabled: bool) -> void:
 	if not local or enabled==inspection: return
 	inspection=enabled
+	last_eye=Vector3.INF
+	eye_step=Vector3.ZERO
 	if inspection and not rig:
 		rig=Rig.new()
 		add_child(rig)
@@ -219,8 +282,14 @@ func show_shot(serial: int) -> void:
 		rig.kick=1.
 		rig.field.fire()
 
+# Interpolate only the eye between fixed ticks. Aim, collision queries and
+# the host's shot origin never wait for the next presentation frame.
+func present_eye(fraction: float) -> void:
+	if eye_step==Vector3.ZERO: return
+	camera.position=Vector3.UP*eye_height-(basis.transposed()*eye_step)*(1.-fraction)
+
 func visual(dt: float,client: bool) -> void:
-	if client:
+	if client and (not local or life!=Life.ALIVE):
 		position = position.lerp(target,minf(1,dt*18)) if position.distance_to(target)<3 else target
 		if not local: rotation.y = lerp_angle(rotation.y,yaw_goal,minf(dt*18,1))
 	flash = maxf(0,flash-dt)
@@ -243,7 +312,11 @@ func visual(dt: float,client: bool) -> void:
 		camera.fov = Prefs.fov*lerpf(1.,.51 if weapon==4 else .75,view.precision)
 		recoil = maxf(0,recoil-dt*.42)
 		var y := 1.63-lean*.55+sin(stride*2.84)*minf(.033,speed*.005)
-		camera.position.y = lerpf(camera.position.y,.47 if life!=Life.ALIVE else y,minf(1,16*dt))
+		eye_height=lerpf(eye_height,.47 if life!=Life.ALIVE else y,minf(1,16*dt))
+		camera.position=Vector3.UP*eye_height
+		var here:=position+camera.position
+		eye_step=here-last_eye if not inspection and here.distance_squared_to(last_eye)<.16 else Vector3.ZERO
+		last_eye=here
 		camera.rotation.x = pitch+recoil
 		camera.rotation.z = lerpf(camera.rotation.z,.26 if life!=Life.ALIVE else 0.,minf(1,dt*6))
 		if inspection:
@@ -277,17 +350,24 @@ func report(network:=false) -> Array:
 	if network:
 		row.append_array([buttons&InputFlag.AIM,shot_count])
 		if not last_round.is_empty() and delay>0.: row.append(last_round)
+		if input_frame>0 and not local:
+			if row.size()==22: row.append([])
+			# One sample normally drives two physics ticks. Include host
+			# ticks already spent holding it between packets.
+			row.append(input_frame+maxi(held_frames-1,0))
 	return row
 
 func receive(row: Array,first: bool) -> void:
 	target = row[1]
 	yaw_goal = row[2]
+	if local: reconcile(row,first)
 	if first or not local or (life!=Life.ALIVE and row[8]==Life.ALIVE):
 		pitch = row[3]
 		if first or local: rotation.y = yaw_goal
 	if first: position = target
-	speed = row[4]
-	lean = row[5]
+	if not local or steps.is_empty() or row[8]!=Life.ALIVE:
+		speed = row[4]
+		lean = row[5]
 	if hp>row[6]: flash = .58
 	hp = row[6]
 	eve = row[7]
@@ -309,7 +389,7 @@ func receive(row: Array,first: bool) -> void:
 		shot_count=row[21]
 		if first: shown_shot=shot_count
 		elif shot_count>shown_shot:
-			if row.size()>22:
+			if row.size()>22 and not row[22].is_empty():
 				var shot: Array=row[22]
 				get_parent().play_fx(shot[0],shot[1],shot[2],uid,shot[3],shot_count)
 			else: show_shot(shot_count)

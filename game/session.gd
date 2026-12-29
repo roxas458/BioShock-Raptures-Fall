@@ -60,6 +60,7 @@ const INTRO_SECONDS := 23.2
 var sent_frames := 0
 var stream := Replication.new()
 var latest := 0
+var performance:=preload("res://core/frame_report.gd").new()
 var fx_count := 0
 var shots := 0
 var last_dialogue := -1
@@ -505,6 +506,7 @@ func command(action: String,value:=-1) -> void:
 	if action in ["power","cast"]: me.view.focus_power = true
 	if action in ["weapon","fire","reload"]: me.view.focus_power = false
 	if mode=="client":
+		if action=="jump" and me.life==Resident.Life.ALIVE: me.jump=true
 		request.rpc_id(1,action,value,me.rotation.y,me.pitch)
 	else:
 		combat.act(me,action,value)
@@ -518,11 +520,13 @@ func request(action: String,value: int,yaw: float,pitch: float) -> void:
 	combat.act(p,action,value)
 
 @rpc("any_peer","call_remote","unreliable_ordered",2)
-func steer(move: Vector2,flags: int,yaw: float,pitch: float) -> void:
+func steer(move: Vector2,flags: int,yaw: float,pitch: float,frame: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if mode!="host" or not players.has(id) or not move.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var p: Resident = players[id]
 	p.last_input = 0
+	p.input_frame=clampi(frame,0,2147483647)
+	p.held_frames=0
 	p.move = move.limit_length(1.)
 	p.buttons = flags&15
 	p.aim(yaw,pitch)
@@ -547,6 +551,7 @@ func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 	if mode!="client": return
 	var rows := stream.accept(frame,index,count,packet)
 	if rows.size()!=9: return
+	performance.packet()
 	if watch and rows[8].size()==27: watch.unpack(rows[8])
 	posts.aim = rows[7]
 	sync_signals(rows[6])
@@ -574,7 +579,9 @@ func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 		var first := not foes.has(id)
 		if first: spawn(enemies[id][0],enemies[id][1],id)
 		foes[id].receive(enemies[id],first)
-	for i in boxes.size(): level.crates[i].transform = boxes[i]
+	# Reassigning even an unchanged transform dirties nearby shadow maps.
+	for i in boxes.size():
+		if level.crates[i].transform!=boxes[i]: level.crates[i].transform=boxes[i]
 
 func inputs() -> void:
 	me.last_input = 0
@@ -586,6 +593,11 @@ func inputs() -> void:
 	if Input.is_action_pressed("duck"): me.buttons |= Resident.InputFlag.DUCK
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): me.buttons |= Resident.InputFlag.AIM
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and me.weapon==2: me.buttons |= Resident.InputFlag.TRIGGER
+
+func _process(_dt: float) -> void:
+	performance.frame(paused)
+	if me and not get_tree().paused and story.opening<=0:
+		me.present_eye(Engine.get_physics_interpolation_fraction())
 
 func _physics_process(dt: float) -> void:
 	if get_tree().paused: return
@@ -615,7 +627,12 @@ func _physics_process(dt: float) -> void:
 		Audio.play(["pressure","tug","breach"][randi()%3])
 	if me and me.inspection and (paused or shop or journal or watch.phase!=Survival.Phase.PREP or not Input.is_key_pressed(KEY_F6)):
 		me.inspect_body(false)
-	if me and not automated: inputs()
+	if me and not automated:
+		var last_move:=me.move
+		var last_buttons:=me.buttons
+		inputs()
+		if mode=="client" and (last_move!=me.move or last_buttons!=me.buttons): net_timer=0.
+	if mode=="client" and me and story.stage!=Chapter.Stage.WON: me.predict(dt)
 	if mode!="client":
 		for slot: int in signals.keys():
 			if signals[slot][1]<=story.alive_time: signals.erase(slot)
@@ -645,7 +662,7 @@ func _physics_process(dt: float) -> void:
 		if mode=="client" and me:
 			var connection := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
 			if connection and connection.get_state()==ENetPacketPeer.STATE_CONNECTED:
-				steer.rpc_id(1,me.move,me.buttons,me.rotation.y,me.pitch)
+				steer.rpc_id(1,me.move,me.buttons,me.rotation.y,me.pitch,me.input_frame)
 				ping = roundi(connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	if me:
 		if watch and transmission!=watch.transmission and watch.air>0.:
@@ -764,6 +781,9 @@ func save_shift() -> void:
 
 func _input(e: InputEvent) -> void:
 	if saving: return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8:
+		show_info("Отчёт сохранён в FrameReport.txt" if performance.save(self) else "Не удалось записать отчёт")
+		return
 	if e is InputEventKey and not e.echo and e.keycode==KEY_F6 and me and watch:
 		me.inspect_body(e.pressed and not paused and not shop and not journal and watch.phase==Survival.Phase.PREP)
 		return

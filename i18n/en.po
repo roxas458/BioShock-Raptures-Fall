@@ -2660,3 +2660,9 @@ msgstr "You took them? All right. I'll tell them you're working a double. Jonah 
 
 msgid "Мне с кухни машут белой салфеткой. Там двое санитаров. Говорят, если кто из вас упадёт, они помогут. Спрашивают, по-прежнему ли Йона берёт за вальс десять центов."
 msgstr "Someone's waving a white napkin from the kitchen. Two orderlies in there. They say they'll help if one of you goes down. They want to know if Jonah still charges a dime for a waltz."
+
+msgid "Отчёт сохранён в FrameReport.txt"
+msgstr "Report saved to FrameReport.txt"
+
+msgid "Не удалось записать отчёт"
+msgstr "Could not write the report"

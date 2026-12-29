@@ -30,6 +30,15 @@ func member(g: Session,index: int) -> Resident:
 func ticks(n: int) -> void:
 	for i in n: await get_tree().physics_frame
 
+func wait_for_navigation(map: RID) -> void:
+	# With --fixed-fps, 26 ticks can now finish before the navigation
+	# worker has published the baked region to the map.
+	var deadline:=Time.get_ticks_msec()+3000
+	while Time.get_ticks_msec()<deadline:
+		if NavigationServer3D.map_get_iteration_id(map)>0 and NavigationServer3D.map_get_closest_point_owner(map,FloorPlan.START).is_valid(): return
+		await ticks(1)
+	check(false,"Navigation region published within three seconds")
+
 
 func _ready() -> void:
 	await ticks(2)
@@ -56,6 +65,7 @@ func _ready() -> void:
 	elif "reel" in args: await reel(g)
 	elif "district" in args: await district_frames(g)
 	elif "skins" in args: await skins(g)
+	elif "smooth" in args: await smooth(g)
 	elif "upgrades" in args: await upgrades(g)
 	elif "timing" in args: await timing(g)
 	elif "reloads" in args: await reloads(g)
@@ -75,6 +85,144 @@ func _ready() -> void:
 		app.home("")
 		await ticks(3)
 		await Audio.shutdown()
+
+func smooth(g: Session) -> void:
+	g.set_physics_process(false)
+	var p:=g.me
+	g.performance.menu.record(43210)
+	press(g,KEY_F8)
+	var report:="user://FrameReport.txt"
+	var data:=FileAccess.get_file_as_string(report) if FileAccess.file_exists(report) else ""
+	check(data.contains("Gameplay") and data.contains("Esc") and data.contains("43.21") and data.contains("3D scale") and not data.contains(Prefs.address),"Local frame report splits play and menus and omits the connection address")
+	var frames:=preload("res://core/frame_report.gd").SampleWindow.new()
+	for i in 495: frames.record(16000)
+	frames.record(237000)
+	check(frames.count==480 and frames.summary().contains("237.0"),"Frame window is bounded and retains a single long stall")
+	g.info_time=0.
+	# A single fitting must not drag all the curved props on the other
+	# storey into a light's shadow pass. Keep every authored transform.
+	var layout:=Deco.Layout.new()
+	add_child(layout)
+	for y in [1.,6.]:
+		for x in [1.,18.]:
+			for i in 12:
+				Deco.ball(layout,Vector3(x,y,i*.12),Vector3.ONE*.15,"gold")
+	Deco.batch(layout,22.)
+	var total:=0
+	var largest:=0
+	for node: MultiMeshInstance3D in layout.find_children("*","MultiMeshInstance3D",true,false):
+		total+=node.multimesh.instance_count
+		largest=maxi(largest,node.multimesh.instance_count)
+	check(total==48 and largest==12,"Split curved fittings across floors and rooms without dropping instances")
+	layout.queue_free()
+	var meters:=g.hud.get_node_or_null("Vitals")
+	var ammo:=g.hud.get_node_or_null("Equipment")
+	check(meters!=null and ammo!=null,"Independent health and weapon redraws")
+	if meters and ammo:
+		var counts:=[0,0]
+		meters.draw.connect(func(): counts[0]+=1)
+		ammo.draw.connect(func(): counts[1]+=1)
+		for i in 12:
+			g.hud.queue_redraw()
+			await ticks(1)
+		check(counts==[0,0],"Stationary HUD reuses both display lists")
+		p.hp-=1
+		g.hud.queue_redraw()
+		await ticks(2)
+		check(counts==[1,0],"Damage updates health only")
+		p.bag.ammo[1]-=1
+		g.hud.queue_redraw()
+		await ticks(2)
+		check(counts==[1,1],"Firing updates ammo only")
+		g.paused=true
+		g.hud.queue_redraw()
+		await ticks(2)
+		check(not meters.visible and not ammo.visible,"Esc hides cached widgets")
+		g.paused=false
+		g.hud.queue_redraw()
+		await ticks(2)
+		check(meters.visible and ammo.visible,"Resume restores both widgets")
+		g.watch.air=3.
+		g.watch.radio=0
+		g.hud.queue_redraw()
+		await ticks(2)
+		var radio:=g.hud.get_node("Radio")
+		check(radio.visible,"Radio appears with live traffic")
+		g.watch.air=0.
+		g.hud.queue_redraw()
+		await ticks(2)
+		check(not radio.visible,"An expired transmission leaves no stale subtitles")
+	# No snapshots for the first 100 ms of a walk.
+	g.mode="client"
+	g.net_timer=99.
+	p.move=Vector2.UP
+	p.aim(0.,0.)
+	var start:=p.position
+	p.target=start
+	var hp:=p.hp
+	var bullets: int=p.bag.ammo[1]
+	p.reload_time=.3
+	for i in 6: g._physics_process(1./60.)
+	check(p.position.z<start.z-.09,"Guest moves before the round trip")
+	check(p.hp==hp and p.bag.ammo[1]==bullets and p.reload_time==.3,"Only the host can advance combat and inventory")
+	var actor:=g.join_player(31,1)
+	actor.input_frame=2
+	actor.held_frames=2
+	var pending:=p.position
+	actor.position=start+Vector3.FORWARD*(.5+1.+1.5)/60.
+	var ack:=actor.report(true)
+	check(ack.size()==24 and ack[23]==3 and actor.report().size()==20,"Held commands are acknowledged without changing save files")
+	p.receive(ack,false)
+	check(p.steps.size()==3 and p.position==pending and absf(p.correction.z)<.001,"A delayed snapshot accounts for the remaining local walk")
+	press(g,KEY_ESCAPE)
+	g.inputs()
+	check(g.paused and not get_tree().paused and p.move==Vector2.ZERO,"Esc releases motion without pausing a connected game")
+	for i in 12: g._physics_process(1./60.)
+	actor.position=p.position+Vector3.RIGHT*.12
+	actor.input_frame=p.input_frame
+	actor.held_frames=1
+	p.receive(actor.report(true),false)
+	for i in 16: g._physics_process(1./60.)
+	check(p.position.distance_to(p.target)<.01,"Stopped guest settles onto the host position")
+	press(g,KEY_ESCAPE)
+	var barrier:=StaticBody3D.new()
+	add_child(barrier)
+	barrier.position=p.position+Vector3(0,1,-1.2)
+	Deco.collider(barrier,Vector3.ZERO,Vector3(5,2,.2))
+	await ticks(1)
+	p.move=Vector2.UP
+	for i in 48:
+		if i%10==0:
+			actor.position=p.position
+			actor.input_frame=p.input_frame
+			p.receive(actor.report(true),false)
+		g._physics_process(1./60.)
+	check(p.position.z>barrier.position.z+.41 and p.position.z<barrier.position.z+.50,"Prediction stops against solid walls")
+	actor.position=barrier.position+Vector3(0,-1,-.25)
+	actor.input_frame=p.input_frame
+	p.receive(actor.report(true),false)
+	for i in 40: g._physics_process(1./60.)
+	check(p.position.z>barrier.position.z+.41 and p.steps.is_empty(),"Correction cannot cross a wall and prediction stops on a stalled link")
+	barrier.queue_free()
+	actor.position=start
+	actor.life=Resident.Life.DEAD
+	p.receive(actor.report(true),false)
+	actor.revive(true,Vector3(-29,.04,-16.))
+	p.receive(actor.report(true),false)
+	check(p.life==Resident.Life.ALIVE and p.position==actor.position and p.velocity==Vector3.ZERO and p.steps.is_empty(),"Vita return clears old movement immediately")
+	p.move=Vector2.ZERO
+	g.mode="solo"
+	p.visual(1./60.,false)
+	var eye:=p.camera.global_position
+	p.position.x+=.08
+	p.visual(1./60.,false)
+	p.aim(.75,.35)
+	p.present_eye(.5)
+	check(absf(p.camera.global_position.x-eye.x-.04)<.001 and is_equal_approx(p.camera.rotation.x,.35),"Intermediate render frames smooth travel but never delay mouse pitch")
+	p.position.x+=8.
+	p.visual(1./60.,false)
+	p.present_eye(.5)
+	check(absf(p.camera.global_position.x-p.position.x)<.001,"Teleports skip eye interpolation")
 
 func pictures(g: Session) -> void:
 	var p:=g.me
@@ -375,6 +523,7 @@ func party(id: int) -> void:
 	if id==0:
 		g.watch.roll.seed=79021
 		print("READY FOR GUESTS")
+	var fell:=false
 	if id==2:
 		var before:=g.latest
 		var initial:=Prefs.brightness
@@ -382,15 +531,27 @@ func party(id: int) -> void:
 		press(g,KEY_DOWN)
 		press(g,KEY_ENTER)
 		press(g,KEY_RIGHT)
-		await ticks(18)
+		for i in 18:
+			await ticks(1)
+			if member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
 		check(g.video_open and not get_tree().paused and g.latest>before and Prefs.brightness==initial+5,"Live graphics leave client snapshots running")
 		press(g,KEY_LEFT)
 		press(g,KEY_ESCAPE)
 		press(g,KEY_ESCAPE)
+		var before_walk:=g.me.position
+		g.me.move=Vector2.UP
+		await ticks(6)
+		check(g.me.position.z<before_walk.z-.06 and g.me.steps.size()>0,"Guest walks on resume with packets in flight")
+		press(g,KEY_ESCAPE)
+		g.inputs()
+		for i in 38:
+			await ticks(1)
+			if member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
+		check(g.me.move==Vector2.ZERO and g.me.position.distance_to(g.me.target)<.1,"Esc stops the guest at the shared position")
+		press(g,KEY_ESCAPE)
 	if id==3: check(g.watch.wave>0 and g.watch.site.boards[0]>0,"Late join receives wave and barricade")
 	var start:=Time.get_ticks_msec()
 	var seen:=false
-	var fell:=false
 	var recovered:=false
 	var rejoined:=false
 	var ready_wave:=-1
@@ -556,6 +717,7 @@ func lyre_checks(g: Session) -> void:
 	var p:=g.me
 	var job:=w.site.lyre
 	var nav:=p.get_world_3d().navigation_map
+	await wait_for_navigation(nav)
 	for goal: Vector3 in [L.LISTEN,L.TABLE+Vector3.LEFT*1.97,L.BELL+Vector3.FORWARD*1.93]:
 		var path:=NavigationServer3D.map_get_path(nav,p.position,goal,true)
 		print("Walk from ",p.position," to ",goal," steps ",path.size()," endpoint ",path[-1] if path.size() else null)
@@ -626,6 +788,7 @@ func garden_checks(g: Session) -> void:
 	var p:=g.me
 	var f:=w.site.finch
 	var map:=p.get_world_3d().navigation_map
+	await wait_for_navigation(map)
 	var disc:=Vector3(-56,0,48.2)
 	for pair in [[Vector3(-35,0,41),disc],[Vector3(-78,0,41),disc],[disc,Vector3(-63,4,62.63)],[disc,Vector3(-49,4,62.63)],[disc,Vector3(-56,0,63.26)],[Vector3(-28,0,-14),Vector3(-28,0,-28)],[Vector3(-46,0,-14),Vector3(-46,0,-28)]]:
 		var path:=NavigationServer3D.map_get_path(map,pair[0],pair[1],true)
