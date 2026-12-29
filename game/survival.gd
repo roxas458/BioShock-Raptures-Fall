@@ -37,7 +37,6 @@ const WIRE := [
 const EXIT_POINT := Vector3(-14,0,-165)
 const CLINIC := Vector3(-39,0,-45)
 const DESK := Vector3(0,4,30)
-const FIRST := "Всем в отель. G — готовность"
 const MAX_ACTIVE := 20
 var rules := MatchRules.new()
 var site := Defence.new()
@@ -171,36 +170,10 @@ func start_wave(s: Node) -> void:
 	left = roster.size()
 	s.fx("siren",s.story.checkpoint)
 
+var approaches:=preload("res://game/approaches.gd").new()
+
 func spawn_point(s: Node,target: Resident) -> Vector3:
-	var nav: RID = s.get_world_3d().navigation_map
-	var fallback := Vector3.INF
-	var best := -INF
-	# Restrict path queries to a handful of plausible, walkable approaches.
-	for attempt in 14:
-		var dir := roll.randf_range(0,TAU)
-		var aim := target.position+Vector3(sin(dir),0,cos(dir))*roll.randf_range(11.,29.)
-		var pos := NavigationServer3D.map_get_closest_point(nav,aim)
-		var dist := pos.distance_to(target.position)
-		if dist<6. or dist>36. or site.locked(pos): continue
-		var seen := false
-		var clear := true
-		for p: Resident in s.players.values():
-			if p.life!=Resident.Life.ALIVE: continue
-			if pos.distance_squared_to(p.position)<36.: clear=false
-			if p.direction().dot(p.eye().direction_to(pos+Vector3.UP))>.42 and s.ray(p.eye(),pos+Vector3.UP,1).is_empty(): seen=true
-		for f: Splicer in s.foes.values():
-			if f.hp>0 and pos.distance_squared_to(f.position)<2.: clear=false
-		if not clear: continue
-		var path := NavigationServer3D.map_get_path(nav,pos,target.position,true)
-		if path.is_empty() or path[-1].distance_to(target.position)>2.5: continue
-		var cost := 0.
-		for i in range(1,path.size()): cost += path[i-1].distance_to(path[i])
-		var score := dist*.2-cost*.15-(10. if seen else 0.)
-		if score>best:
-			fallback=pos
-			best=score
-		if not seen and cost<43.: break
-	return fallback
+	return approaches.choose(s,target,site,roll)
 
 func add_enemy(s: Node,role: int,p: Resident) -> bool:
 	var pos := spawn_point(s,p)

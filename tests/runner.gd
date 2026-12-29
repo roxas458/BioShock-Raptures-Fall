@@ -532,28 +532,28 @@ func click_at(x: float, y: float) -> InputEventMouseButton:
 
 func menu_checks(menu: Node) -> void:
 	var mouse := InputEventMouseMotion.new()
-	for i in 8:
-		mouse.position = Vector2(800,538+39*i)
+	for i in 9:
+		mouse.position = Vector2(800,530+37*i)
 		menu._input(mouse)
 		check(menu.selected==i, "Pointer target %d" % i)
-	menu._input(click_at(800,577))
+	menu._input(click_at(800,567))
 	check(menu.page=="load" and menu.rows().back()=="Назад","Load list with Back command")
 	menu.back()
-	menu._input(click_at(800,694))
+	menu._input(click_at(800,715))
 	check(menu.page=="credits","Credits")
 	menu.back()
-	menu._input(click_at(800,733))
+	menu._input(click_at(800,752))
 	check(menu.page=="guide","Control reference")
 	menu.back()
 	check(menu.page=="main","Back to main menu from reference")
-	menu._input(click_at(800,772))
+	menu._input(click_at(800,789))
 	check(menu.page=="settings","Settings")
 	for i in menu.TABS.size():
 		menu.activate(i)
 		check(menu.page==menu.TABS[i],"Options panel %s"%menu.page)
 		menu.back()
 	menu.back()
-	menu._input(click_at(800,655))
+	menu._input(click_at(800,641))
 	check(menu.page=="join" and menu.ip.visible,"Join by IP")
 	menu.back()
 
@@ -677,7 +677,7 @@ func network() -> void:
 			g.level.taken[6] = true
 			var key := InputEventKey.new()
 			key.pressed = true
-			key.keycode = KEY_F5
+			key.keycode = KEY_F8
 			g._input(key)
 			check(not RECORD.read(RECORD.TEAM).is_empty(),"Host F5 wrote a separate party save")
 		await ticks(86)

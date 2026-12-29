@@ -40,6 +40,16 @@ func home(message: String) -> void:
 	add_child(screen)
 
 func start(mode: String, address: String) -> void:
+	if mode=="quickload":
+		if ticket or not screen is Session or screen.mode!="solo" or screen.saving: return
+		var slot:=preload("res://game/record.gd")
+		var snapshot: Array=slot.read(slot.SLOT)
+		if snapshot.size()!=(8 if archive else 10):
+			screen.show_info("Не удалось прочитать сохранение")
+			return
+		home("")
+		enter("solo",snapshot)
+		return
 	if connecting or ticket or screen is Node3D: return
 	var data := []
 	if mode in ["resume","resume_host"]:
@@ -56,7 +66,7 @@ func start(mode: String, address: String) -> void:
 		enter(mode)
 		return
 	peer = ENetMultiplayerPeer.new()
-	var result := peer.create_server(Events.PORT,Prefs.capacity-1) if mode=="host" else peer.create_client(address,connect_port)
+	var result := peer.create_server(Events.PORT,3) if mode=="host" else peer.create_client(address,connect_port)
 	if result!=OK:
 		home(tr("Не удалось открыть UDP %d. Код %d") % [Events.PORT,result])
 		return

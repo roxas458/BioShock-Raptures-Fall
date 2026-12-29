@@ -18,7 +18,13 @@ func act(p: Resident,action: String,value: int) -> void:
 		"vote":
 			if not session.watch: session.story.vote(session,p,value)
 		"weapon":
-			if not session.watch or p.gear.has_gun(value): p.switch_to(value)
+			if value>=0 and value<5 and (not session.watch or p.gear.has_gun(value)):
+				drop(p,false)
+				p.switch_to(value)
+		"ammo":
+			if p.weapon>0 and value in [-1,1] and p.gear.cycle(value):
+				session.notify(p.uid,["Обычные патроны","Бронебойные","Зажигательные"][p.gear.ammo_kind])
+			else: session.notify(p.uid,"Других патронов нет")
 		"jump": p.jump = true
 		"reload":
 			if p.reload_time<=0:
@@ -27,6 +33,9 @@ func act(p: Resident,action: String,value: int) -> void:
 		"power":
 			if p.gear.has_gene(value) if session.watch else (value>=0 and value<3):
 				drop(p,false)
+				p.buffered_weapon=-1
+				p.reload_time=0.
+				p.buttons &= ~Resident.InputFlag.TRIGGER
 				p.ability = value
 		"inject":
 			if p.bag.supplies[1]>0 and p.eve<99.99:
@@ -60,6 +69,14 @@ static func shot_direction(frame: Basis,cone: float,radius: float,angle: float) 
 	var r:=cone*sqrt(radius)
 	return (frame*Vector3(cos(angle)*r,sin(angle)*r,-1.)).normalized()
 
+static func spread(p: Resident,survival: bool) -> float:
+	var cone: float=STATS.SPREAD[p.weapon]*(1.4 if p.speed>5. else 1.)
+	if survival and p.weapon>0:
+		if p.gear.upgrades[p.weapon]&4: cone*=.65
+		if p.can_aim() and p.buttons&Resident.InputFlag.AIM: cone*=.56 if p.weapon==3 else .36
+		if p.buttons&Resident.InputFlag.DUCK: cone*=.81
+	return cone
+
 func shoot(p: Resident) -> void:
 	var w := p.weapon
 	if p.reload_time>0.:
@@ -84,8 +101,8 @@ func shoot(p: Resident) -> void:
 		if alert.hp>0 and alert.position.distance_squared_to(p.position)<radius_sq: alert.alert(p.position)
 	p.delay = STATS.DELAY[w]
 	var start := p.eye()
-	var cone: float = STATS.SPREAD[w]*(1.4 if p.speed>5 else 1.)
-	var tune: int = p.gear.upgrades[w]
+	var cone:=spread(p,session.watch!=null)
+	var tune: int=p.gear.upgrades[w]
 	var ammo := 0
 	var mask := 1|4|8|16
 	var frame:=Basis.from_euler(Vector3(p.pitch,p.rotation.y,0.))
@@ -93,13 +110,11 @@ func shoot(p: Resident) -> void:
 		mask |= 32
 		if session.watch.rules.friendly: mask |= 2
 		if w>0:
-			frame=Basis.from_euler(Vector3(p.pitch+p.recoil,p.rotation.y+p.drift,0))
+			frame=p.sight_frame()
 			if p.gear.charges>0:
 				ammo=p.gear.ammo_kind
 				p.gear.charges-=1
-			if tune & 4: cone*=.65
-			if p.buttons & Resident.InputFlag.AIM: cone*=.56 if w==3 else .36
-			if p.buttons & Resident.InputFlag.DUCK: cone*=.81
+				if not p.gear.charges: p.gear.ammo_kind=0
 	var length := 2.46 if w==0 else 57.
 	var impact := false
 	var trace:=start-frame.z*length
@@ -169,7 +184,7 @@ func cast(p: Resident) -> void:
 		return
 	if p.power_delay>0: return
 	if p.eve<STATS.COST[p.ability]:
-		session.notify(p.uid,"Мало ЕВЫ   •   V для инъекции")
+		session.notify(p.uid,"Мало ЕВЫ   •   {reload} для инъекции")
 		return
 	var begin := p.eye()
 	var end := begin+p.direction()*(13 if p.ability==1 else 20)
@@ -178,7 +193,7 @@ func cast(p: Resident) -> void:
 	var cue: String = ["shock","flame","lift","frost","swarm"][p.ability]
 	if p.ability==2:
 		if hit.is_empty() or not (hit.collider is RigidBody3D):
-			session.notify(p.uid,"Наведитесь на ящик и нажмите ПКМ")
+			session.notify(p.uid,"Наведитесь на ящик и нажмите {fire}")
 			return
 		var b: RigidBody3D = hit.collider
 		for other: Resident in session.players.values():
@@ -187,7 +202,7 @@ func cast(p: Resident) -> void:
 		launched.erase(b)
 		b.gravity_scale = 0
 		b.sleeping = false
-		session.notify(p.uid,"ПКМ   •   Бросить ящик")
+		session.notify(p.uid,"{fire}   •   Бросить ящик")
 	else:
 		var focused: Dictionary = session.focus(p)
 		if p.ability==0 and session.level.line9.surge(session,p,focused):

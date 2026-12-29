@@ -52,7 +52,8 @@ func save(game: Node) -> bool:
 	var lines:=PackedStringArray([
 		"Rapture's Fall %s | %s | %s"%[ProjectSettings.get_setting("application/config/version"),OS.get_name(),Time.get_datetime_string_from_system()],
 		"%s | %s | %s"%[RenderingServer.get_video_adapter_name(),RenderingServer.get_current_rendering_method(),RenderingServer.get_current_rendering_driver_name()],
-		"Viewport %s | 3D scale %d%% | MSAA %s | vsync %s"%[port.size,Prefs.resolution,Prefs.video_value(2),Prefs.vsync],
+		"Viewport %s | 3D scale %d%% | AA %s | vsync %s"%[port.size,Prefs.resolution,Prefs.video_value(2),Prefs.vsync],
+		"Display %s | mode %d | effective scale %.3f | cap %d | FXAA %s"%[Prefs.display.label(),Prefs.display.mode,port.scaling_3d_scale,Prefs.fps_limit,Prefs.fxaa],
 		"Shadows %s | SSAO %s | SSR %s | glow %s"%[Prefs.shadows,game.level.env.ssao_enabled,game.level.env.ssr_enabled,game.level.env.glow_enabled],
 		"%s | players %d | enemies %d | wave %d | district %d"%[game.mode,game.players.size(),game.foes.size(),game.watch.wave if game.watch else 0,FloorPlan.area(game.me.position) if game.me else -1],
 		"Gameplay    "+play.summary(),

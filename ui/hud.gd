@@ -1,9 +1,7 @@
 extends Brass
 
-const PAUSE := ["ПРОДОЛЖИТЬ","Графика","В ГЛАВНОЕ МЕНЮ"]
-const OPTIONS_TOP:=196.
-const ROW_STEP:=55.
-const BACK_ROW:=8
+const PAUSE := ["ПРОДОЛЖИТЬ","Настройки","В ГЛАВНОЕ МЕНЮ"]
+var options: Control
 const SHINE := Color("fff0b0")
 const AGED := Color("be8747")
 const CHEST := preload("res://assets/art/walnut.png")
@@ -19,6 +17,10 @@ var last_values: Array=[]
 
 func _ready() -> void:
 	if surface!=Surface.MAIN: return
+	options=preload("res://ui/options.gd").new()
+	options.game=game
+	options.hide()
+	add_child(options)
 	panels.append(self)
 	for id in [Surface.VITALS,Surface.EQUIPMENT,Surface.RETICLE,Surface.RADIO]:
 		var child: Control=get_script().new()
@@ -37,14 +39,15 @@ func refresh(values: Array) -> void:
 		queue_redraw()
 
 func instruments(p: Resident) -> void:
-	var playing: bool=p!=null and p.life==Resident.Life.ALIVE and game.story.stage!=Chapter.Stage.WON and game.story.opening<=0 and not (game.paused or game.shop or game.journal)
+	var playing: bool=p!=null and p.life==Resident.Life.ALIVE and game.story.stage!=Chapter.Stage.WON and game.story.opening<=0 and not (game.paused or game.shop or game.journal or game.picker.active)
 	if not playing:
 		for i in range(1,panels.size()): panels[i].hide()
 		return
 	var w:=p.weapon
 	panels[Surface.VITALS].refresh([p.flash,p.eve,p.hp,p.bag.supplies[1],p.bag.supplies[0]])
-	panels[Surface.EQUIPMENT].refresh([w,p.view.focus_power,p.holding>=0,p.ability,p.bag.ammo[w],p.bag.supplies[w+1],p.reload_time>0,p.gear.charges,p.gear.ammo_kind,Prefs.language])
-	panels[Surface.RETICLE].refresh([w,p.view.focus_power,p.recoil,p.hit_mark>0])
+	panels[Surface.EQUIPMENT].refresh([w,p.view.focus_power,p.holding>=0,p.ability,p.bag.ammo[w],p.bag.supplies[w+1],p.reload_time>0,p.gear.charges,p.gear.ammo_kind,Prefs.language,Prefs.key("reload")])
+	if p.inspection: panels[Surface.RETICLE].hide()
+	else: panels[Surface.RETICLE].refresh([w,p.view.focus_power,p.recoil,p.hit_mark>0,p.view.precision,Combat.spread(p,game.watch!=null),p.camera.fov,p.holding>=0,Prefs.sight])
 
 # Reuse the two-tone brass ring across the HUD and shop. The teeth form a
 # single triangle list, followed by the same antialiased edge strokes.
@@ -210,17 +213,41 @@ func equipment(p: Resident) -> void:
 	if game.watch and p.gear.charges>0 and w>0:
 		lettering(tr("Бронебойные" if p.gear.ammo_kind==1 else "Зажигательные")+"   ×%d"%p.gear.charges,149,830,18,LIT,0)
 	if w>0 and p.bag.ammo[w]==0 and p.reload_time<=0:
-		lettering("R    Перезарядить" if p.bag.supplies[w+1]>0 else "Нет патронов",800,514,21,LIT)
+		lettering(Prefs.key("reload")+"    "+tr("Перезарядить") if p.bag.supplies[w+1]>0 else "Нет патронов",800,514,21,LIT)
 
 func reticle(p: Resident) -> void:
-	var r: float = (39. if p.view.focus_power else 13.+Arsenal.SPREAD[p.weapon]*150)+p.recoil*106
-	var ink := Color("ff7058df") if p.hit_mark>0 else Color("fff3dc66")
-	draw_arc(center,r+1.5,0,TAU,72,Color("06050566"),1.7,true)
-	draw_arc(center,r,0,TAU,72,ink,1.,true)
-	draw_circle(center,1.1,ink)
+	var power: bool=p.view.focus_power or p.holding>=0
+	var scoped:=p.weapon==4 and p.view.precision>.85 and not power
+	var ink:=Color("ff7256") if p.hit_mark>0. else Color("fff3dcdd")
+	if scoped:
+		# Canvas units match the keep-aspect viewport, independent of 3D scale.
+		draw_arc(center,742.,0.,TAU,160,Color("020408fa"),684.,true)
+		for rim in [397.,402.]: draw_arc(center,rim,0.,TAU,144,Color("927149"),2.,true)
+		for axis in [Vector2.RIGHT,Vector2.DOWN]:
+			var normal: Vector2=axis.orthogonal()
+			for sign_i in [-1,1]:
+				var direction: Vector2=axis*sign_i
+				draw_line(center+direction*8.,center+direction*398.,Color("16120ffe"),2.6,true)
+				draw_line(center+direction*8.,center+direction*398.,Color("cabf9977"),.9,true)
+				for i in range(1,8):
+					var tick: Vector2=center+direction*(i*35.)
+					var d:=normal*(8. if i%2==0 else 4.)
+					draw_line(tick-d,tick+d,Color("34230fd9"),2.,true)
+	var dot_radius:=1.6 if p.view.precision>.9 else 2.
+	draw_circle(center,dot_radius+1.25,Color("110b09e0"))
+	draw_circle(center,dot_radius,ink)
+	if (scoped or Prefs.sight==1) and p.hit_mark<=0.: return
+	var projection:=450./tan(deg_to_rad(p.camera.fov*.5))
+	var cone:=Combat.spread(p,game.watch!=null)*projection
+	var r:=39. if power else maxf(lerpf(13.,6.,p.view.precision),cone)+p.recoil*90.
+	if p.hit_mark>0.: r=maxf(12.,r)
+	if not scoped and Prefs.sight==0:
+		draw_arc(center,r+1.3,0,TAU,64,Color("06050577"),1.8,true)
+		draw_arc(center,r,0,TAU,64,Color(ink,.55),1.,true)
 	for i in 4:
-		var dir := Vector2.RIGHT.rotated(i*PI*.5+(.785 if p.hit_mark>0 else 0.))
-		draw_line(center+dir*(r-3),center+dir*(r+3),ink,1.2,true)
+		var dir:=Vector2.RIGHT.rotated(i*PI*.5+(.785 if p.hit_mark>0 else 0.))
+		draw_line(center+dir*(r-2),center+dir*(r+5),Color.BLACK,3.,true)
+		draw_line(center+dir*(r-2),center+dir*(r+5),ink,1.5,true)
 
 func ballot(ch: Chapter) -> void:
 	plaque(Rect2(407,583,786,255),Color("0a1416eb"))
@@ -287,6 +314,7 @@ func _draw() -> void:
 			Surface.RADIO: draw_radio(last_values[0],last_values[1])
 		return
 	instruments(p)
+	if Prefs.show_fps: lettering("%d FPS"%Engine.get_frames_per_second(),800,29,17,IVORY)
 	if not p:
 		lettering("ПОДКЛЮЧЕНИЕ…",800,460,35,GOLD,.5,true)
 		return
@@ -303,8 +331,12 @@ func _draw() -> void:
 	if chapter.opening>0:
 		prologue(chapter.opening)
 		return
+	if game.picker.active:
+		loadout(p)
+		return
 	if game.journal:
-		dossier(chapter)
+		if game.tips: show_tips()
+		else: dossier(chapter)
 		return
 	if p.life!=Resident.Life.ALIVE:
 		if p.flash>0: draw_rect(Rect2(0,0,1600,900),Color(.55,.02,.01,p.flash*.42))
@@ -318,7 +350,7 @@ func _draw() -> void:
 				lettering(str(ceili(p.timer)),800,563,52,GOLD)
 			else: lettering("Ожидайте окончания волны",800,482,30)
 			return
-		lettering("Позовите товарища. Чтобы поднять вас, ему нужно нажать E." if hurt else "Возвращение к контрольной точке",800,482,30)
+		lettering("Позовите товарища, чтобы он помог вам подняться." if hurt else "Возвращение к контрольной точке",800,482,30)
 		lettering(str(ceili(p.timer)),800,563,52,GOLD)
 		return
 	if game.watch: shift(p,game.watch)
@@ -375,17 +407,20 @@ func _draw() -> void:
 		if item.op=="story" and item.id in Chapter.PEOPLE: action = "Поговорить"
 		if item.op=="duty" and item.id%3==0: action = "Взять трубку"
 		var special: bool = item.op=="duty" and item.id in Chapter.HINT
-		var hint: String = tr(Chapter.HINT[item.id]) if special else tr(action)
+		var hint: String = Prefs.hint(Chapter.HINT[item.id]) if special else tr(action)
 		lettering(item.title,912,329,25,Color("ecc17b"))
 		if special: lettering(hint,912,363,20,IVORY)
 		else:
 			var x := 912.-FONT.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x*.5
-			draw_rect(Rect2(x-24,343,23,23),Color("614627"))
-			draw_rect(Rect2(x-24,343,23,23),ETCH,false,1.8)
-			lettering("E",x-12,361,18,IVORY)
+			var cap:=Prefs.key("hack" if item.op=="panel" else "use")
+			var width:=maxf(24.,FONT.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+10.)
+			var rect:=Rect2(x-width,343,width,23)
+			draw_rect(rect,Color("614627"))
+			draw_rect(rect,ETCH,false,1.8)
+			lettering(cap,x-width*.5,361,18,IVORY)
 			lettering(hint,x+10,361,20,IVORY,0)
 	elif game.mode!="solo" and p.bag.supplies[0]>0 and game.patient(p):
-		lettering("T    Перевязать товарища",800,564,22,GOLD)
+		lettering(Prefs.key("treat")+"    "+tr("Перевязать товарища"),800,564,22,GOLD)
 	if game.watch and game.watch.air>0:
 		var id: int=game.watch.radio
 		if id>=30: radio(Defence.TITLES[id-30],Defence.WORDS[id-30])
@@ -395,7 +430,11 @@ func _draw() -> void:
 	elif chapter.ballot>=0:
 		panels[Surface.RADIO].hide()
 		ballot(chapter)
-	elif game.tape_time>0 and chapter.talk<=0 and chapter.dispatch_timer<=0: radio(B.NAMES[0],Chapter.TAPES[game.tape_id])
+	elif game.tape_time>0 and chapter.talk<=0 and chapter.dispatch_timer<=0:
+		var idx: int=game.tape_id
+		if idx>=26: radio(B.NAMES[0],Defence.Finch.LINES[idx-26])
+		elif idx>=20: radio(B.NAMES[0],Survival.WIRE[idx-20])
+		else: radio(B.NAMES[0],Chapter.TAPES[idx])
 	elif chapter.talk>0:
 		var part := chapter.current()
 		radio(B.NAMES[part[0]],part[1])
@@ -405,81 +444,60 @@ func _draw() -> void:
 		else: radio(B.NAMES[10+id/3] if id%3 else B.WORK[id/3],B.TESTIMONY[id])
 	else: panels[Surface.RADIO].hide()
 
+func loadout(p: Resident) -> void:
+	draw_rect(Rect2(0,0,1600,900),Color("02080999"))
+	plaque(Rect2(312,149,976,592),Color("0a1416f5"))
+	lettering("Выбор снаряжения",800,213,38,LIT,.5,true)
+	flourish(800,233,193)
+	for i in 10:
+		var area: Rect2=game.picker.cell(i)
+		var center_pos:=area.get_center()
+		var power:=i>=5
+		var id:=i%5
+		var unlocked: bool=game.picker.available(game,i)
+		var active: bool=game.picker.choice==i
+		var label: String=Arsenal.POWER[id] if power else Arsenal.NAMES[id]
+		var tone:=LIT if active else (IVORY if unlocked else Color("697373"))
+		if active: draw_rect(area,Color("94602467"))
+		draw_rect(area,GOLD if active else Color("503e2c"),false,1.3)
+		var y:=center_pos.y+8
+		lettering(Prefs.key(("power" if power else "weapon")+str(id+1)),area.position.x+29,y,18,tone)
+		lettering(label,area.position.x+62,y,22,tone,0)
+		if unlocked:
+			var count: String=str(Arsenal.COST[id]) if power else ("%d / %d"%[p.bag.ammo[id],p.bag.supplies[id+1]] if id else "∞")
+			lettering(count,area.end.x-17,y,20,Color("94c9ee") if power else GOLD,1)
+	lettering("Оружие",568,271,23,GOLD)
+	lettering("Плазмиды   /   ЕВА",1034,271,23,GOLD)
+	lettering(Prefs.hint("Отпустите {picker}, чтобы выбрать   •   Esc отменить"),800,692,21,IVORY)
+
+func show_tips() -> void:
+	draw_rect(Rect2(0,0,1600,900),Color("02080999"))
+	plaque(Rect2(315,169,970,552),Color("0a1416f5"))
+	lettering("Подсказки",800,242,40,LIT,.5,true)
+	flourish(800,266,155)
+	var lines: Array=["{switch_mode}    Смена оружия и плазмида","{fire}    Выстрел или применение выбранного плазмида","{reload}    Перезарядка оружия или инъекция ЕВЫ","{picker}    Выбор снаряжения","{journal}    Карта и записи"]
+	if game.watch:
+		if game.watch.phase==Survival.Phase.PREP: lines.push_front("{ready}    Подтвердить готовность к волне")
+		else: lines.push_front("{signal}    Отметить опасность для отряда")
+	for i in lines.size(): lettering(Prefs.hint(lines[i]),800,324+53*i,24,LIT if i==0 else IVORY)
+	lettering("Esc",800,666,21,GOLD)
+
 func pause_screen() -> void:
-	if game.video_open:
-		video_screen()
-		return
+	if options.visible: return
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.68))
 	plaque(Rect2(465,159,670,572))
 	lettering("ПАУЗА" if game.mode=="solo" else "СЕТЕВАЯ ИГРА",800,240,47,LIT,.5,true)
 	flourish(800,272,146)
-	lettering("F    аптечка      V    ЕВА      R    перезарядка      E    действие",800,326,21)
-	lettering("1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить",800,363,21)
-	lettering("Tab    Карта смены     •     G / H    Голосование",800,400,19,GOLD)
+	lettering(tr("%s    аптечка      %s    перезарядка / ЕВА      %s    действие")%[Prefs.key("med"),Prefs.key("reload"),Prefs.key("use")],800,326,20)
+	lettering(tr("%s    огонь      %s    прицел      %s    смена режима")%[Prefs.key("fire"),Prefs.key("aim"),Prefs.key("switch_mode")],800,363,21)
+	lettering(tr("%s    карта      %s    готовность      %s    метка")%[Prefs.key("journal"),Prefs.key("ready"),Prefs.key("signal")],800,400,19,GOLD)
 	if game.watch and game.me:
 		var available: int=game.me.gear.returns_left()
 		lettering(tr("Вита-камера   •   Возрождений осталось %d")%available,800,442,22,IVORY)
 	for i in PAUSE.size(): choice(tr(PAUSE[i]).to_upper(),504+58*i,game.menu_index==i)
-	if game.mode=="host": lettering("F5    Сохранить смену   •   Время идёт",800,688,20,GOLD)
+	if game.mode=="host": lettering(Prefs.key("save")+"    "+tr("Сохранить смену   •   Время идёт"),800,688,20,GOLD)
 	elif game.mode=="client": lettering("В сетевой игре время продолжает идти",800,688,20,GOLD)
-	else: lettering("F5    Сохранить игру",800,688,20,GOLD)
-
-func video_screen() -> void:
-	# Leave the right half of the view unobstructed for lighting comparisons.
-	plaque(Rect2(78,79,674,743))
-	lettering(tr("Графика").to_upper(),415,152,42,LIT,.5,true)
-	flourish(415,178,132)
-	for i in Prefs.VIDEO.size():
-		var y:=OPTIONS_TOP+i*ROW_STEP+36
-		var active: bool=game.menu_index==i
-		var tint:=LIT if active else IVORY
-		if active:
-			draw_rect(Rect2(106,y-34,613,47),Color("8b59214a"))
-			diamond(Vector2(111,y-9),5.)
-		lettering(Prefs.VIDEO[i],136,y,24,tint,0.)
-		lettering("‹",514,y,29,GOLD)
-		lettering(Prefs.video_value(i),600,y,23,tint)
-		lettering("›",686,y,29,GOLD)
-	if RenderingServer.get_current_rendering_method()!="forward_plus":
-		lettering("SSR доступно в режиме Vulkan",415,657,19,GOLD)
-	choice(tr("Назад").to_upper(),698,game.menu_index==BACK_ROW,32,415.)
-	lettering("←  →    Изменить      Esc    Назад",415,753,20,GOLD)
-	if game.mode!="solo": lettering("В сетевой игре время продолжает идти",415,788,18,IVORY)
-
-func video_input(e: InputEvent) -> void:
-	var previous: int=game.menu_index
-	var step:=0
-	var accept:=false
-	if e is InputEventMouse:
-		var pos: Vector2=e.position
-		if Rect2(106,OPTIONS_TOP,613,ROW_STEP*BACK_ROW).has_point(pos):
-			game.menu_index=floori((pos.y-OPTIONS_TOP)/ROW_STEP)
-		elif Rect2(200,661,430,54).has_point(pos): game.menu_index=BACK_ROW
-		else: return
-		if e is InputEventMouseButton and e.pressed:
-			if e.button_index==MOUSE_BUTTON_LEFT:
-				accept=true
-				step=-1 if pos.x>464. and pos.x<559. else 1
-			elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-				step=1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1
-	elif e is InputEventKey and e.pressed and not e.echo:
-		match e.keycode:
-			KEY_DOWN: game.menu_index=posmod(previous+1,BACK_ROW+1)
-			KEY_UP: game.menu_index=posmod(previous-1,BACK_ROW+1)
-			KEY_LEFT: step=-1
-			KEY_RIGHT: step=1
-			KEY_ENTER,KEY_KP_ENTER:
-				accept=true
-				step=1
-	if previous!=game.menu_index: Audio.play("tick")
-	if game.menu_index==BACK_ROW:
-		if accept:
-			game.video_open=false
-			game.menu_index=1
-	elif step:
-		game.change_video(step)
-		Audio.play("action")
-	queue_redraw()
+	else: lettering(Prefs.key("save")+"    "+tr("Сохранить игру"),800,688,20,GOLD)
 
 func finale(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color(.01,.03,.04,.84))
@@ -531,7 +549,7 @@ func storefront(p: Resident) -> void:
 	var owned:=p.gear.stock(p,page,index)
 	lettering("У ВАС ЕСТЬ",937,371,22)
 	lettering("%d / %d" % [owned.x,owned.y],937,407,34,MILK)
-	var rows := wrap_words(tr(Depot.DETAILS[page][index]),494,24)
+	var rows := wrap_words(Prefs.hint(Depot.DETAILS[page][index]),494,24)
 	for i in rows.size(): lettering(rows[i],596,464+i*30,24,MILK,0)
 	if game.info_time>0: lettering(game.info,845,623,21,LIT)
 	lettering("Enter   /   Щелчок мышью     •     Купить",845,677,18,GOLD)
@@ -548,9 +566,6 @@ func icon(page: int,index: int) -> int:
 	return index
 
 func panel_input(e: InputEvent) -> void:
-	if game.paused and game.video_open:
-		video_input(e)
-		return
 	var accept := false
 	var won: bool = game.story.stage==Chapter.Stage.WON
 	var count := 1 if won else (9 if game.shop else PAUSE.size())
@@ -575,7 +590,8 @@ func panel_input(e: InputEvent) -> void:
 	if accept:
 		if won or (game.paused and game.menu_index==2): Events.leave.emit("")
 		elif game.paused and game.menu_index==1:
-			game.video_open=true
+			options.goto("settings")
+			options.show()
 			game.menu_index=0
 		elif game.shop and game.menu_index<8: game.command("buy",game.menu_index)
 		else: game.close_panel()
@@ -666,7 +682,7 @@ func dossier(ch: Chapter) -> void:
 	draw_rect(Rect2(0,0,1600,900),Color("030608bb"))
 	plaque(Rect2(144,54,1312,778),Color("0b191bfa"))
 	lettering("МАРТ 1959   ·   ЧЕТВЁРТЫЙ ПОСТ" if game.watch else B.CHAPTERS[mini(ch.stage/7,7)],240,132,39,LIT,0,true)
-	lettering("Tab     /     ←   →",1366,129,20,GOLD,1)
+	lettering(Prefs.key("journal")+"     /     ←   →",1366,129,20,GOLD,1)
 	draw_line(Vector2(237,159),Vector2(1363,159),BRONZE,1.)
 	if game.watch and dossier_page>0:
 		archive_notes(ch,game.watch)
@@ -787,7 +803,7 @@ func shift(p: Resident,w: Survival) -> void:
 			if unit.out_until_clear(): continue
 			eligible+=1
 			n+=int(bool(w.ready_bits & (1<<unit.slot)))
-		status=tr("G    Снять готовность" if w.ready_bits & (1<<p.slot) else "G    Готов к волне")
+		status=Prefs.key("ready")+"    "+tr("Снять готовность" if w.ready_bits & (1<<p.slot) else "Готов к волне")
 		status+="    %d / %d"%[n,eligible]
 		if w.timer>0.: status+="    ·    %d"%ceili(w.timer)
 	elif w.phase==Survival.Phase.EXIT:
@@ -825,14 +841,14 @@ func briefing(p: Resident,w: Survival) -> void:
 	elif w.phase==Survival.Phase.FIGHT: prompt="Держите проходы. Жёлтые огни означают, что защитник ещё не видит в вас угрозу."
 	elif w.packages==1: prompt="По просьбе фельдшера заберите лекарства из больницы."
 	elif w.packages==2: prompt="Доставьте лекарства на стойку отеля"
-	else: prompt="Осмотрите отель. Купите оружие или плазмид. Когда смена соберётся, каждый нажимает G."
-	var lines:=wrap_words(tr(prompt),612,23)
+	else: prompt="Осмотрите отель. Купите оружие или плазмид. Когда смена соберётся, каждый нажимает {ready}."
+	var lines:=wrap_words(Prefs.hint(prompt),612,23)
 	for i in lines.size(): lettering(lines[i],242,275+i*30,23,MILK,0)
 	lettering("ВЕЧЕРНИЙ ВЫПУСК",242,404,24,GOLD,0,true)
 	var copy:=wrap_words(tr("С выхода к типографии сняли оцепление. Найдите письмо у станка и запись в архиве участка, чтобы исправить тираж." if not w.site.printed else "Исправленный выпуск разошёлся по городу."),612,22)
 	for i in copy.size(): lettering(copy[i],242,446+i*29,22,IVORY,0)
 	lettering(tr("АДАМ   %d")%p.gear.adam+"     ·     "+tr("Оружие   %d / 5")%String.num_uint64(p.gear.weapons,2).count("1"),242,580,22,LIT,0)
-	if game.mode!="client": lettering("F5    Сохранить в перерыве между волнами",242,627,20,GOLD,0)
+	if game.mode!="client": lettering(Prefs.hint("{save}    Сохранить в перерыве между волнами"),242,627,20,GOLD,0)
 
 func archive_notes(ch: Chapter,w: Survival) -> void:
 	var group: int=(dossier_page-1)/2

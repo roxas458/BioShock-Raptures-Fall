@@ -1,6 +1,6 @@
 # Rapture’s Fall · King Street
 
-**0.4.0-S2.3 Alpha · Survival for 1–4 players · Windows x64**
+**0.4.0-S2.4 Alpha · Survival for 1–4 players · Windows x64**
 
 [Russian guide](README.md) · [Credits and licences](THIRD_PARTY.md)
 
@@ -17,13 +17,21 @@ March 1959. The line to headquarters has gone dead. Your shift at the Orpheus ha
 5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
 6. In a finite shift, reach the green lights at Pier 9 within three minutes of the final wave. All survivors must stay on the platform together for three seconds.
 
-## S2.3 · Frame pacing and co-op movement
+## S2.4 · Officers and controls
 
-Everyone in the party should use **S2.3**. The update preserves your video settings. If you previously used 50%, set **Esc → Graphics → 3D resolution scale** to **100%** to try native resolution. The game keeps your chosen shadows, reflections and anti-aliasing.
+Choose **Character selection** before a new shift. The host gives you an available officer if your first choice is taken. Returning players keep their previous seat if it is still available. Loading a save restores the host’s officer.
+
+Open **Esc → Settings → Controls → Key bindings**. Use left and right to browse groups. Press Enter on an action, then a key or mouse button. An occupied binding swaps with yours. Esc cancels capture. Confirm the reset twice to restore defaults.
+
+Raiders approach from cover, checking all squad members before they enter the district. Light from the water moves across floors near the windows.
+
+## Frame pacing and co-op movement
+
+Everyone in the party should use **S2.4**. The update preserves your video settings. If you previously used 50%, set **Esc → Settings → Graphics → 3D resolution scale** to **100%** to try native resolution. The game keeps your chosen shadows, reflections and anti-aliasing.
 
 Guests can start walking while their input is in transit. The host still verifies movement, combat and purchases. The camera smooths travel between physics updates while mouse aim stays immediate.
 
-To record a hitch, play for 15 seconds, stay in the Esc menu for 5 seconds, resume and press **F8**. Paste `%APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall\FrameReport.txt` into File Explorer. Each PC keeps its own report. Pressing F8 replaces the file. Nothing is sent automatically.
+To record a hitch, play for 15 seconds, stay in the Esc menu for 5 seconds, resume and press **F10**. Paste `%APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall\FrameReport.txt` into File Explorer. Each PC keeps its own report. Pressing F10 replaces the file. Nothing is sent automatically.
 
 **Gameplay** and **Esc** list separate frame times. **p95** is the time within which 95% of frames completed. **max** is the longest pause. A guest's report also includes host round-trip time and intervals between complete world updates.
 
@@ -45,7 +53,7 @@ Watch for the raised shoulder before a melee strike. Sidestep, move behind a wal
 
 ## The S2 shift
 
-Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. The S2.2 save format is unchanged. All peers must use S2.3 for co-op.
+Hold **F7** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. S2.2 and S2.3 saves are supported. All peers must use S2.4 for co-op.
 
 - **Bulwark** guards his torso from the front. Aim high or low, flank him, load AP rounds or counter in the 1.16 seconds after a bash.
 - **Welder** lowers his mask and primes a blue arc. You have 1.28 seconds to break sight, interrupt him or get over twelve metres away.
@@ -57,9 +65,11 @@ All 21 areas have local landmarks. Mechanical activity and directional sound rea
 
 ## During a shift
 
-**Esc → Graphics** changes brightness, render scale, MSAA, glow, shadows, SSR (Vulkan), vertical sync and full screen. Use the left and right arrows or the mouse wheel. Changes apply immediately and are saved locally. Press Esc twice to resume. Only a solo game pauses.
+Open **Esc → Settings → Graphics**. Use the arrow keys or mouse wheel. Screen resolution sets the window size. In fullscreen modes the display stays at desktop resolution and only the 3D scene changes size, keeping the lettering sharp. Render scale applies on top. Choose your display size and 100% for native resolution. Press Enter to keep a display change or Esc to undo it. Changes revert automatically after 15 seconds without confirmation.
 
-![Graphics during a shift](docs/screens/S2-Graphics.png)
+The menu also includes an FPS cap, FPS counter, brightness, MSAA, glow, shadows and vertical sync. SSR, SSAO and FXAA require Vulkan. Only solo play pauses.
+
+![Graphics during a shift](docs/screens/S2-4-Graphics.png)
 
 Each officer starts with **two lives**. Press **E** beside a downed teammate within 16 seconds to save their spare. If everyone is down, the rescue window ends immediately. After death, the Vita-Chamber reconstructs the officer in four seconds, with three seconds of protection. Use **E** at a chamber in the clinic, docks or hotel to change the squad checkpoint. The hotel is the default.
 
@@ -91,20 +101,25 @@ You can join during combat. Returning players reclaim their equipment if their s
 
 | Input | Action |
 | --- | --- |
-| WASD, Shift, Ctrl, Space | Move, sprint, crouch, jump |
-| Left click, middle click, R | Attack, aim, reload |
-| 1–5, wheel | Select a weapon |
-| Right click, Q, Z / X / C | Cast, cycle, select electricity / fire / telekinesis |
-| F, V | First aid, EVE |
-| E, T | Use or revive, spend a kit on a teammate |
-| J, K, L | Pass reserve ammunition, a kit or EVE to the teammate in your sights |
-| G, B | Toggle ready, mark a position for eight seconds |
-| Hold Tab, left / right | Read and turn journal pages |
-| Hold F6 | Inspect your officer during preparation |
-| F5, Esc | Save during preparation, open the menu |
+| WASD, Ctrl, C, Space | Move, sprint, toggle crouch, jump |
+| Right click, left click | Switch between guns and plasmids, use the active item |
+| Z | Toggle aim. Hold is available in Controls |
+| 1–5, F1–F5 | Select a weapon or plasmid |
+| Wheel up / down | Next / previous unlocked item in the current mode |
+| Hold Shift | Highlight equipment with the pointer, wheel or slot keys. Release to equip |
+| Q or middle click, B | Next or previous ammo type. The forge sells special rounds |
+| R, F | Reload a weapon or inject EVE in plasmid mode, use a first aid kit |
+| E, V | Interact or revive, hack a security panel |
+| M or grave accent, left / right | Open the map, turn journal pages |
+| H, T | Show hints, replay the latest recording |
+| G, Y, X | Ready up, mark danger for eight seconds, treat a teammate |
+| J, K, L | Pass reserve ammunition, a kit or EVE to a teammate |
+| Hold F7 | Inspect your officer during preparation |
+| F8, F9 | Save between waves, quickload a solo shift |
+| F10, Esc | Record a performance report, open the menu |
 
 ## Save files and verification
 
-A living host or solo player can press **F5** during preparation once explosive hazards have cleared. **Load Game → Continue** resumes a solo shift. **Resume co-op** starts a host session for guests to rejoin. The two saves are survival-04.sav and survival-04-team.sav under %APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall. Earlier campaign saves stay separate.
+A living host or solo player can press **F8** during preparation once explosive hazards have cleared. **Load Game → Continue** resumes a solo shift. **Resume co-op** starts a host session for guests to rejoin. The two saves are survival-04.sav and survival-04-team.sav under %APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall. Earlier campaign saves stay separate.
 
 The project uses Godot 4.7.2. Run **bash tests/verify-survival.sh** from the project directory for local game and network checks, **bash tests/package.sh** with matching export templates for a Windows archive. The tests use separate profiles and local UDP ports 24558 through 24561. They do not measure performance on physical gaming hardware. There is no public matchmaker, relay service or host migration.

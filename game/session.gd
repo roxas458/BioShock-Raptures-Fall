@@ -31,7 +31,8 @@ var hud: Control
 var net_timer := 0.
 var ping := 0
 var paused := false
-var video_open:=false
+var video_open: bool:
+	get: return hud.options.visible and hud.options.page=="video"
 var lens:=ShaderMaterial.new()
 var shop := false
 var menu_index := 0
@@ -39,7 +40,7 @@ var info_key := ""
 var info_arg: Variant
 var info: String:
 	get:
-		if info_arg==null: return tr(info_key)
+		if info_arg==null: return Prefs.hint(info_key)
 		return tr(info_key) % (tr(info_arg) if info_arg is String else info_arg)
 var tape_id := -1
 var tape_time := 0.
@@ -54,6 +55,10 @@ var automated := false:
 		automated = value
 		if value and mode!="client": story.opening = 0.
 var journal := false
+var tips:=false
+var crouched:=false
+var picker:=preload("res://game/loadout.gd").new()
+var newest_reel:=-1
 var opening_seen := false
 var ambience_timer := 20.
 const INTRO_SECONDS := 23.2
@@ -112,9 +117,10 @@ func _ready() -> void:
 	if mode=="host":
 		multiplayer.peer_disconnected.connect(depart)
 	if mode=="client":
-		arrive.rpc_id(1,Prefs.seat_id)
+		arrive.rpc_id(1,Prefs.seat_id,Prefs.officer)
 	else:
-		join_player(uid,0)
+		var officer: int=saved_game[2][0] if not saved_game.is_empty() else Prefs.officer
+		join_player(uid,officer if watch else 0)
 		if not saved_game.is_empty():
 			RECORD.restore(self,saved_game)
 			saved_game = []
@@ -143,26 +149,32 @@ func join_player(id: int,slot: int) -> Resident:
 		waiting.erase(slot)
 	return p
 
+func free_officer(seat: int,preferred: int) -> int:
+	# Slot is the officer identity everywhere (rig, callsign, stats, saves).
+	# The network peer id, never a particular uniform, determines authority.
+	var available:=[0,1,2,3]
+	for p: Resident in players.values(): available.erase(p.slot)
+	if available.is_empty(): return -1
+	if watch and seat>0 and assignments.get(seat,-1) in available: return assignments[seat]
+	if watch and preferred in available and not waiting.has(preferred): return preferred
+	for slot: int in available:
+		if not waiting.has(slot): return slot
+	return preferred if preferred in available else available[0]
+
 @rpc("any_peer","call_remote","reliable")
-func arrive(seat: int=0) -> void:
+func arrive(seat: int=0,preferred: int=0) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if mode!="host" or players.has(id) or players.size()>=Prefs.capacity: return
-	var free_slots := [1,2,3]
-	for p: Resident in players.values(): free_slots.erase(p.slot)
-	var picked: int = free_slots[0]
+	if mode!="host" or players.has(id): return
+	var picked:=free_officer(seat,preferred)
+	if picked<0 or players.size()>=Prefs.capacity:
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
 	if watch:
-		for slot: int in free_slots:
-			if not waiting.has(slot):
-				picked=slot
-				break
-		if seat>0 and assignments.has(seat) and assignments[seat] in free_slots:
-			picked=assignments[seat]
 		var returning: bool=seat>0 and assignments.get(seat)==picked
 		var prior: Variant = assignments.find_key(picked)
 		if prior!=null: assignments.erase(prior)
 		if seat>0 and not assignments.has(seat): assignments[seat]=picked
-		if waiting.has(picked) and not returning:
-			waiting.erase(picked)
+		if waiting.has(picked) and not returning: waiting.erase(picked)
 	join_player(id,picked)
 	notify(0,"Боец 0%d подключился",picked+1)
 
@@ -397,6 +409,7 @@ func buy(p: Resident,index: int) -> void:
 func play_record(index: int) -> void:
 	if index<0 or index>=Chapter.TAPES.size(): return
 	tape_id = index
+	newest_reel=index
 	tape_time = 14.
 	if DisplayServer.get_name()!="headless":
 		recorder.stream = load("res://assets/nina/reel%d.ogg" % index)
@@ -407,6 +420,8 @@ func play_record(index: int) -> void:
 func open_shop(page:=0) -> void:
 	counter=page
 	if not me or me.life!=Resident.Life.ALIVE: return
+	release_controls()
+	hud.options.hide()
 	shop = true
 	paused = false
 	menu_index = 0
@@ -495,7 +510,8 @@ func sync_signals(data: Dictionary) -> void:
 
 func command(action: String,value:=-1) -> void:
 	if me==null or story.opening>0: return
-	if action=="power" and watch and not me.gear.has_gene(value):
+	if action=="weapon" and watch and not me.gear.has_gun(value): return
+	if action=="power" and (not me.gear.has_gene(value) if watch else value not in [0,1,2]):
 		show_info("Плазмид не куплен")
 		return
 	if action=="use":
@@ -503,20 +519,30 @@ func command(action: String,value:=-1) -> void:
 		if target.has("line9"): value=level.line9.intent(self,me,target)
 		elif target.get("op")=="finch": value=Defence.Finch.REQUEST_BASE+target.id
 		elif target.get("op")=="lyre": value=Defence.Lyre.ORDER+target.id
-	if action in ["power","cast"]: me.view.focus_power = true
-	if action in ["weapon","fire","reload"]: me.view.focus_power = false
+	if action in ["power","cast","weapon","reload"]:
+		trigger_held=false
+		me.buttons &= ~Resident.InputFlag.TRIGGER
+		aim_wanted=false
+		me.set_aim(false)
+	if action in ["power","cast"]:
+		me.view.focus_power=true
+		me.buttons |= Resident.InputFlag.POWER
+	elif action in ["weapon","fire","reload"]:
+		me.view.focus_power=false
+		me.buttons &= ~Resident.InputFlag.POWER
 	if mode=="client":
 		if action=="jump" and me.life==Resident.Life.ALIVE: me.jump=true
-		request.rpc_id(1,action,value,me.rotation.y,me.pitch)
+		request.rpc_id(1,action,value,me.rotation.y,me.pitch,bool(me.buttons&Resident.InputFlag.AIM))
 	else:
 		combat.act(me,action,value)
 
 @rpc("any_peer","call_remote","reliable")
-func request(action: String,value: int,yaw: float,pitch: float) -> void:
+func request(action: String,value: int,yaw: float,pitch: float,aimed:=false) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if story.opening>0 or mode!="host" or not players.has(sender) or not is_finite(yaw) or not is_finite(pitch): return
 	var p: Resident = players[sender]
 	p.aim(yaw,pitch)
+	p.set_aim(aimed)
 	combat.act(p,action,value)
 
 @rpc("any_peer","call_remote","unreliable_ordered",2)
@@ -528,7 +554,8 @@ func steer(move: Vector2,flags: int,yaw: float,pitch: float,frame: int=0) -> voi
 	p.input_frame=clampi(frame,0,2147483647)
 	p.held_frames=0
 	p.move = move.limit_length(1.)
-	p.buttons = flags&15
+	p.buttons = flags&31
+	p.set_aim(bool(flags&Resident.InputFlag.AIM))
 	p.aim(yaw,pitch)
 
 func broadcast() -> void:
@@ -571,6 +598,8 @@ func snapshot(frame: int,index: int,count: int,packet: PackedByteArray) -> void:
 		var first := not players.has(id)
 		if first: join_player(id,residents[id][0])
 		players[id].receive(residents[id],first)
+		if first and id==uid and watch and me.slot!=Prefs.officer:
+			show_info("Боец смены   •   %s",ScriptBook.NAMES[10+me.slot])
 	for id: int in foes.keys():
 		if not enemies.has(id):
 			foes[id].queue_free()
@@ -587,12 +616,17 @@ func inputs() -> void:
 	me.last_input = 0
 	me.buttons = 0
 	me.move = Vector2.ZERO
-	if journal or paused or shop or story.stage==Chapter.Stage.WON: return
+	if journal or picker.active or paused or shop or story.stage==Chapter.Stage.WON or me.life!=Resident.Life.ALIVE:
+		aim_wanted=false
+		trigger_held=false
+		return
 	me.move = Input.get_vector("west","east","north","south")
 	if Input.is_action_pressed("run"): me.buttons |= Resident.InputFlag.RUN
-	if Input.is_action_pressed("duck"): me.buttons |= Resident.InputFlag.DUCK
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): me.buttons |= Resident.InputFlag.AIM
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and me.weapon==2: me.buttons |= Resident.InputFlag.TRIGGER
+	if crouched: me.buttons |= Resident.InputFlag.DUCK
+	if me.view.focus_power: me.buttons |= Resident.InputFlag.POWER
+	if not me.can_aim(): aim_wanted=false
+	me.set_aim(aim_wanted)
+	if trigger_held and not me.view.focus_power and me.weapon==2: me.buttons |= Resident.InputFlag.TRIGGER
 
 func _process(_dt: float) -> void:
 	performance.frame(paused)
@@ -625,7 +659,9 @@ func _physics_process(dt: float) -> void:
 	if ambience_timer<=0.:
 		ambience_timer = randf_range(24.,41.)
 		Audio.play(["pressure","tug","breach"][randi()%3])
-	if me and me.inspection and (paused or shop or journal or watch.phase!=Survival.Phase.PREP or not Input.is_key_pressed(KEY_F6)):
+	if picker.active and (me.life!=Resident.Life.ALIVE or story.stage==Chapter.Stage.WON): picker.close(self)
+	if me and me.life!=Resident.Life.ALIVE: crouched=false
+	if me and me.inspection and (paused or shop or journal or watch.phase!=Survival.Phase.PREP or me.life!=Resident.Life.ALIVE):
 		me.inspect_body(false)
 	if me and not automated:
 		var last_move:=me.move
@@ -659,7 +695,7 @@ func _physics_process(dt: float) -> void:
 	if mode!="solo" and net_timer<=0:
 		net_timer = 1./30.
 		if mode=="host" and players.size()>1: broadcast()
-		if mode=="client" and me:
+		if mode=="client" and me and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			var connection := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
 			if connection and connection.get_state()==ENetPacketPeer.STATE_CONNECTED:
 				steer.rpc_id(1,me.move,me.buttons,me.rotation.y,me.pitch,me.input_frame)
@@ -668,6 +704,7 @@ func _physics_process(dt: float) -> void:
 		if watch and transmission!=watch.transmission and watch.air>0.:
 			transmission=watch.transmission
 			live_wire.stop()
+			if watch.radio in range(20,30): newest_reel=watch.radio
 			if watch.radio in range(20,30) and DisplayServer.get_name()!="headless":
 				var garden:=watch.radio>=26
 				var take: String="finch%d"%(watch.radio-26) if garden else "wire%d"%(watch.radio-20)
@@ -702,7 +739,7 @@ func _physics_process(dt: float) -> void:
 		if story.stage==Chapter.Stage.WON:
 			shop = false
 			paused = false
-			video_open=false
+			hud.options.hide()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		for p: Resident in players.values(): p.visual(dt,mode=="client")
 		for f: Splicer in foes.values(): f.visual(dt,mode=="client")
@@ -736,15 +773,25 @@ func listen_at_desk(dt: float) -> void:
 func repeat_step(source: Vector3) -> void:
 	if is_inside_tree() and story.stage==Chapter.Stage.MONTAGE: Audio.play("step",source)
 
-func change_video(step: int) -> void:
-	if not paused or not video_open: return
-	Prefs.adjust_video(menu_index,step)
-	level.apply_video()
-	lens.set_shader_parameter("shade",clampf((110-Prefs.brightness)*.004,0,.28))
+func apply_preferences(page: String) -> void:
+	match page:
+		"video":
+			level.apply_video()
+			lens.set_shader_parameter("shade",clampf((110-Prefs.brightness)*.004,0,.28))
+		"control":
+			me.camera.fov=Prefs.fov
+			me.view.update_framing()
+		"net":
+			for p: Resident in players.values():
+				if p.tag: p.tag.visible=Prefs.tags
+		"audio":
+			Audio.score(0.,danger>0.,story.talk>0.,me.position.z)
+			recorder.volume_db=linear_to_db(maxf(.00001,Prefs.effects))
+			if live_wire: live_wire.volume_db=recorder.volume_db
 	hud.queue_redraw()
 
 func close_panel() -> void:
-	video_open=false
+	hud.options.hide()
 	journal = false
 	shop = false
 	paused = false
@@ -757,7 +804,7 @@ var saving := false
 func save_shift() -> void:
 	if saving or not me or mode=="client": return
 	if watch and watch.phase!=Survival.Phase.PREP:
-		show_info("F5    Сохранить в перерыве между волнами")
+		show_info("{save}    Сохранить в перерыве между волнами")
 		return
 	if paused: close_panel()
 	saving = true
@@ -779,73 +826,140 @@ func save_shift() -> void:
 	else: show_info("Сохранение недоступно")
 	hud.queue_redraw()
 
+var aim_wanted:=false
+var trigger_held:=false
+
+func release_controls() -> void:
+	picker.close(self)
+	aim_wanted=false
+	trigger_held=false
+	if me:
+		me.buffered_weapon=-1
+		me.buttons=0
+		me.move=Vector2.ZERO
+		if me.inspection: me.inspect_body(false)
+		net_timer=0.
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and me:
+		release_controls()
+		journal=false
+
+func replay_log() -> void:
+	# Use the private tape channel. A replay must never replace a squad transmission.
+	if newest_reel<0 and watch:
+		for i in 10:
+			if (watch.site.reels if i<6 else watch.site.finch.heard)&(1<<(i if i<6 else i-6)): newest_reel=20+i
+	if newest_reel<0:
+		for i in Chapter.TAPES.size():
+			if story.archives&(1<<i): newest_reel=i
+	if newest_reel<0:
+		show_info("Записей пока нет")
+	elif newest_reel<20: play_record(newest_reel)
+	else:
+		tape_id=newest_reel
+		tape_time=10. if tape_id>=26 else 8.
+		if DisplayServer.get_name()!="headless":
+			var take: String="finch%d"%(tape_id-26) if tape_id>=26 else "wire%d"%(tape_id-20)
+			recorder.stream=load("res://assets/nina/%s.ogg"%take)
+			recorder.volume_db=linear_to_db(maxf(.00001,Prefs.effects))
+			recorder.play()
+			recorder.stream_paused=watch and watch.air>0.
+
 func _input(e: InputEvent) -> void:
-	if saving: return
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8:
+	if saving or (e is InputEventKey and e.echo): return
+	if paused and hud.options.visible:
+		hud.options.options_input(e)
+		return
+	var action:=Prefs.bindings.action_for(e)
+	var pressed:=e.is_pressed()
+	if picker.active:
+		picker.handle(self,e,action)
+		return
+	if action=="load_game" and pressed and not shop and story.opening<=0.:
+		if mode!="solo": show_info("Быстрая загрузка доступна в одиночной игре")
+		else: Events.play.emit("quickload","")
+		return
+	if action=="report" and pressed:
 		show_info("Отчёт сохранён в FrameReport.txt" if performance.save(self) else "Не удалось записать отчёт")
 		return
-	if e is InputEventKey and not e.echo and e.keycode==KEY_F6 and me and watch:
-		me.inspect_body(e.pressed and not paused and not shop and not journal and watch.phase==Survival.Phase.PREP)
-		return
-	if watch and not paused and not shop and not journal and e is InputEventKey and e.pressed and not e.echo and (e.keycode==KEY_G or e.physical_keycode==KEY_G):
-		command("ready")
-		return
-	if not video_open and e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F5 and mode!="client" and not shop and story.opening<=0:
+	if action=="save" and pressed and mode!="client" and not shop and story.opening<=0:
 		save_shift()
-		return
-	if e is InputEventKey and e.pressed and not e.echo and story.ballot>=0 and not shop and not paused and e.keycode in [KEY_G,KEY_H]:
-		command("vote",0 if e.keycode==KEY_G else 1)
 		return
 	if story.opening>0 and not paused:
 		if e is InputEventKey and e.pressed and e.keycode in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE]:
 			if mode!="client": story.opening = 0.
 		elif e is InputEventMouseButton and e.pressed and mode!="client": story.opening = 0.
 		return
-	if not shop and not paused and story.stage!=Chapter.Stage.WON and e is InputEventKey and e.keycode==KEY_TAB and not e.echo:
-		journal = e.pressed
+	if not shop and not paused and story.stage!=Chapter.Stage.WON and pressed and action in ["journal","alt_map","hints"] and story.ballot<0:
+		release_controls()
+		journal=not journal or tips!=(action=="hints")
+		tips=action=="hints"
+		hud.dossier_page=0
 		hud.queue_redraw()
 		return
 	if journal:
-		if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
-			hud.dossier_page = posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),8 if watch else 8+story.stage)
-		if e.is_action_pressed("ui_cancel"): journal = false
+		if not tips and e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+			hud.dossier_page=posmod(hud.dossier_page+(1 if e.keycode==KEY_RIGHT else -1),8 if watch else 8+story.stage)
+		if e.is_action_pressed("ui_cancel"): journal=false
 		return
 	if e.is_action_pressed("ui_cancel"):
-		if paused and video_open:
-			video_open=false
-			menu_index=1
-			hud.queue_redraw()
-		elif shop or paused: close_panel()
+		if shop or paused: close_panel()
 		elif story.stage==Chapter.Stage.WON or not me: Events.leave.emit("")
 		else:
-			paused = true
-			me.buffered_weapon=-1
-			video_open=false
-			menu_index = 0
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			get_tree().paused = mode=="solo"
+			release_controls()
+			paused=true
+			menu_index=0
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+			get_tree().paused=mode=="solo"
 			hud.queue_redraw()
 		return
 	if shop or paused or story.stage==Chapter.Stage.WON:
 		hud.panel_input(e)
 		return
 	if not me or me.life!=Resident.Life.ALIVE: return
+	if action=="inspect" and watch:
+		release_controls()
+		me.inspect_body(pressed and watch.phase==Survival.Phase.PREP)
+		return
+	if story.ballot>=0 and e is InputEventKey and pressed and e.keycode in [KEY_G,KEY_H]:
+		command("vote",0 if e.keycode==KEY_G else 1)
+		return
 	if e is InputEventMouseMotion:
-		me.aim(me.rotation.y-e.relative.x*Prefs.sensitivity,me.pitch-e.relative.y*Prefs.sensitivity*(-1 if Prefs.invert else 1))
-	elif e is InputEventMouseButton and e.pressed:
-		match e.button_index:
-			MOUSE_BUTTON_LEFT: command("fire")
-			MOUSE_BUTTON_RIGHT: command("cast")
-			MOUSE_BUTTON_WHEEL_UP: command("weapon",me.gear.next(me.weapon,-1) if watch else posmod(me.weapon-1,5))
-			MOUSE_BUTTON_WHEEL_DOWN: command("weapon",me.gear.next(me.weapon,1) if watch else (me.weapon+1)%5)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		if story.ballot<0 and mode!="solo" and preload("res://line9/hand.gd").key(self,e): return
-		for key: String in ["use","reload","med","inject","jump"]:
-			if e.is_action_pressed(key): command(key)
-		if e.physical_keycode==KEY_T or e.keycode==KEY_T: command("treat")
-		if e.physical_keycode==KEY_B or e.keycode==KEY_B: command("signal")
-		if e.is_action_pressed("next_power"): command("power",me.gear.next(me.ability,1,true) if watch else (me.ability+1)%3)
-		for i in 5:
-			if e.is_action_pressed("weapon"+str(i+1)): command("weapon",i)
-		for i in 3:
-			if e.is_action_pressed("power"+str(i+1)): command("power",i)
+		var factor:=Prefs.sensitivity*tan(deg_to_rad(me.camera.fov*.5))/tan(deg_to_rad(Prefs.fov*.5))
+		factor*=lerpf(1.,Prefs.aim_speed*.01,me.view.precision)
+		me.aim(me.rotation.y-e.relative.x*factor,me.pitch-e.relative.y*factor*(-1 if Prefs.invert else 1))
+		return
+	if action=="aim":
+		if pressed or not Prefs.toggle_aim:
+			aim_wanted=(not aim_wanted if Prefs.toggle_aim else pressed) and me.can_aim()
+			if aim_wanted: me.view.focus_power=false
+			me.set_aim(aim_wanted)
+			net_timer=0.
+		return
+	if action=="fire": trigger_held=pressed and not me.view.focus_power
+	if not pressed or action=="": return
+	match action:
+		"ready":
+			if watch: command("ready")
+		"picker": picker.open(self)
+		"switch_mode":
+			if me.view.focus_power: command("weapon",me.weapon)
+			else: command("power",me.ability)
+		"fire": command("cast" if me.view.focus_power else "fire")
+		"reload": command("inject" if me.view.focus_power else "reload")
+		"duck": crouched=not crouched
+		"hack":
+			if focus(me).get("op")=="panel": command("use")
+		"listen": replay_log()
+		"use","med","jump","signal","treat": command(action)
+		"next_ammo","alt_ammo","prev_ammo": command("ammo",-1 if action=="prev_ammo" else 1)
+		"prev_weapon","next_weapon":
+			var step:=1 if action=="next_weapon" else -1
+			if me.view.focus_power: command("power",me.gear.next(me.ability,step,true) if watch else posmod(me.ability+step,3))
+			else: command("weapon",me.gear.next(me.weapon,step) if watch else posmod(me.weapon+step,5))
+		"give_med","give_eve","give_ammo":
+			if story.ballot<0 and mode!="solo": preload("res://line9/hand.gd").offer(self,["give_med","give_eve","give_ammo"].find(action))
+		_:
+			if action.begins_with("weapon"): command("weapon",int(action.right(1))-1)
+			elif action.begins_with("power"): command("power",int(action.right(1))-1)

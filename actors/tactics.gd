@@ -362,19 +362,21 @@ func step(f: Splicer,s: Node,dt: float) -> void:
 				f.special=3.41
 			elif f.kind==3:
 				f.special=5.6
-				var nav=s.get_world_3d().navigation_map
-				var spot:=NavigationServer3D.map_get_closest_point(nav,p.position+line.rotated(Vector3.UP,1.8)*4.)
-				if spot.distance_to(f.position)<12 and not s.watch.site.locked(spot) and s.ray(p.eye(),spot+Vector3.UP,1).is_empty():
-					s.fx("blink",f.position+Vector3.UP,spot+Vector3.UP)
-					f.position=spot+Vector3.UP*.1
+				# Cross the corridor under fire instead of blinking into the squad.
+				dodge=.84
+				decision=0.
+				f.call_out(s,"sputter")
 		if stuck>1.3:
 			heading=heading.rotated(Vector3.UP,1.04 if f.eid%2 else -1.)
 			f.nav_delay=0.
 		if stuck>4. or f.position.y< -4. or (not sight and f.position.distance_to(p.position)>72. and wander>20.):
 			# Re-enter through a different unseen approach, retaining wounds and drops.
-			var at=s.watch.spawn_point(s,p)
+			var at: Vector3=s.watch.spawn_point(s,p) if s.watch.approaches.screened(s,f.position) else Vector3.INF
 			if at!=Vector3.INF:
 				f.position=at+Vector3.UP*.1
+				f.nav_delay=0.
+				decision=0.
+				heading=Vector3.ZERO
 				f.velocity=Vector3.ZERO
 				f.cooldown=maxf(1.,f.cooldown)
 				f.alert(p.position)

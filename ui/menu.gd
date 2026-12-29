@@ -1,36 +1,18 @@
-extends Brass
+extends "res://ui/options.gd"
 
 const SKY := preload("res://assets/art/title.png")
 const RECORD := preload("res://game/record.gd")
-const OPTIONS := ["Язык и субтитры","Графика","Звук","Управление","Кооператив","Назад"]
-const TABS := ["language","video","audio","control","net"]
-var host := false
-const SETTINGS := {
-	"match":["Начать смену","Число волн","Сложность","Огонь по своим"],
-	"language":["Язык интерфейса","Язык субтитров","Показывать субтитры"],
-	"video":Prefs.VIDEO,
-	"audio":["Громкость","Музыка","Окружение","Звуковые эффекты"],
-	"control":["Чувствительность","Инверсия мыши","Угол обзора","Метка цели","Схема управления"],
-	"net":["Мест в отряде","Метки союзников"]}
-const TOGGLES := {"Показывать субтитры":"captions","Инверсия мыши":"invert","Метка цели":"guide","Метки союзников":"tags"}
-const SOUND := {"Громкость":"volume","Музыка":"music","Окружение":"ambience","Звуковые эффекты":"effects"}
-const GUIDE := [
-	["W A S D   /   Shift","Ходьба   /   бег"],["Пробел   /   Ctrl","Прыжок   /   присесть"],
-	["ЛКМ   /   R","Атака   /   перезарядка"],["1 – 5   /   колесо","Смена оружия"],
-	["ПКМ   /   Q","Плазмид   /   сменить"],["Z   X   C","Ток   /   огонь   /   телекинез"],
-	["F   /   V","Аптечка   /   инъекция ЕВЫ"],["E","Действие   /   поднять товарища"],
-	["СКМ","Прицеливание"],["T","Перевязать товарища"],["Tab","Карта и записи"],["G","Готовность к волне"],["B","Поставить метку"],["Esc","Пауза   /   закрыть окно"]]
-var selected := 0
-var page := "main"
+var host:=false
+var roster: Control
+const MATCH:=["Начать смену","Число волн","Сложность","Огонь по своим","Выбор персонажа","Назад"]
 var ip := LineEdit.new()
-var note := ""
 var elapsed := 0.0
 var has_save := FileAccess.file_exists(RECORD.SLOT)
-const MAIN := ["Новая игра","Загрузить игру","Создать игру","Подключиться","Авторы","Схема управления","Настройки","Выход"]
+const MAIN := ["Новая игра","Загрузить игру","Создать игру","Подключиться","Выбор персонажа","Авторы","Схема управления","Настройки","Выход"]
 var slots := ["Назад"]
-var guide_from := "main"
 
 func _ready() -> void:
+	page="main"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.ambience("waves")
 	if FileAccess.file_exists(RECORD.TEAM): slots.push_front("Продолжить с отрядом")
@@ -64,6 +46,7 @@ func _ready() -> void:
 	ip.text_submitted.connect(func(_s:String)->void: activate(0))
 
 func _process(dt: float) -> void:
+	super._process(dt)
 	elapsed += dt
 	queue_redraw()
 
@@ -72,48 +55,46 @@ func rows() -> Array:
 		"main": return MAIN
 		"load": return slots
 		"credits": return ["Назад"]
-		"settings": return OPTIONS
+		"match": return MATCH
+		"roster": return ScriptBook.NAMES.slice(10,14)+["Назад"]
 		"join": return ["Войти","Назад"]
-		"wait","guide": return ["Назад"]
-	return SETTINGS[page]+["Назад"]
+		"wait": return ["Назад"]
+	return super.rows()
 
 func start_y() -> int:
 	match page:
-		"main": return 552
+		"main": return 541
 		"join","wait": return 530
 		"guide","credits": return 798
 		"load": return 336
 	return 249
 
 func value(label: String) -> String:
-	if label in Prefs.VIDEO: return Prefs.video_value(Prefs.VIDEO.find(label))
-	if label in TOGGLES: return tr("Вкл." if Prefs.get(TOGGLES[label]) else "Выкл.")
-	if label in SOUND: return "%d %%"%roundi(Prefs.get(SOUND[label])*100)
 	match label:
+		"Выбор персонажа": return tr(ScriptBook.NAMES[10+Prefs.officer])
 		"Число волн": return str(MatchRules.LENGTHS[Prefs.duration]) if Prefs.duration!=3 else tr("Без конца")
 		"Сложность": return tr(MatchRules.LEVELS[Prefs.difficulty])
 		"Огонь по своим": return tr("Вкл." if Prefs.friendly else "Выкл.")
-		"Язык интерфейса": return "English" if Prefs.language=="en" else "Русский"
-		"Язык субтитров": return "English" if Prefs.subs=="en" else "Русский"
-		"Чувствительность": return "%.1f"%(Prefs.sensitivity*1000.)
-		"Угол обзора": return "%d°"%int(Prefs.fov)
-		"Мест в отряде": return str(Prefs.capacity)
-	return ""
+	return super.value(label)
 
 func _draw() -> void:
 	for j in 57:
 		var b := Vector2(fposmod(j*417.26+sin(elapsed*.21+j)*21.,1600.),900.-fposmod(elapsed*(5+j%6)+j*92.62,900.))
 		draw_circle(b,.53+j%3*.42,Color(1.,.58,.26,.45) if b.x<370 and b.y>405 else Color(.86,.95,.99,.23))
+	if page=="roster": return
+	if page in TABS or page in ["settings","guide","bindings"]:
+		super._draw()
+		return
 	if page=="main":
 		for i in MAIN.size():
-			marquee(MAIN[i],800,552+i*39,36,Color("e7b448") if selected==i else Color("fffada"))
+			marquee(MAIN[i],800,541+i*37,35,Color("e7b448") if selected==i else Color("fffada"))
 		marquee(tr("Версия %s")%ProjectSettings.get_setting("application/config/version"),1322,775,22,MILK)
 		if note!="": lettering(note,800,875,21,LIT)
 		return
 	else:
 		draw_rect(Rect2(0,0,1600,900),Color(0,0,0,.37))
 		plaque(Rect2(77,71,714,765),Color("0a1416eb"))
-		var title: String = {"match":"Выживание","credits":"Авторы","load":"Загрузить игру","guide":"Схема управления","join":"Подключиться","wait":"Подключение…","settings":"Настройки"}.get(page,OPTIONS[maxi(0,TABS.find(page))])
+		var title: String = {"match":"Выживание","credits":"Авторы","load":"Загрузить игру","join":"Подключиться","wait":"Подключение…"}[page]
 		lettering(tr(title).to_upper(),142,165,42,GOLD,0,true)
 		draw_line(Vector2(142,194),Vector2(716,194),BRONZE,1.)
 		if page=="credits":
@@ -126,7 +107,7 @@ func _draw() -> void:
 		if page=="match":
 			lettering("RYAN SECURITY    /    KING STREET    /    1959",146,602,18,GOLD,0)
 			lettering("Отряд по сети" if host else "Одиночная смена",146,653,23,IVORY,0)
-			lettering("G    Подтвердите готовность на посту",146,707,21,IVORY,0)
+			lettering(Prefs.key("ready")+"    "+tr("Подтвердите готовность на посту"),146,707,21,IVORY,0)
 			lettering("Эвакуация после последней волны" if Prefs.duration!=3 else "Продержитесь как можно дольше",146,747,21,IVORY,0)
 		if page=="load":
 			if slots.size()==1: lettering("Здесь появятся сохранения ночной смены.",146,257,22,IVORY,0)
@@ -135,15 +116,8 @@ func _draw() -> void:
 					var path: String = RECORD.SLOT if slots[i]=="Продолжить" else RECORD.TEAM
 					var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path),true)
 					lettering(stamp.left(16)+" UTC",717,336+57*i,17,GOLD,1)
-			lettering("F5    Сохранить игру",146,736,20,GOLD,0)
+			lettering(Prefs.key("save")+"    "+tr("Сохранить игру"),146,736,20,GOLD,0)
 		if page=="join": lettering("IP-адрес хоста",158,344,23,IVORY,0)
-		if page=="guide":
-			for j in GUIDE.size():
-				lettering(GUIDE[j][0],144,239+j*38,20,GOLD,0)
-				lettering(GUIDE[j][1],718,239+j*38,20,IVORY,1)
-		if page=="net": lettering("ENet    /    UDP 24558",143,731,21,GOLD,0)
-		if page=="video": lettering("SSR доступно в режиме Vulkan",143,772,19,GOLD,0)
-		if page=="settings": lettering("RYAN SECURITY     /     NIGHT WATCH",143,756,17,BRONZE,0)
 	var choices := rows()
 	for i in choices.size():
 		var y := start_y()+i*57
@@ -157,27 +131,49 @@ func _draw() -> void:
 		if not caption.is_empty(): lettering("‹   "+caption+"   ›" if active else caption,713,y,23,GOLD if active else IVORY,1)
 	if note!="": lettering(note,101,879,20,IVORY,0)
 
+var from_page:="main"
+
 func goto(key: String) -> void:
-	note = ""
-	if key=="guide": guide_from = page
-	page = key
-	selected = 0
-	ip.visible = key=="join"
+	if key=="roster": from_page=page
+	if roster:
+		remove_child(roster)
+		roster.queue_free()
+		roster=null
+	super.goto(key)
+	if key=="roster":
+		roster=preload("res://ui/roster.gd").new()
+		add_child(roster)
+		selected=Prefs.officer
+		roster.preview(selected)
+	ip.visible=key=="join"
 	if ip.visible:
 		ip.grab_focus()
 		ip.select_all()
 
 func back() -> void:
 	if page=="wait": Events.leave.emit("")
-	elif page=="guide": goto(guide_from)
-	elif page in TABS: goto("settings")
-	else: goto("main")
+	elif page=="roster":
+		goto(from_page)
+		selected=4
+	else: super.back()
 
 func activate(index: int, step:=1) -> void:
+	if page in TABS or page in ["settings","bindings","guide"]:
+		super.activate(index,step)
+		return
 	Audio.play("action")
 	var key: String = rows()[index]
 	if key=="Назад":
 		back()
+		return
+	if page=="roster":
+		Prefs.officer=index
+		Prefs.save()
+		back()
+		note=tr("Боец смены   •   %s")%tr(ScriptBook.NAMES[10+index])
+		return
+	if key=="Выбор персонажа":
+		goto("roster")
 		return
 	if page in ["main","load"]:
 		match key:
@@ -208,29 +204,25 @@ func activate(index: int, step:=1) -> void:
 			goto("wait")
 			Events.play.emit("client",Prefs.address)
 		else: note = "Укажите IP-адрес, например 192.168.1.5"
-	elif page=="settings": goto(TABS[index])
-	elif page=="video": Prefs.adjust_video(index,step)
-	else:
-		if key in TOGGLES: Prefs.set(TOGGLES[key],not Prefs.get(TOGGLES[key]))
-		elif key in SOUND: Prefs.set(SOUND[key],clampf(Prefs.get(SOUND[key])+step*.05,0.,1.))
-		else:
-			match key:
-				"Язык интерфейса":
-					Prefs.language = "en" if Prefs.language=="ru" else "ru"
-					TranslationServer.set_locale(Prefs.language)
-				"Язык субтитров": Prefs.subs = "en" if Prefs.subs=="ru" else "ru"
-				"Чувствительность": Prefs.sensitivity = clampf(Prefs.sensitivity+step*.0002,.0005,.008)
-				"Угол обзора": Prefs.fov = clampf(Prefs.fov+step*2,60,100)
-				"Мест в отряде": Prefs.capacity = 2+posmod(Prefs.capacity-2+step,3)
-				"Схема управления": goto("guide")
-		Prefs.save()
-		Audio.menu_mix()
+
 
 func _input(e: InputEvent) -> void:
+	if page in TABS or page in ["settings","guide","bindings"]:
+		options_input(e)
+		return
+	if page=="main" and has_save and e is InputEventKey and e.is_pressed() and Prefs.bindings.action_for(e)=="load_game":
+		Events.play.emit("resume","")
+		return
 	var old := selected
-	if e is InputEventMouse:
+	if page=="roster" and e is InputEventMouse:
+		selected=old
+		if Rect2(157,243,583,320).has_point(e.position): selected=floori((e.position.y-243.)/80.)
+		elif Rect2(251,685,396,62).has_point(e.position): selected=4
+		else: return
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT: activate(selected)
+	elif e is InputEventMouse:
 		var top := start_y()-(33 if page=="main" else 38)
-		var step := 39 if page=="main" else 57
+		var step := 37 if page=="main" else 57
 		if not Rect2(536 if page=="main" else 85,top,528 if page=="main" else 652,rows().size()*step).has_point(e.position): return
 		selected = floori((e.position.y-top)/step)
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
@@ -238,13 +230,12 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_ESCAPE: back()
-			KEY_F9:
-				if page=="main" and has_save: Events.play.emit("resume","")
 			KEY_DOWN,KEY_UP:
 				if ip.has_focus(): ip.release_focus()
 				selected = posmod(selected+(1 if e.keycode==KEY_DOWN else -1),rows().size())
 			KEY_ENTER,KEY_KP_ENTER:
 				if not ip.has_focus(): activate(selected)
 			KEY_LEFT,KEY_RIGHT:
-				if (page in TABS or page=="match") and value(rows()[selected])!="": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
+				if page=="match" and value(rows()[selected])!="": activate(selected,1 if e.keycode==KEY_RIGHT else -1)
+	if roster and old!=selected: roster.preview(selected)
 	if old!=selected: Audio.play("tick")

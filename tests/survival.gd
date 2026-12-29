@@ -90,7 +90,7 @@ func smooth(g: Session) -> void:
 	g.set_physics_process(false)
 	var p:=g.me
 	g.performance.menu.record(43210)
-	press(g,KEY_F8)
+	press(g,KEY_F10)
 	var report:="user://FrameReport.txt"
 	var data:=FileAccess.get_file_as_string(report) if FileAccess.file_exists(report) else ""
 	check(data.contains("Gameplay") and data.contains("Esc") and data.contains("43.21") and data.contains("3D scale") and not data.contains(Prefs.address),"Local frame report splits play and menus and omits the connection address")
@@ -514,12 +514,15 @@ func enter_party(id: int) -> Session:
 
 func party(id: int) -> void:
 	Prefs.capacity=4
+	# The host is Ruth. The fourth connection, not the host, gets slot zero.
+	Prefs.officer=[3,1,2,0][id]
 	Prefs.seat_id=406500+id
 	Prefs.language="ru" if id==0 else "en"
 	TranslationServer.set_locale(Prefs.language)
 	var g:=await enter_party(id)
 	check(g!=null,"Connected %d"%id)
 	if not g: return
+	check(g.me.slot==Prefs.officer,"Chosen officer in network session %d"%id)
 	if id==0:
 		g.watch.roll.seed=79021
 		print("READY FOR GUESTS")
@@ -530,12 +533,15 @@ func party(id: int) -> void:
 		press(g,KEY_ESCAPE)
 		press(g,KEY_DOWN)
 		press(g,KEY_ENTER)
+		press(g,KEY_DOWN)
+		press(g,KEY_ENTER)
 		press(g,KEY_RIGHT)
 		for i in 18:
 			await ticks(1)
 			if member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
 		check(g.video_open and not get_tree().paused and g.latest>before and Prefs.brightness==initial+5,"Live graphics leave client snapshots running")
 		press(g,KEY_LEFT)
+		press(g,KEY_ESCAPE)
 		press(g,KEY_ESCAPE)
 		press(g,KEY_ESCAPE)
 		var before_walk:=g.me.position
@@ -584,7 +590,7 @@ func party(id: int) -> void:
 		if w.phase==Survival.Phase.REPORT:
 			seen=true
 			print("NET RESULT ",id," ",w.stats," kills ",g.story.kills," max active ",max_foes," frames ",g.latest," mean RTT ",ping_sum/maxi(1,pings))
-			check(w.win and w.wave==3 and w.seats==15 and w.stats[0][1]>=1 and g.story.kills>15,"Shared evacuation and stats")
+			check(w.win and w.wave==3 and w.seats==15 and w.stats[3][1]>=1 and g.story.kills>15,"Shared evacuation and stats")
 			break
 		if w.wave==0:
 			if id==0 and n>=3 and not fell:
@@ -611,11 +617,11 @@ func party(id: int) -> void:
 				p.damage(500,false)
 				p.timer=.05
 				await ticks(255)
-				check(p.life==Resident.Life.ALIVE and p.gear.vita==0 and p.position.distance_to(Meridian.return_point(g.story.checkpoint,0))<.25,"Host recovered in hotel chamber")
+				check(p.life==Resident.Life.ALIVE and p.gear.vita==0 and p.position.distance_to(Meridian.return_point(g.story.checkpoint,3))<.25,"Host recovered in hotel chamber")
 				p.position=FloorPlan.START
 				server_id=g.assignments.get(406502,-1)
 			if id!=0 and member(g,1) and member(g,1).life==Resident.Life.DOWN: fell=true
-			if w.stats[0][1]>0 and n>=3 and ready_wave<0:
+			if w.stats[3][1]>0 and n>=3 and ready_wave<0:
 				if id==2:
 					for attempt in 5:
 						var aim:=Defence.FORGES[0]+Vector3.UP*1.35
@@ -643,8 +649,8 @@ func party(id: int) -> void:
 			early=true
 			if id==0: print("LATE GUEST MAY JOIN")
 			if id in [1,2]:
-				check(fell and w.stats[0][1]==1,"Down and revival replicated")
-				check(member(g,0).gear.vita==0 and p.gear.vita==1,"Spent return replicated separately for each player")
+				check(fell and w.stats[3][1]==1,"Down and revival replicated")
+				check(member(g,3).gear.vita==0 and p.gear.vita==1,"Spent return replicated separately for each player")
 		if id==2 and not rejoined and w.wave>=1 and max_roster==4:
 			var slot:=p.slot
 			var money:=p.bag.money
@@ -653,6 +659,7 @@ func party(id: int) -> void:
 			await ticks(33)
 			app.home("")
 			await ticks(50)
+			Prefs.officer=0 # Reconnect keeps the original slot, even if the preferred officer changed.
 			g=await enter_party(id)
 			if not g:
 				check(false,"Reconnected")
@@ -984,11 +991,11 @@ func model_frames(g: Session) -> void:
 	await frame_at(g,Vector3(-28.13,0,-18.72),Vector3(-29.59,1.29,-20.4),"reload")
 	await frame_at(g,Vector3(-29.1,0,-23.9),Vector3(-29.54,1.36,-20.4),"uniform")
 	var key:=InputEventKey.new()
-	key.keycode=KEY_F6
+	key.keycode=KEY_F7
 	key.pressed=true
 	Input.parse_input_event(key)
 	await frame_at(g,Vector3(-29.5,0,-15.16),Vector3(-30,1.24,-20.1),"third")
-	check(p.inspection and p.rig.visible and not p.view.visible,"F6 body view")
+	check(p.inspection and p.rig.visible and not p.view.visible,"F7 body view")
 	key.pressed=false
 	Input.parse_input_event(key)
 	await ticks(3)
@@ -1244,13 +1251,15 @@ func upgrades(g: Session) -> void:
 	press(g,KEY_ESCAPE)
 	press(g,KEY_DOWN)
 	press(g,KEY_ENTER)
+	press(g,KEY_DOWN)
+	press(g,KEY_ENTER)
 	check(g.video_open and get_tree().paused and g.menu_index==0,"Esc to live graphics without leaving solo")
 	if "snap" in args: await capture("graphics")
 	press(g,KEY_RIGHT)
 	check(Prefs.brightness==initial+5 and g.level.env.tonemap_exposure>exposure and g.lens.get_shader_parameter("shade")<shade,"Exposure and vignette applied together")
 	check(cfg.load(Prefs.FILE)==OK and cfg.get_value("video","brightness")==initial+5 and cfg.get_value("play","locale_version")==1,"Live graphics persisted")
 	var click:=InputEventMouseButton.new()
-	click.position=Vector2(510,232)
+	click.position=Vector2(510,214)
 	click.pressed=true
 	click.button_index=MOUSE_BUTTON_LEFT
 	g._input(click)
@@ -1287,8 +1296,11 @@ func upgrades(g: Session) -> void:
 	press(g,KEY_LEFT)
 	press(g,KEY_DOWN)
 	press(g,KEY_RIGHT)
-	check(Prefs.fullscreen,"Full screen preference changed")
-	press(g,KEY_LEFT)
+	check(Prefs.fullscreen,"Full screen preview")
+	press(g,KEY_ESCAPE)
+	check(not Prefs.fullscreen,"Esc restores the previous window mode")
+	press(g,KEY_ESCAPE)
+	check(g.paused and g.hud.options.page=="settings","Esc returns to settings from graphics")
 	press(g,KEY_ESCAPE)
 	check(g.paused and not g.video_open and g.menu_index==1,"Esc returns to pause")
 	press(g,KEY_ESCAPE)

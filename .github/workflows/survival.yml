@@ -1,8 +1,8 @@
-name: Survival S2.3 · Godot tests and Windows x64
+name: Survival S2.4 · Godot tests and Windows x64
 on:
   workflow_dispatch:
   push:
-    branches: [survival-line9, survival-s2, survival-s2-playtest, survival-s22, survival-s23]
+    branches: [main, survival-line9, survival-s2, survival-s2-playtest, survival-s22, survival-s23]
 permissions:
   contents: read
 concurrency:
@@ -50,6 +50,9 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/line9-capture-profile"
           export LIBGL_ALWAYS_SOFTWARE=1
           mkdir -p "$CAPTURE_DIR"
+          xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 --windowed --script tests/display.gd |& tee check-logs/display.log
+          grep -q '^DISPLAY TEST 0' check-logs/display.log
+          if grep -qE 'SCRIPT ERROR:|^ERROR:' check-logs/display.log; then exit 1; fi
           xvfb-run -a godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --windowed tests/line9_gallery.tscn |& tee check-logs/capture.log
           grep -q '^PASS Line 9 in-game captures' check-logs/capture.log
           if grep -qE 'SCRIPT ERROR:|^ERROR:' check-logs/capture.log; then exit 1; fi
@@ -72,7 +75,7 @@ jobs:
           sha256sum -c CHECKSUMS.txt
       - uses: actions/upload-artifact@v6
         with:
-          name: RapturesFall-Survival-S2.3-Windows
+          name: RapturesFall-Survival-S2.4-Windows
           path: ${{ runner.temp }}/line9-win64/
           compression-level: 5
           if-no-files-found: error

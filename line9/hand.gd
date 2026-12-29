@@ -17,10 +17,13 @@ static func key(s: Node,event: InputEventKey) -> bool:
 	var code:=event.physical_keycode if event.physical_keycode else event.keycode
 	var action:=KEYS.find(code)
 	if action<0 or event.alt_pressed or event.ctrl_pressed or event.meta_pressed: return false
+	offer(s,action)
+	return true
+
+static func offer(s: Node,action: int) -> void:
 	var other:=partner(s,s.me)
 	if other==null: s.show_info("Наведитесь на напарника в трёх шагах")
 	else: s.command("handoff",other.uid*4+action)
-	return true
 
 static func exchange(s: Node,p: Resident,request: int) -> void:
 	if s.mode=="client" or p.life!=Resident.Life.ALIVE or request<4 or s.story.opening>0: return

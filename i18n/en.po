@@ -12,50 +12,14 @@ msgstr "%d ms"
 msgid "%d с"
 msgstr "%d s"
 
-msgid "1 – 5    оружие       Z   X   C    плазмиды       ПКМ    применить"
-msgstr "1 – 5    Weapons       Z   X   C    Plasmids       RMB    Cast"
-
-msgid "1 – 5   /   колесо"
-msgstr "1 – 5   /   Wheel"
-
 msgid "1960   ·   ВОСТОРГ"
 msgstr "1960   ·   RAPTURE"
 
 msgid "1960   ·   ВОСТОРГ   ·   КИНГ-СТРИТ"
 msgstr "1960   ·   RAPTURE   ·   KING STREET"
 
-msgid "4-й плазмид   •   Q   Лёд останавливает цель. Ключ разбивает его с тройным уроном."
-msgstr "Plasmid 4   •   Q   Freeze an enemy in place. Shatter the ice with your wrench for triple damage."
-
-msgid "5-й плазмид   •   Q   Рой отвлекает группу и жалит несколько секунд. Бесполезен против машин."
-msgstr "Plasmid 5   •   Q   Distracts and stings a group for a few seconds. Machines are immune."
-
-msgid "C   Поднимите ящик и бросьте повторным нажатием ПКМ."
-msgstr "C   Lift a crate and press the right mouse button again to throw it."
-
 msgid "Enter   /   Щелчок мышью     •     Купить"
 msgstr "Enter   /   Click     •     Buy"
-
-msgid "F    аптечка      V    ЕВА      R    перезарядка      E    действие"
-msgstr "F    First aid      V    EVE      R    Reload      E    Interact"
-
-msgid "F5    Сохранить в перерыве между волнами"
-msgstr "F5    Save between waves"
-
-msgid "F5    Сохранить игру"
-msgstr "F5    Save game"
-
-msgid "F5    Сохранить смену   •   Время идёт"
-msgstr "F5    Save co-op   •   Time keeps running"
-
-msgid "G    Готов к волне"
-msgstr "G    Ready for wave"
-
-msgid "G    Подтвердите готовность на посту"
-msgstr "G    Check in at the post"
-
-msgid "G    Снять готовность"
-msgstr "G    Cancel ready"
 
 msgid "I   Между звонками"
 msgstr "I   Between Calls"
@@ -72,18 +36,6 @@ msgstr "Host IP address"
 msgid "IV   По вторникам"
 msgstr "IV   Visiting Tuesdays"
 
-msgid "R    Перезарядить"
-msgstr "R    Reload"
-
-msgid "SSR доступно в режиме Vulkan"
-msgstr "SSR requires Vulkan"
-
-msgid "T    Перевязать товарища"
-msgstr "T    Treat teammate"
-
-msgid "Tab    Карта смены     •     G / H    Голосование"
-msgstr "Tab    Patrol map     •     G / H    Vote"
-
 msgid "V   Занято"
 msgstr "V   Line Busy"
 
@@ -95,9 +47,6 @@ msgstr "VII   Return Trip"
 
 msgid "VIII   Четыре ступеньки"
 msgstr "VIII   Four Steps"
-
-msgid "X   Поджигает врагов и бочки с горючим. Разрушает лёд."
-msgstr "X   Sets enemies and fuel drums on fire. Melts ice."
 
 msgid "«Возврат удостоверяет касса „Мьючуэл“. Агентские выплачивать лично А. Беку»."
 msgstr "“Returns certified by Mutual Credit. Pay commission in person to A. Beck.”"
@@ -141,9 +90,6 @@ msgstr "Black market ADAM. I know that handwriting. I fixed your equipment."
 msgid "Авария шлюза"
 msgstr "Breach"
 
-msgid "Автомат и полный магазин. Клавиша 3."
-msgstr "Submachine gun with a full magazine. Press 3."
-
 msgid "Автоматика"
 msgstr "Security sweep"
 
@@ -165,17 +111,11 @@ msgstr "Intermission"
 msgid "Аптечка"
 msgstr "First aid kit"
 
-msgid "Аптечка   /   инъекция ЕВЫ"
-msgstr "First aid kit   /   EVE hypo"
-
 msgid "Аптечка и инъекция ЕВЫ"
 msgstr "First aid kit and EVE hypo"
 
 msgid "Артур Бек"
 msgstr "Arthur Beck"
-
-msgid "Атака   /   перезарядка"
-msgstr "Attack   /   Reload"
 
 msgid "Балкон расчётного зала"
 msgstr "Clearing balcony"
@@ -399,12 +339,6 @@ msgstr "Eight shells. Let your target get close so more pellets land."
 msgid "Восемь лет я слал жене половину жалованья. Нашёл все переводы под матрасом. Узнайте на почте, кому я платил."
 msgstr "I mailed my wife half my pay for eight years. Found every slip under a mattress. Ask the post office who I was paying."
 
-msgid "Восполняет 70 единиц ЕВЫ. Для инъекции нажмите V."
-msgstr "Restores 70 EVE. Press V to inject."
-
-msgid "Восстанавливает 60 единиц здоровья. Используйте клавишу F."
-msgstr "Restores 60 health. Press F to use."
-
 msgid "Восторг, 1960 год. До войны в нашем участке было сорок человек. Сегодня хватило одного такси, чтобы развезти всю смену."
 msgstr "Rapture, 1960. Before the war there were forty of us at the precinct. Tonight one cab could take the whole shift home."
 
@@ -413,9 +347,6 @@ msgstr "East line"
 
 msgid "Вот теперь я знаю, какие три дома."
 msgstr "Now I know which three houses."
-
-msgid "Всем в отель. G — готовность"
-msgstr "All units to the hotel. G to ready up"
 
 msgid "Всем участкам. Есть сообщение о падении самолёта над городом. Головная станция приняла батисферу. От кого заявка?"
 msgstr "All precincts. Report of a plane down above the city. A bathysphere came in at the main station. Who called it?"
@@ -539,9 +470,6 @@ msgstr "Duty console"
 
 msgid "Дезинфекция"
 msgstr "Decontamination"
-
-msgid "Действие   /   поднять товарища"
-msgstr "Interact   /   Revive teammate"
 
 msgid "Дела смены и записи    →"
 msgstr "Personal files and recordings    →"
@@ -888,9 +816,6 @@ msgstr "Buy"
 msgid "ЛИЧНЫЕ ДЕЛА"
 msgstr "PERSONAL FILES"
 
-msgid "ЛКМ   /   R"
-msgstr "LMB   /   R"
-
 msgid "Лаборатория"
 msgstr "Laboratory"
 
@@ -948,17 +873,11 @@ msgstr "Line C · steady hum"
 msgid "Линия типографии"
 msgstr "Print room line"
 
-msgid "Личные дела   ·   Tab + →"
-msgstr "Personal files   ·   Tab + →"
-
 msgid "Лоцман вывел Мэй через тринадцатый ход. По верёвке, которую она протянула, за ней прошли остальные."
 msgstr "Pilot led May through Number Thirteen. The rest followed along the rope she strung behind her."
 
 msgid "МАРТ 1959   ·   ЧЕТВЁРТЫЙ ПОСТ"
 msgstr "MARCH 1959   ·   POST FOUR"
-
-msgid "Мало ЕВЫ   •   V для инъекции"
-msgstr "Low EVE   •   Press V to inject"
 
 msgid "Мамин голос"
 msgstr "Mum’s Voice"
@@ -1094,9 +1013,6 @@ msgstr "The baths are empty on the plan. There are handprints on the inside of t
 
 msgid "На этот вопрос ответит кассир «Лиры». Доставьте его живым. И объясните, что́ я для него сделал."
 msgstr "Ask the Lyre’s cashier. Bring him in alive. And remind him what I did for him."
-
-msgid "Наведитесь на ящик и нажмите ПКМ"
-msgstr "Aim at a crate and press RMB"
 
 msgid "Назад"
 msgstr "Back"
@@ -1263,9 +1179,6 @@ msgstr "Search"
 msgid "Обыщите квартиру Холлов в доме «Мейсон»"
 msgstr "Search the Halls’ flat in Mason Court"
 
-msgid "Огонь   ·   X и ПКМ   /   Обвод у восточной стены"
-msgstr "Fire   ·   X and RMB   /   Bypass by east wall"
-
 msgid "Огонь по своим"
 msgstr "Friendly fire"
 
@@ -1316,9 +1229,6 @@ msgstr "Inspect"
 
 msgid "Осмотрите дешёвую серию в лаборатории"
 msgstr "Inspect the discount batch in the lab"
-
-msgid "Осмотрите отель. Купите оружие или плазмид. Когда смена соберётся, каждый нажимает G."
-msgstr "Explore the hotel. Buy a weapon or plasmid. Once everyone is here, each officer presses G."
 
 msgid "Оставить ведомость у себя"
 msgstr "Keep the manifest"
@@ -1389,12 +1299,6 @@ msgstr "Security, hold the stairs. They're coming up from the laundry. Hold your
 msgid "ПАУЗА"
 msgstr "PAUSED"
 
-msgid "ПКМ   /   Q"
-msgstr "RMB   /   Q"
-
-msgid "ПКМ   •   Бросить ящик"
-msgstr "RMB   •   Throw crate"
-
 msgid "ПОДКЛЮЧЕНИЕ…"
 msgstr "CONNECTING…"
 
@@ -1424,9 +1328,6 @@ msgstr "Patrol"
 
 msgid "Патруль, я слышал про вашего покойника. Мёртвый кормит жену, пропавший оставляет её голодной. Какой бланк выберете вы?"
 msgstr "Patrol, I heard about your dead man. A dead man feeds his wife. A missing one leaves her hungry. Which form would you tick?"
-
-msgid "Пауза   /   закрыть окно"
-msgstr "Pause   /   Close panel"
 
 msgid "Перевязать товарища"
 msgstr "Treat teammate"
@@ -1479,9 +1380,6 @@ msgstr "Power restored"
 msgid "Питание пропало. У генератора треснул изолятор. Верните свет, пока работают аккумуляторы."
 msgstr "Power's out. A generator insulator cracked. Get the lights back on before the batteries die."
 
-msgid "Плазмид   /   сменить"
-msgstr "Cast   /   Cycle plasmid"
-
 msgid "Плазмид не куплен"
 msgstr "You don't own this plasmid"
 
@@ -1500,9 +1398,6 @@ msgstr "Kills"
 msgid "Повтор каждые семь минут. Ищите дыхание."
 msgstr "Repeats every seven minutes. Listen for breathing."
 
-msgid "Повышенный урон по броне и роботам. Один заряд за выстрел. Меняет текущую партию."
-msgstr "Extra damage against armor and robots. One charge per shot. Replaces current ammo."
-
 msgid "Погиб"
 msgstr "Dead"
 
@@ -1511,12 +1406,6 @@ msgstr "Speak to Lily in private"
 
 msgid "Поговорить"
 msgstr "Talk"
-
-msgid "Подайте ток   ·   Z и ПКМ"
-msgstr "Supply power   ·   Z and RMB"
-
-msgid "Поджигают цель. Один заряд за выстрел. Меняет текущую партию."
-msgstr "Sets the target on fire. One charge per shot. Replaces current ammo."
 
 msgid "Подключение"
 msgstr "Connecting"
@@ -1542,9 +1431,6 @@ msgstr "Please don’t shoot into the control room. My son’s behind the glass.
 msgid "Позволить Уорду вывести зрителей"
 msgstr "Let Ward evacuate the audience"
 
-msgid "Позовите товарища. Чтобы поднять вас, ему нужно нажать E."
-msgstr "Call a squadmate. They can press E to get you back up."
-
 msgid "Пока вы стоите у окна, взгляните налево. Там три дома со светом. Весной город перестал за них платить. Я продолжил."
 msgstr "Look left while you’re at that window. Three houses with lights on. The city stopped paying in spring. I kept paying."
 
@@ -1565,9 +1451,6 @@ msgstr "Field ration"
 
 msgid "Полный магазин для пистолета-пулемёта. Стреляйте очередями на средней дистанции."
 msgstr "One full magazine for the submachine gun. Fire in short bursts at medium range."
-
-msgid "Полный магазин и оптика. Прицеливание средней кнопкой мыши. Клавиша 5."
-msgstr "A full magazine and a scope. Aim with the middle mouse button. Press 5."
 
 msgid "Полный экран"
 msgstr "Full screen"
@@ -1692,9 +1575,6 @@ msgstr "About the money, yes. Not that hers was the first blood I sold. You tell
 msgid "Пробел    Пропустить"
 msgstr "Space    Skip"
 
-msgid "Пробел   /   Ctrl"
-msgstr "Space   /   Ctrl"
-
 msgid "Проберитесь через посты к старой пристани"
 msgstr "Get past the sentries to the old quay"
 
@@ -1770,14 +1650,8 @@ msgstr "It’s passing. Give me a minute to stand on my own. Let go, please."
 msgid "Прочесть"
 msgstr "Read"
 
-msgid "Прыжок   /   присесть"
-msgstr "Jump   /   Crouch"
-
 msgid "Пуск генератора"
 msgstr "Start generator"
-
-msgid "Пять патронов в трубке. Для ближней обороны. Клавиша 4."
-msgstr "Five shells in the tube. Best at close quarters. Press 4."
 
 msgid "Радиосеть"
 msgstr "Radio"
@@ -1799,9 +1673,6 @@ msgstr "Arc trap armed"
 
 msgid "Райан стягивает людей к центру. С приказом прислали список тех, кто должен явиться. В нём вся шестая палата."
 msgstr "Ryan’s pulling men into Central. There’s a muster list with the order. The whole of Ward Six is on it."
-
-msgid "Растопите лёд   ·   X и ПКМ"
-msgstr "Melt ice   ·   X and RMB"
 
 msgid "Растопите лёд на футляре у восточной линии"
 msgstr "Melt the ice on the case by the east line"
@@ -1988,9 +1859,6 @@ msgstr "You can hear me turn it up. Behind the music Beck tells Webb whose finge
 
 msgid "Смена без меня"
 msgstr "My Day Off"
-
-msgid "Смена оружия"
-msgstr "Switch weapon"
 
 msgid "Смена получила по %d $"
 msgstr "Each officer received $%d"
@@ -2181,9 +2049,6 @@ msgstr "How do we tell your testimony from hers?"
 msgid "Тогда посмотри на этикетки в лаборатории. И скажи мне, как ещё я мог их поднять."
 msgstr "Read the labels over in the lab, then. Tell me how else I could have got them on their feet."
 
-msgid "Ток   /   огонь   /   телекинез"
-msgstr "Electricity   /   Fire   /   Telekinesis"
-
 msgid "Только не в форме. А то соседи опять подумают, что я что-то сделала."
 msgstr "Just don’t wear the uniform. The neighbours will think I did something again."
 
@@ -2316,9 +2181,6 @@ msgstr "The medic needs a parcel brought from the hospital to the hotel post. Sh
 msgid "Ход № 13 открывается с обеих сторон. Если служащий спросит, кого мы провезли ночью, скажи, что это были декорации. За декорации уже уплачено."
 msgstr "Passage 13 opens from both sides. If the clerk asks who we took through last night, tell him it was scenery. The scenery's paid for."
 
-msgid "Ходьба   /   бег"
-msgstr "Walk   /   Sprint"
-
 msgid "Холл, Уорд и Форд. Три пустые койки, девять отметок за ночь. Начальник Бек запечатал район."
 msgstr "Hall, Ward and Ford. Three empty bunks, nine calls tonight. Superintendent Beck sealed the ward."
 
@@ -2371,7 +2233,7 @@ msgid "Число волн"
 msgstr "Waves"
 
 msgid "Чтобы свериться с картой и записями,"
-msgstr "Hold Tab to check your map"
+msgstr "To see your map and records,"
 
 msgid "Чувствительность"
 msgstr "Mouse sensitivity"
@@ -2468,9 +2330,6 @@ msgstr "Frozen strongbox"
 
 msgid "Ящик охраны"
 msgstr "Security crate"
-
-msgid "удерживайте Tab."
-msgstr "and read the case files."
 
 msgid "…канал Атласа. Не переключайте. Только что в обращении он назвал себя Фрэнком Фонтейном. Повторяю, Фонтейн жив."
 msgstr "…Atlas’s channel. Stay on it. He just identified himself as Frank Fontaine in a transmission. I repeat, Fontaine is alive."
@@ -2666,3 +2525,366 @@ msgstr "Report saved to FrameReport.txt"
 
 msgid "Не удалось записать отчёт"
 msgstr "Could not write the report"
+
+msgid "%s    аптечка      %s    перезарядка / ЕВА      %s    действие"
+msgstr "%s    First aid      %s    Reload / EVE      %s    Use"
+
+msgid "%s    карта      %s    готовность      %s    метка"
+msgstr "%s    Map      %s    Ready      %s    Mark"
+
+msgid "%s    огонь      %s    прицел      %s    смена режима"
+msgstr "%s    Fire      %s    Aim      %s    Switch mode"
+
+msgid "Enter    Выбрать     •     Esc    Назад"
+msgstr "Enter    Select     •     Esc    Back"
+
+msgid "Enter    Сохранить"
+msgstr "Enter    Keep"
+
+msgid "Esc    Вернуть"
+msgstr "Esc    Revert"
+
+msgid "SSR, SSAO и FXAA доступны в режиме Vulkan"
+msgstr "SSR, SSAO and FXAA require Vulkan"
+
+msgid "{fire}    Выстрел или применение выбранного плазмида"
+msgstr "{fire}    Fire your weapon or use the selected plasmid"
+
+msgid "{fire}   •   Бросить ящик"
+msgstr "{fire}   •   Throw crate"
+
+msgid "{journal}    Карта и записи"
+msgstr "{journal}    Map and records"
+
+msgid "{picker}    Выбор снаряжения"
+msgstr "{picker}    Choose equipment"
+
+msgid "{power2}   Поджигает врагов и бочки с горючим. Разрушает лёд."
+msgstr "{power2}   Ignite enemies and fuel drums. Melts ice."
+
+msgid "{power3}   Поднимите ящик и бросьте повторным нажатием {fire}."
+msgstr "{power3}   Lift a crate. Press {fire} again to throw it."
+
+msgid "{power4}   Лёд останавливает цель. Ключ разбивает его с тройным уроном."
+msgstr "{power4}   Freeze a target and shatter it with the wrench for triple damage."
+
+msgid "{power5}   Рой отвлекает группу и жалит несколько секунд. Бесполезен против машин."
+msgstr "{power5}   A stinging swarm distracts a group for a few seconds. Ineffective against machines."
+
+msgid "{ready}    Подтвердить готовность к волне"
+msgstr "{ready}    Ready up for the next wave"
+
+msgid "{reload}    Перезарядка оружия или инъекция ЕВЫ"
+msgstr "{reload}    Reload your weapon or inject EVE"
+
+msgid "{save}    Сохранить в перерыве между волнами"
+msgstr "{save}    Save between waves"
+
+msgid "{signal}    Отметить опасность для отряда"
+msgstr "{signal}    Mark danger for your squad"
+
+msgid "{switch_mode}    Смена оружия и плазмида"
+msgstr "{switch_mode}    Switch between weapons and plasmids"
+
+msgid "Автомат и полный магазин. Клавиша {weapon3}."
+msgstr "Machine gun and a full magazine. Press {weapon3}."
+
+msgid "Бег"
+msgstr "Sprint"
+
+msgid "Без лимита"
+msgstr "Unlimited"
+
+msgid "Боец смены   •   %s"
+msgstr "On duty   •   %s"
+
+msgid "Бой"
+msgstr "Combat"
+
+msgid "Быстрая загрузка доступна в одиночной игре"
+msgstr "Quickload is only available in solo play"
+
+msgid "В окне"
+msgstr "Windowed"
+
+msgid "Вид прицела"
+msgstr "Reticle style"
+
+msgid "Влево"
+msgstr "Left"
+
+msgid "Возврат через %d с"
+msgstr "Reverting in %d s"
+
+msgid "Восполняет 70 единиц ЕВЫ. Для инъекции нажмите {reload}."
+msgstr "Restores 70 EVE. Press {reload} to inject."
+
+msgid "Восстанавливает 60 единиц здоровья. Используйте клавишу {med}."
+msgstr "Restores 60 health. Press {med}."
+
+msgid "Вперёд"
+msgstr "Forward"
+
+msgid "Вправо"
+msgstr "Right"
+
+msgid "Выбор персонажа"
+msgstr "Character selection"
+
+msgid "Выбор снаряжения"
+msgstr "Equipment"
+
+msgid "Выбран"
+msgstr "Selected"
+
+msgid "Выстрел / плазмид"
+msgstr "Fire weapon / plasmid"
+
+msgid "Готов к волне"
+msgstr "Ready for wave"
+
+msgid "Действие"
+msgstr "Interact"
+
+msgid "Действия"
+msgstr "Actions"
+
+msgid "Других патронов нет"
+msgstr "No other ammo types"
+
+msgid "Занятого бойца заменит свободный. При возвращении вы сохраните роль."
+msgstr "If your officer is taken, a free one is assigned. Rejoining restores your previous role."
+
+msgid "Записей пока нет"
+msgstr "No recordings yet"
+
+msgid "Затенение SSAO"
+msgstr "Ambient occlusion"
+
+msgid "Карта (доп.)"
+msgstr "Map (alt.)"
+
+msgid "Качание камеры"
+msgstr "Head bob"
+
+msgid "Клавиши поменялись местами"
+msgstr "Bindings swapped"
+
+msgid "Колесо вверх"
+msgstr "Wheel up"
+
+msgid "Колесо влево"
+msgstr "Wheel left"
+
+msgid "Колесо вниз"
+msgstr "Wheel down"
+
+msgid "Колесо вправо"
+msgstr "Wheel right"
+
+msgid "Кольцо"
+msgstr "Ring"
+
+msgid "ЛКМ"
+msgstr "LMB"
+
+msgid "Лимит кадров"
+msgstr "FPS limit"
+
+msgid "Лимит следующего сеанса хоста"
+msgstr "Player limit for your next hosted session"
+
+msgid "Личные дела   ·   {journal} + →"
+msgstr "Personal files   ·   {journal} + →"
+
+msgid "Мало ЕВЫ   •   {reload} для инъекции"
+msgstr "Low EVE   •   {reload} to inject"
+
+msgid "Мастерская больницы"
+msgstr "Hospital workshop"
+
+msgid "Мышь 4"
+msgstr "Mouse 4"
+
+msgid "Мышь 5"
+msgstr "Mouse 5"
+
+msgid "Наведитесь на ящик и нажмите {fire}"
+msgstr "Aim at a crate and press {fire}"
+
+msgid "Нажмите ещё раз для сброса"
+msgstr "Press again to reset"
+
+msgid "Нажмите клавишу или кнопку мыши   •   Esc отменить"
+msgstr "Press a key or mouse button   •   Esc to cancel"
+
+msgid "Назначение клавиш"
+msgstr "Key bindings"
+
+msgid "Обычные патроны"
+msgstr "Standard rounds"
+
+msgid "Огонь   ·   {power2} и {fire}   /   Обвод у восточной стены"
+msgstr "Fire   ·   {power2} and {fire}   /   Bypass by the east wall"
+
+msgid "Оркестр клуба «Лира»"
+msgstr "Lyre Club orchestra"
+
+msgid "Оружие"
+msgstr "Weapons"
+
+msgid "Оружие и плазмиды"
+msgstr "Weapons & plasmids"
+
+msgid "Осмотреть бойца"
+msgstr "Inspect officer"
+
+msgid "Осмотрите отель. Купите оружие или плазмид. Когда смена соберётся, каждый нажимает {ready}."
+msgstr "Search the hotel. Buy weapons or plasmids. When the crew is together, everyone presses {ready}."
+
+msgid "Отпустите {picker}, чтобы выбрать   •   Esc отменить"
+msgstr "Release {picker} to select   •   Esc to cancel"
+
+msgid "Отряд"
+msgstr "Squad"
+
+msgid "Отчёт о кадрах"
+msgstr "Frame report"
+
+msgid "ПКМ"
+msgstr "RMB"
+
+msgid "Передать ЕВУ"
+msgstr "Give EVE"
+
+msgid "Передать аптечку"
+msgstr "Give first aid kit"
+
+msgid "Передать патроны"
+msgstr "Give ammunition"
+
+msgid "Передвижение"
+msgstr "Movement"
+
+msgid "Перезарядить"
+msgstr "Reload"
+
+msgid "Перезарядка / ЕВА"
+msgstr "Reload / EVE"
+
+msgid "Переключение"
+msgstr "Toggle"
+
+msgid "Перекрестие"
+msgstr "Crosshair"
+
+msgid "Плазмиды   /   ЕВА"
+msgstr "Plasmids   /   EVE"
+
+msgid "Повышенный урон по броне и роботам. Один заряд за выстрел. Смена патронов — {next_ammo}."
+msgstr "Extra damage against armour and machines. One charge per shot. Change ammo with {next_ammo}."
+
+msgid "Подайте ток   ·   {power1} и {fire}"
+msgstr "Restore power   ·   {power1} and {fire}"
+
+msgid "Поджигают цель. Один заряд за выстрел. Смена патронов — {next_ammo}."
+msgstr "Sets targets on fire. One charge per shot. Change ammo with {next_ammo}."
+
+msgid "Подсказки"
+msgstr "Hints"
+
+msgid "Подтвердите готовность на посту"
+msgstr "Ready up at your post"
+
+msgid "Позовите товарища, чтобы он помог вам подняться."
+msgstr "Call a teammate to help you up."
+
+msgid "Полный магазин и оптика. Прицеливание — {aim}. Клавиша {weapon5}."
+msgstr "Loaded rifle with scope. Aim with {aim}. Equip with {weapon5}."
+
+msgid "Последняя запись"
+msgstr "Play latest log"
+
+msgid "Прачечная отеля"
+msgstr "Hotel laundry"
+
+msgid "Предыдущие патроны"
+msgstr "Previous ammo type"
+
+msgid "Предыдущий слот"
+msgstr "Previous slot"
+
+msgid "Присесть"
+msgstr "Crouch"
+
+msgid "Прыжок"
+msgstr "Jump"
+
+msgid "Пять патронов в трубке. Для ближней обороны. Клавиша {weapon4}."
+msgstr "Five shells in the tube. For close quarters. Press {weapon4}."
+
+msgid "Раздел"
+msgstr "Category"
+
+msgid "Разрешение экрана"
+msgstr "Screen resolution"
+
+msgid "Растопите лёд   ·   {power2} и {fire}"
+msgstr "Melt the ice   ·   {power2} and {fire}"
+
+msgid "Режим экрана"
+msgstr "Display mode"
+
+msgid "Сбросить все назначения"
+msgstr "Reset all bindings"
+
+msgid "Сглаживание FXAA"
+msgstr "FXAA"
+
+msgid "Следующие патроны"
+msgstr "Next ammo type"
+
+msgid "Следующий слот"
+msgstr "Next slot"
+
+msgid "Смена патронов (доп.)"
+msgstr "Change ammo (alt.)"
+
+msgid "Сменить режим"
+msgstr "Weapon / plasmid mode"
+
+msgid "Снять готовность"
+msgstr "Stand down"
+
+msgid "Сохранить игру"
+msgstr "Save game"
+
+msgid "Сохранить режим экрана?"
+msgstr "Keep display settings?"
+
+msgid "Сохранить смену   •   Время идёт"
+msgstr "Save shift   •   Match in progress"
+
+msgid "Счётчик FPS"
+msgstr "FPS counter"
+
+msgid "Точка"
+msgstr "Dot"
+
+msgid "Удержание"
+msgstr "Hold"
+
+msgid "Чувствительность прицела"
+msgstr "Aim sensitivity"
+
+msgid "Эксклюзивный"
+msgstr "Exclusive"
+
+msgid "Эта кнопка не подходит"
+msgstr "Choose a different button"
+
+msgid "нажмите {journal}."
+msgstr "press {journal}."
+
+msgid "←  →    Раздел       Enter    Назначить       Esc    Назад"
+msgstr "←  →    Category       Enter    Rebind       Esc    Back"

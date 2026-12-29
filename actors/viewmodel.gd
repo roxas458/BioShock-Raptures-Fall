@@ -294,6 +294,9 @@ func _ready() -> void:
 	var fill := D.lamp(self,Vector3(.024,.121,-.18),"ffd7b1",.036,.54)
 	fill.light_cull_mask = 4
 	scale = Vector3.ONE*.37
+	update_framing()
+
+func update_framing() -> void:
 	# Compensate resting framing for the chosen FOV. Aiming still uses camera zoom.
 	position.z = -.2294*(tan(deg_to_rad(38.5))/tan(deg_to_rad(Prefs.fov*.5))-1.)
 
@@ -350,8 +353,8 @@ func motion(dt: float,id: int,ability: int,speed: float,loading: float,hold: boo
 		drum.position.x = -.089*cycle
 		drum.rotation.z = TAU*cycle+kick*.96
 	if id!=0:
-		right.position = right.position.lerp(Vector3(.023,-.163 if id!=4 else -.25,-.61+kick*.05),precision)
-		right.rotation.y = lerpf(right.rotation.y,.03,precision)
+		right.position = right.position.lerp(Vector3(0.,-.157 if id!=4 else -.176,-.61+kick*.05),precision)
+		right.rotation.y = lerpf(right.rotation.y,0.,precision)
 	if id==0: right.rotation += Vector3(-kick*1.12,kick*.69,kick*.47)
 	var cast := sin(casting*2.36) if not hold else .72
 	var present := (focus_power or hold or cast>.05) and loading<=0 and precision<.04

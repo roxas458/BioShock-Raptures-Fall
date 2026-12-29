@@ -15,6 +15,7 @@ run() {
 }
 run import godot --headless --single-threaded-scene --import
 run catalog python3 tests/catalog.py
+run polish env XDG_DATA_HOME="$logs/polish-profile" CHECK_SKINS=1 godot --headless --fixed-fps 60 tests/polish.tscn
 run line9-stock godot --headless --script tests/line9_stock.gd
 run line9 godot --headless --fixed-fps 60 tests/line9.tscn
 run line9-network bash tests/line9_party.sh

@@ -16,6 +16,7 @@ for filename in [root / "main.gd", *root.glob("*/*.gd")]:
 texts.difference_update({"РУССКИЙ", "F2    РУССКИЙ"})
 assert texts == set(pairs), (texts - set(pairs), set(pairs) - texts)
 for key, value in pairs.items():
+    assert sorted(re.findall(r"\{[a-z_0-9]+\}", key)) == sorted(re.findall(r"\{[a-z_0-9]+\}", value)), key
     assert not re.search("[а-яА-ЯёЁ]", value), key
     assert re.findall(r"%0?\d*[sd]", key) == re.findall(r"%0?\d*[sd]", value), key
 print("PASS", len(pairs), "catalog entries and matching format fields")

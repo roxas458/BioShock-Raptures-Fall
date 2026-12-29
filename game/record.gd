@@ -13,7 +13,7 @@ static func write(s: Node,path:=SLOT) -> bool:
 	for b: RigidBody3D in s.level.crates: cargo.append(b.transform)
 	var guests: Dictionary = s.waiting.duplicate(true)
 	for p: Resident in s.players.values():
-		if p.slot>0: guests[p.slot] = p.report()
+		if p!=s.me: guests[p.slot] = p.report()
 	var state := [FORMAT,s.story.pack(),s.me.report(),s.level.opened,s.level.taken,enemies,cargo,guests]
 	if s.watch:
 		state.append(s.watch.pack())
@@ -36,12 +36,12 @@ static func read(path:=SLOT) -> Array:
 	if data.size()==10 and (not data[8] is Array or data[8].size()!=27 or data[8][1]!=Survival.Phase.PREP or not data[9] is Dictionary): return []
 	if not data[1] is Array or data[1].size()!=40 or data[1][0]<0 or data[1][0]>=Chapter.Stage.WON: return []
 	if not data[1][10] is Array or data[1][10].size()!=5 or data[1][11] not in [-1,0,1,2,3,4]: return []
-	if not data[2] is Array or data[2].size()!=20 or data[2][14].size()!=8: return []
+	if not data[2] is Array or data[2].size()!=20 or data[2][0] not in [0,1,2,3] or data[2][14].size()!=8: return []
 	if not data[3] is Array or data[3].size()!=1 or not data[4] is Dictionary: return []
 	if not data[5] is Array or not data[6] is Array or data[6].size()!=Meridian.CRATES.size(): return []
 	if not data[7] is Dictionary or data[7].size()>3: return []
 	for slot: Variant in data[7]:
-		if slot not in [1,2,3] or not data[7][slot] is Array or data[7][slot].size()!=20 or data[7][slot][0]!=slot: return []
+		if slot==data[2][0] or slot not in [0,1,2,3] or not data[7][slot] is Array or data[7][slot].size()!=20 or data[7][slot][0]!=slot: return []
 	return data
 
 static func restore_resident(p: Resident,row: Array) -> void:

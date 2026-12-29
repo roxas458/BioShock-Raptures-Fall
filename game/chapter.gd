@@ -216,7 +216,7 @@ func interact(s: Node,p: Resident,idx: int,power:=-1) -> void:
 			return
 	elif stage==Stage.FROST:
 		if variant==0 and power!=1:
-			s.notify(p.uid,"Огонь   ·   X и ПКМ   /   Обвод у восточной стены")
+			s.notify(p.uid,"Огонь   ·   {power2} и {fire}   /   Обвод у восточной стены")
 			return
 		thawed = variant==0
 		s.fx("steam",TARGETS[stage])
@@ -416,7 +416,7 @@ const DUTIES := [
 	Vector3(26,0,34),Vector3(28,0,-87),Vector3(50,0,-149),
 	Vector3(40,0,-31),Vector3(-34,0,-146),Vector3(38,4,-135)]
 const POWERS := {4:0,7:1}
-const HINT := {4:"Подайте ток   ·   Z и ПКМ",7:"Растопите лёд   ·   X и ПКМ"}
+const HINT := {4:"Подайте ток   ·   {power1} и {fire}",7:"Растопите лёд   ·   {power2} и {fire}"}
 var jobs := [0,0,0,0]
 var dispatch := -1
 var dispatch_timer := 0.
@@ -465,4 +465,4 @@ func duty(s: Node,p: Resident,id: int,power:=-1) -> void:
 			officer.bag.add(0)
 			officer.bag.add(1)
 	if id==7: incursion(s,Vector3(23,0,-95),[0,2])
-	s.notify(0,"Личные дела   ·   Tab + →")
+	s.notify(0,"Личные дела   ·   {journal} + →")

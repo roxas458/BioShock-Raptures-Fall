@@ -118,7 +118,7 @@ var env:=Environment.new()
 func apply_video() -> void:
 	var plus:=RenderingServer.get_current_rendering_method()=="forward_plus"
 	env.tonemap_exposure=Prefs.brightness*.0107
-	env.ssao_enabled=Prefs.shadows and plus
+	env.ssao_enabled=Prefs.occlusion and plus
 	env.ssr_enabled=Prefs.reflect and plus
 	env.glow_enabled=Prefs.glow
 	for light: Light3D in get_tree().get_nodes_in_group("shadow_lamps"):
@@ -202,6 +202,23 @@ func window(p: Vector3,yaw: float,w: float,h: float) -> void:
 	for i in range(-1,2):
 		D.lamp(n,Vector3(w*i*.32,2.4,.74),COOL,.79,5.5)
 	particles(n,Vector3(0,.5,-.15),w)
+	if not sim:
+		var floor_y:=4. if p.z==44. else 0.
+		var bounce:=PlaneMesh.new()
+		bounce.size=Vector2(w,7.6)
+		var material:=ShaderMaterial.new()
+		material.shader=preload("res://world/tide.gdshader")
+		material.set_shader_parameter("bays",float(bays))
+		bounce.material=material
+		var caustic:=MeshInstance3D.new()
+		caustic.mesh=bounce
+		caustic.position=Vector3(0,floor_y+.031,3.8)
+		n.add_child(caustic)
+		# The upper hotel floor masks the base of its two-storey window.
+		if floor_y>0.:
+			D.rod(n,Vector3(-w*.5,5.08,.33),Vector3(w*.5,5.08,.33),.047,"brass")
+			D.box(n,Vector3(0,4.14,.08),Vector3(w,.28,.5),"iron")
+			D.box(n,Vector3(0,4.28,.08),Vector3(w,.045,.53),"brass")
 
 var bubbles: QuadMesh
 func particles(n: Node3D,p: Vector3,w: float) -> void:

@@ -4,10 +4,11 @@ extends CharacterBody3D
 const VIEW := preload("res://actors/viewmodel.tscn")
 enum Life { ALIVE, DOWN, DEAD }
 const RETURN_SECONDS:=4.
-enum InputFlag { RUN=1, DUCK=2, TRIGGER=4, AIM=8 }
+enum InputFlag { RUN=1, DUCK=2, TRIGGER=4, AIM=8, POWER=16 }
 var uid := 1
 var local := false
 var slot := 0
+var tag: Label3D
 var hp := 100
 var eve := 100.0
 var life := Life.ALIVE
@@ -86,7 +87,9 @@ func _ready() -> void:
 		rig = Rig.new()
 		add_child(rig)
 		rig.build(slot,false)
-		if Prefs.tags: Deco.sign_text(rig,Vector3.UP*2.08,"0%d" % (slot+1),.18,"neon").billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag=Deco.sign_text(rig,Vector3.UP*2.08,"0%d" % (slot+1),.18,"neon")
+		tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		tag.visible=Prefs.tags
 
 func eye() -> Vector3:
 	return position+Vector3.UP*(1.63-lean*.55)
@@ -99,8 +102,19 @@ func aim(yaw: float, vertical: float) -> void:
 	pitch = clampf(vertical,-1.47,1.47)
 	if camera and not inspection: camera.rotation.x=pitch+recoil
 
+func can_aim() -> bool:
+	return life==Life.ALIVE and weapon>0 and reload_time<=0. and holding<0 and not inspection and not (view and view.focus_power) and not (buttons&InputFlag.POWER)
+
+func set_aim(enabled: bool) -> void:
+	if enabled and can_aim(): buttons |= InputFlag.AIM
+	else: buttons &= ~InputFlag.AIM
+
+func sight_frame() -> Basis:
+	return Basis.from_euler(Vector3(pitch+recoil,rotation.y+drift,0.))
+
 func switch_to(id: int) -> void:
 	if id==weapon or id<0 or id>4: return
+	set_aim(false)
 	weapon = id
 	buffered_weapon=-1
 	reload_time = 0
@@ -304,14 +318,15 @@ func visual(dt: float,client: bool) -> void:
 		rig.hit=clampf(flash*1.72,0.,1.)
 		var fallen:=1.04 if life==Life.DEAD else (.29 if life==Life.DOWN else 0.)
 		rig.fall=move_toward(rig.fall,fallen,dt*1.75)
-		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,weapon,pitch,bool(buttons&InputFlag.AIM),remaining)
+		rig.pose(dt,speed,lean>.5,life!=Life.ALIVE,-1 if buttons&InputFlag.POWER else weapon,pitch,bool(buttons&InputFlag.AIM),remaining)
 		rig.field.fittings(rig,weapon,gear.upgrades[weapon])
 	if camera:
-		var target_zoom := weapon>0 and reload_time<=0 and life==Life.ALIVE and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED
+		var target_zoom:=can_aim() and bool(buttons&InputFlag.AIM)
+		if weapon!=view.selected or inspection: view.precision=0.
 		view.precision = move_toward(view.precision,1. if target_zoom else 0.,dt*5.8)
 		camera.fov = Prefs.fov*lerpf(1.,.51 if weapon==4 else .75,view.precision)
 		recoil = maxf(0,recoil-dt*.42)
-		var y := 1.63-lean*.55+sin(stride*2.84)*minf(.033,speed*.005)
+		var y := 1.63-lean*.55+sin(stride*2.84)*minf(.033,speed*.005)*Prefs.bob*.01*(1.-view.precision)
 		eye_height=lerpf(eye_height,.47 if life!=Life.ALIVE else y,minf(1,16*dt))
 		camera.position=Vector3.UP*eye_height
 		var here:=position+camera.position
@@ -334,11 +349,12 @@ func visual(dt: float,client: bool) -> void:
 		var wall: Dictionary=get_parent().ray(eye(),eye()+direction()*1.04,1|8)
 		var lower: float=1.-clampf(eye().distance_to(wall.position)-.05,0.,1.) if not wall.is_empty() else 0.
 		backoff=move_toward(backoff,lower,dt*9.)
-		camera.rotation.y=drift
 		drift=move_toward(drift,0.,dt*.17)
+		camera.rotation.y=drift
 		var load_phase:=clampf(reload_time/reload_interval(),0.,1.) if weapon>0 and reload_time>0. else 0.
 		view.motion(dt,weapon,ability,speed,load_phase*Arsenal.RELOAD[weapon],holding>=0)
 		view.fittings(gear.upgrades[weapon])
+		if weapon==4 and view.precision>.85: view.visible=false
 		if backoff>.01:
 			view.right.position.z+=backoff*.29
 			view.right.rotation.x-=backoff*1.12
@@ -348,7 +364,7 @@ func report(network:=false) -> Array:
 	var row: Array=[slot,position,rotation.y,pitch,speed,lean,hp,eve,life,timer,weapon,ability,reload_time,bag.ammo,bag.supplies,bag.money,holding,delay,gear.pack(),power_delay]
 	# Only snapshots carry these transient fields. Checkpoints retain their 20 entries.
 	if network:
-		row.append_array([buttons&InputFlag.AIM,shot_count])
+		row.append_array([buttons&(InputFlag.AIM|InputFlag.POWER),shot_count])
 		if not last_round.is_empty() and delay>0.: row.append(last_round)
 		if input_frame>0 and not local:
 			if row.size()==22: row.append([])
