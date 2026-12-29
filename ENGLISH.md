@@ -1,6 +1,6 @@
 # Rapture’s Fall · King Street
 
-**0.4.0-S2.2 Alpha · Survival for 1–4 players · Windows x64**
+**0.4.0-S2.3 Alpha · Survival for 1–4 players · Windows x64**
 
 [Russian guide](README.md) · [Credits and licences](THIRD_PARTY.md)
 
@@ -16,6 +16,16 @@ March 1959. The line to headquarters has gone dead. Your shift at the Orpheus ha
 4. You can explore the district before the first attack. The bench on the hotel balcony sells weapons, ammunition and upgrades for cash. Spend ADAM at the gene station.
 5. Press **G** to signal readiness. Everyone must be ready for the first wave. Later preparation periods last 62 seconds unless the entire squad is ready sooner.
 6. In a finite shift, reach the green lights at Pier 9 within three minutes of the final wave. All survivors must stay on the platform together for three seconds.
+
+## S2.3 · Frame pacing and co-op movement
+
+Everyone in the party should use **S2.3**. The update preserves your video settings. If you previously used 50%, set **Esc → Graphics → 3D resolution scale** to **100%** to try native resolution. The game keeps your chosen shadows, reflections and anti-aliasing.
+
+Guests can start walking while their input is in transit. The host still verifies movement, combat and purchases. The camera smooths travel between physics updates while mouse aim stays immediate.
+
+To record a hitch, play for 15 seconds, stay in the Esc menu for 5 seconds, resume and press **F8**. Paste `%APPDATA%\Godot\app_userdata\BioShock - Rapture's Fall\FrameReport.txt` into File Explorer. Each PC keeps its own report. Pressing F8 replaces the file. Nothing is sent automatically.
+
+**Gameplay** and **Esc** list separate frame times. **p95** is the time within which 95% of frames completed. **max** is the longest pause. A guest's report also includes host round-trip time and intervals between complete world updates.
 
 ## S2.2 · Table for Four
 
@@ -35,7 +45,7 @@ Watch for the raised shoulder before a melee strike. Sidestep, move behind a wal
 
 ## The S2 shift
 
-Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. S1 and S2.1 saves still work. All peers must use S2.2 for co-op.
+Hold **F6** during preparation to inspect your officer, walk, aim or reload. Release it to return to first person. Combat restores the normal view automatically. Teammates can see your equipment and animations throughout the shift. The S2.2 save format is unchanged. All peers must use S2.3 for co-op.
 
 - **Bulwark** guards his torso from the front. Aim high or low, flank him, load AP rounds or counter in the 1.16 seconds after a bash.
 - **Welder** lowers his mask and primes a blue arc. You have 1.28 seconds to break sight, interrupt him or get over twelve metres away.
